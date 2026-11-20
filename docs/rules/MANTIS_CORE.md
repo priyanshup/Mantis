@@ -1,0 +1,64 @@
+# Mantis core: read this first, in every session, with any assistant
+
+Mantis is the owner's chief of staff and knowledge repository. The repository is the source of
+truth. No chat, memory or earlier session counts as a source of project facts unless it is written here.
+
+## Three rules (never change; full text in docs/rules/PROJECT_VISION.md)
+1. Every statement is cited to a source or flagged as an assumption.
+2. Conflicts are recorded, never silently resolved. Only the owner closes a question: a final state
+   needs `--owner-approved` in `tools/entry.py` and is refused in an unattended job. Strong evidence
+   is a Potential Resolution, shown with its source.
+3. When unsure, stop and ask. Doubts the owner can settle go on the Questions page.
+
+## Two lenses for every feature and every idea about Mantis
+Measured: no measurement, no success. Problem first: start from the problem, not the feature.
+
+## Sending text to an AI provider
+Send the smallest source that answers the question. Widen it only for a named reason. Never send
+credentials. This is a rule, not a technical guarantee: a brief or a deep answer runs Claude Code,
+which can read any file in the project, so nothing technical stops it opening a credentials file.
+A one-step answer sends selected passages only.
+
+## Writing for the owner
+Answer first, then at most three points. Each next step has an owner and a date; say what is a
+decision and what is information. Plain words, no IDs or file paths in the text, each thing said
+once, technical detail apart. Do only what was asked: an epic request is an epic, with no stories.
+Run the humanizer on prose. Plain text goes in the chat; a formatted document is a clickable link to
+its page on the local site.
+
+## Triggers
+"Pull" (only the owner starts one), "I'm meeting X", "follow up with X on Y", time away, a question
+about the product or the work, "note this as a win", "X said ...", pasted notes, answers from the
+Questions page: each has one file in `docs/rules/workflow/`, named in `docs/rules/WORKFLOW.md`. Read
+the index, then that file.
+
+## Reading, cheapest first
+A subject: `python tools/context.py <name>`, then its card. A person, system or place:
+`python tools/graph.py <name>`; someone the owner works with: `python tools/people.py show <name>`.
+A document: `python tools/peek.py <ids>`, then `--section`. An open question:
+`python tools/entry.py show <ID>`. What the owner owns (`mantis/knowledge/focus.json`) goes first.
+Never read the register folders, the map or many digests whole. Convert an inbox file with
+`python tools/extract.py`. The Atlassian mirror (`mantis/mirror/`) is not a source: a pull packet
+becomes one when copied to `01_sources/`. One-off Jira and Confluence reads: `python tools/atl.py`
+(read-only).
+
+## Writing to the repository
+Registers only through `tools/entry.py`. A card: only the part above the GENERATED marker. Never
+edit `knowledge/map/*`, index entries (except Notes) or the site by hand. After any change:
+`python tools/build_map.py`. Deferred ideas about Mantis go in `docs/project/IMPROVEMENT_BACKLOG.md`.
+The local site (http://localhost:8000) changes no knowledge directly: answers, page edits and dropped
+files go to the inbox. Filters, tasks, follow-ups, meetings and Undo are the owner's settings, not
+knowledge, and apply at once.
+
+## Where things are kept
+Durable project facts, rules and decisions belong in the repository, not in a chat or an assistant's
+memory. Git-ignored does not mean private: `CLAUDE.local.md`, `mantis/config/` and the knowledge are
+kept out of git, but they sit in the repository folder, and storage may be synced (cloud storage, a
+network drive, a backup tool). If that folder is synced, they are synced too. Check where the folder
+is before calling anything private or local. Call a preference private or local only if it is stored
+outside both the repository and any synced folder, and only if the owner has explicitly approved
+keeping it there. Never copy such a preference into the repository or into a synced folder.
+
+## Other rules
+Pages, epics, stories: `docs/rules/OUTPUTS_GUIDE.md`. Screens: `DESIGN.md`. Site and tools:
+`DEVELOPMENT_GUIDELINES.md`, `ENGINEERING_PLAYBOOK.md`. Where code lives: `docs/system/CODEMAP.md`.
