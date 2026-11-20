@@ -7,8 +7,8 @@
 Cleanup touches only things that are regenerated or temporary: __pycache__ folders, editor and
 OS temp files, old site build folders in %TEMP%, extracted inbox copies whose original has
 gone, and project backups beyond the newest five (%LOCALAPPDATA%/Mantis/backups). Source snapshots:
-only duplicate exports and superseded binaries go, each superseded one keeping its page-marked text,
-with a zip backup first (tools/prune_sources.py). It never deletes knowledge, digests, outputs or archives.
+duplicate exports and superseded binaries are only reported while the owner's pause (2026-11-20) is on; with
+"auto_prune_sources": true in local settings they go, each superseded one keeping its page-marked text, with a zip backup first. It never deletes knowledge, digests, outputs or archives.
 Writes mantis/knowledge/map/health.md and health.json.
 """
 import json, os, re, shutil, sys, tempfile, time
@@ -24,6 +24,26 @@ M = ROOT / "mantis"
 MAP = M / "knowledge" / "map"
 STAMP = MAP / ".maintained"
 TODAY = date.today()
+
+
+def prune_source_snapshots():
+    """Duplicate exports and superseded binaries in 01_sources (MANTIS-IMP-089, owner decision 2026-10-11).
+    PAUSED by the owner on 2026-11-20 until the preservation rules are proven (improvement plan, M13): by default nothing is
+    removed and the plan is only reported. To turn it back on, put {"auto_prune_sources": true} in mantis/config/settings.json."""
+    try:
+        import prune_sources, local_config
+        dupes, superseded = prune_sources.plan()
+        if not (dupes or superseded):
+            return []
+        if not local_config.load().get("auto_prune_sources", False):
+            print(f"Source pruning is paused: {len(dupes)} duplicate(s) and {len(superseded)} superseded snapshot(s) would go. "
+                  "Nothing was deleted. Report: python tools/prune_sources.py")
+            return []
+        prune_sources.apply(dupes, superseded)
+        return ([f"source duplicate {f.relative_to(M).as_posix()}" for f, _ in dupes]
+                + [f"superseded source {f.relative_to(M).as_posix()} (text kept)" for f in superseded])
+    except Exception as e:
+        return [f"source pruning skipped ({e})"]
 
 
 def cleanup():
@@ -63,15 +83,7 @@ def cleanup():
             if p.stem not in originals:
                 p.unlink()
                 removed.append(p.relative_to(ROOT).as_posix())
-    try:   # source snapshots: duplicate exports and superseded binaries (text kept; owner decision 2026-10-11, MANTIS-IMP-089)
-        import prune_sources
-        dupes, superseded = prune_sources.plan()
-        if dupes or superseded:
-            prune_sources.apply(dupes, superseded)
-            removed += [f"source duplicate {f.relative_to(M).as_posix()}" for f, _ in dupes]
-            removed += [f"superseded source {f.relative_to(M).as_posix()} (text kept)" for f in superseded]
-    except Exception as e:
-        removed.append(f"source pruning skipped ({e})")
+    removed += prune_source_snapshots()
     return removed
 
 
