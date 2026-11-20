@@ -35,6 +35,8 @@ class BackupCase(unittest.TestCase):
         put(self.root, "mantis/tasks/tasks.json.bak", "old")
         put(self.root, "mantis/01_sources/big.pdf", "not copied")
         put(self.root, "mantis/mirror/page.md", "not copied")
+        put(self.root, "mantis/03_archive/sources/DOC-A/2026-07-02-text.md", "an older source, kept only here")
+        put(self.root, "mantis/03_archive/DOC-A-v1.md", "an archived digest")
 
     def names(self, path):
         with zipfile.ZipFile(path) as z:
@@ -48,6 +50,12 @@ class WhatIsCopied(BackupCase):
         for rel in ("mantis/tasks/tasks.json", "mantis/growth/growth.json", "mantis/config/settings.json", "mantis/knowledge/features/pricing.md"):
             self.assertIn(rel, got)
         self.assertEqual(n, len(got))
+
+    def test_the_archive_is_in_the_copy(self):
+        """Improvement plan IMP-120 step 5: the archive holds older sources and digests that exist nowhere else but the OneDrive folder."""
+        got = self.names(backup.make("2026-11-12")[0])
+        self.assertIn("mantis/03_archive/sources/DOC-A/2026-07-02-text.md", got)
+        self.assertIn("mantis/03_archive/DOC-A-v1.md", got)
 
     def test_credentials_generated_files_backups_sources_and_the_mirror_are_not(self):
         got = self.names(backup.make("2026-11-12")[0])

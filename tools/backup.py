@@ -7,7 +7,7 @@
     python tools/backup.py check                 exit 1 when there is no copy from the last 36 hours (Health uses this)
 
 What is copied: everything the owner writes or that cannot be fetched again: tasks, follow-ups, schedule, Growth, focus, briefs, the Atlassian and local
-settings (not the .env credentials), the knowledge (cards, registers, glossary), the digests and the outputs. Not copied: the sources and the Atlassian
+settings (not the .env credentials), the knowledge (cards, registers, glossary), the digests, the archive and the outputs. Not copied: the sources (tools/vault.py keeps those) and the Atlassian
 mirror (they can be fetched again), and generated map files. One zip per day in %LOCALAPPDATA%/Mantis/backups, outside OneDrive so a sync mishap cannot
 touch it. Kept: the last 14 days, plus one per week for 8 weeks.
 
@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 DIR = (Path(os.environ["LOCALAPPDATA"]) / "Mantis" / "backups") if os.environ.get("LOCALAPPDATA") else Path(tempfile.gettempdir()) / "Mantis" / "backups"
-INCLUDE = ["tasks", "growth", "config", "knowledge", "02_digests", "outputs"]   # folders under mantis/
+INCLUDE = ["tasks", "growth", "config", "knowledge", "02_digests", "03_archive", "outputs"]   # folders under mantis/
 SKIP_NAMES = {".env", ".lock"}
 SKIP_SUFFIX = (".tmp", ".lock", ".bak", ".before-restore")
 SKIP_PARTS = {"map", "__pycache__"}   # knowledge/map is generated

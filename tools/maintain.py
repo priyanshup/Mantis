@@ -6,7 +6,7 @@
 
 Cleanup touches only things that are regenerated or temporary: __pycache__ folders, editor and
 OS temp files, old site build folders in %TEMP%, extracted inbox copies whose original has
-gone, and project backups beyond the newest five (%LOCALAPPDATA%/Mantis/backups). Source snapshots:
+gone. Backups are never trimmed here (tools/backup.py owns their retention). Source snapshots:
 duplicate exports and superseded binaries are only reported while the owner's pause (2026-11-20) is on; with
 "auto_prune_sources": true in local settings they go, each superseded one keeping its page-marked text, with a zip backup first. It never deletes knowledge, digests, outputs or archives.
 Writes mantis/knowledge/map/health.md and health.json.
@@ -71,11 +71,8 @@ def cleanup():
         if time.time() - p.stat().st_mtime > 30 * 86400:
             p.unlink(missing_ok=True)
             removed.append(f"mirror/packets/{p.name}")
-    backups = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "Mantis" / "backups"
-    if backups.exists():   # whole-project zips taken before big changes: keep the newest five
-        for p in sorted(backups.glob("*.zip"), key=lambda x: x.stat().st_mtime, reverse=True)[5:]:
-            p.unlink(missing_ok=True)
-            removed.append(f"backups/{p.name}")
+    # Backups are never trimmed here (improvement plan, IMP-120 step 5): tools/backup.py owns the daily copies' retention
+    # (14 days plus one a week for 8 weeks), and any other zip, such as the one made before a prune, is kept.
     ext = M / "00_inbox" / ".extracted"
     if ext.exists():
         originals = {p.stem for p in (M / "00_inbox").iterdir() if p.is_file()}

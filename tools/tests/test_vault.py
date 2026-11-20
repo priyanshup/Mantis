@@ -166,6 +166,75 @@ class Coverage(VaultCase):
         self.assertIn("one laptop", self.status()["residual_risk"])
 
 
+class Drilling(VaultCase):
+    """The whole-system restore drill: unpack the newest backup, check every digest's source through the vault."""
+
+    def setUp(self):
+        super().setUp()
+        self.backups = Path(self.tmp.name) / "backups"
+        for target, value in (("ROOT", self.root), ("M", self.root / "mantis"), ("DIR", self.backups)):
+            p = mock.patch.object(backup, target, value)
+            p.start()
+            self.addCleanup(p.stop)
+        for rel in ("mantis/tasks/tasks.json", "mantis/growth/growth.json", "mantis/config/settings.json",
+                    "mantis/knowledge/features/x.md", "mantis/outputs/page.md"):
+            put(self.root, rel, "{}")
+        put(self.root, "mantis/02_digests/DOC-A.md", "---\nsource_file: 01_sources/DOC-A/2026-10-11.pdf\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", "---\nsource_file: 01_sources/DOC-B/2026-10-11.md\n---\nbody")
+
+    def drill(self):
+        self.add()
+        backup.make("2026-11-20")
+        return vault.drill(self.root, self.vault)
+
+    def test_a_good_system_passes(self):
+        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        r = self.drill()
+        self.assertEqual((r["digests_with_a_source"], r["resolved_exactly"], r["unresolved"]), (2, 2, []))
+        self.assertTrue(r["passed"])
+        self.assertTrue((self.vault / "last-drill.json").exists())
+
+    def test_a_stale_pointer_is_resolved_through_the_archive_and_named(self):
+        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/03_archive/DOC-C-v1.md", "---\nsource_file: 01_sources/DOC-C/2026-07-02-text.md\n---\nbody")
+        r = self.drill()
+        self.assertEqual(len(r["resolved_through_the_archive"]), 1)
+        self.assertIn("DOC-C-v1.md", r["resolved_through_the_archive"][0])
+        self.assertEqual(r["unresolved"], [])
+        self.assertTrue(r["passed"])
+
+    def test_a_digest_that_names_a_source_nobody_holds_fails_the_drill(self):
+        put(self.root, "mantis/02_digests/DOC-A.md", "---\nsource_file: 01_sources/NOPE/gone.pdf\n---\nbody")
+        r = self.drill()
+        self.assertEqual(len(r["unresolved"]), 1)
+        self.assertFalse(r["passed"])
+
+    def test_a_missing_vault_object_fails_the_drill(self):
+        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        self.add()
+        digest = vault.load_manifest(self.vault)["items"][self.b][-1]["sha256"]
+        vault.obj_path(digest, self.vault).unlink()
+        backup.make("2026-11-20")
+        r = vault.drill(self.root, self.vault)
+        self.assertFalse(r["passed"])
+        self.assertTrue(any("vault object missing" in u for u in r["unresolved"]))
+
+    def test_without_a_backup_the_drill_refuses(self):
+        with self.assertRaises(ValueError):
+            vault.drill(self.root, self.vault)
+
+    def test_the_temp_unpacking_is_removed(self):
+        import glob, os
+        before = set(glob.glob(os.path.join(tempfile.gettempdir(), "mantis-drill-*")))
+        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        self.drill()
+        self.assertEqual(set(glob.glob(os.path.join(tempfile.gettempdir(), "mantis-drill-*"))), before)
+
+
 class Isolation(unittest.TestCase):
     def test_the_vault_is_outside_onedrive_and_outside_the_backup_folder(self):
         self.assertNotIn("OneDrive", str(vault.VAULT))

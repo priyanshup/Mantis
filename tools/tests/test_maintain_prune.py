@@ -44,5 +44,17 @@ class SourcePruningPause(unittest.TestCase):
         self.assertEqual(removed, [])
 
 
+class BackupsAreNotTrimmedHere(unittest.TestCase):
+    """Improvement plan IMP-120 step 5: housekeeping once kept only the newest five zips, which cut the daily backup's 14 days and
+    8 weeks to five days and would have removed the zip made before a prune. tools/backup.py owns retention now."""
+
+    def test_housekeeping_does_not_delete_backup_zips(self):
+        src = (maintain.ROOT / "tools" / "maintain.py").read_text(encoding="utf-8")
+        code = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
+        self.assertNotIn('"backups"', code)
+        self.assertNotIn("glob(\"*.zip\")", code)
+        self.assertNotIn("newest five", code.split('"""', 2)[-1])
+
+
 if __name__ == "__main__":
     unittest.main()
