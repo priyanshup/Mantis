@@ -175,6 +175,15 @@ def daily_cap():
         return 25
 
 
+TRIPWIRE_JOBS = {"daily-brief", "meeting-brief", "status-update", "handover", "ask-deep"}   # they write briefs, never knowledge
+
+
+def tripwire_on():
+    """The tripwire is on unless local settings say {"tripwire": false} (improvement plan IMP-120, step 3)."""
+    import local_config
+    return local_config.load().get("tripwire", True) is not False
+
+
 def paused_jobs():
     """Job types the owner has paused: "paused_jobs" in mantis/config/settings.json (improvement plan IMP-120, step 2).
     A setting that is not a list pauses nothing. Empty the list to bring the jobs back."""
@@ -311,8 +320,20 @@ def _run_agent(job):
         cmd += ["--model", model]
     if os.environ.get("MANTIS_AGENT_CMD"):   # another tool: pass the prompt only
         cmd = agent_command() + [UNATTENDED + "\n\n" + prompt]
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       timeout=TIMEOUT, env=_clean_env(), stdin=subprocess.DEVNULL, **quiet())
+    guard = guard_mod = None
+    if job["type"] in TRIPWIRE_JOBS and tripwire_on():   # the tripwire (tools/jobguard.py): fails closed, the job does not start without it
+        import jobguard as guard_mod
+        try:
+            guard = guard_mod.take()
+        except Exception as e:
+            raise RuntimeError(f"the tripwire could not take its snapshot ({e}), so the job did not start")
+    try:
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=TIMEOUT, env=_clean_env(), stdin=subprocess.DEVNULL, **quiet())
+    finally:   # also after a timeout or a crash: whatever changed is put back before the next job
+        verdict = guard_mod.finish(guard, job["id"]) if guard else None
+        if verdict:
+            job["tripwire"] = verdict["status"]
     text, turns, err = r.stdout.strip(), 0, r.returncode != 0
     try:
         out = json.loads(text)
@@ -329,6 +350,8 @@ def _run_agent(job):
     summary = "\n".join(l for l in text.splitlines() if not l.strip().upper().startswith("NEEDS YOU")).strip()
     job.update(summary=summary[:3000] or ("Finished." if not err else "It stopped with an error."), needs_you=needs[:10], turns=turns,
                state="failed" if err else ("needs-you" if needs else "done"))
+    if verdict and verdict["status"] != "clean":
+        job.update(state="failed", summary=verdict["sentence"])
 
 
 def _prune():
