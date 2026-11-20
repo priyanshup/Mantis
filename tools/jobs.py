@@ -118,6 +118,7 @@ def _clean_env():
     """Run the agent as a fresh session: drop the variables of any Claude session that started the server."""
     env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k in ("AI_AGENT",))}
     env.pop("ANTHROPIC_API_KEY", None)   # never bill an API key by accident; use the signed-in subscription
+    env["MANTIS_UNATTENDED"] = "1"       # entry.py refuses to close, resolve or confirm anything while this is set
     return env
 
 

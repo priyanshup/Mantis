@@ -58,8 +58,7 @@ Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use
    conflict or an assumption below Moderate evidence (rules: Batch Processing). Add a
    Priority line only when the sources make the stakes clear (rules: Priority).
 7. **Cross-check.** Read only the open items step 2 listed: `python tools/entry.py show <ID>`.
-   An open question (gap) with Strong evidence: `python tools/entry.py close <GAP> "<evidence, where>" <DOC>`.
-   Moderate evidence, or Strong on a conflict or assumption: `python tools/entry.py status <ID> "Potential Resolution (<date>: <evidence>)"`.
+   Strong or Moderate evidence: `python tools/entry.py status <ID> "Potential Resolution (<date>: <evidence>; source <DOC>)"`.
    Weak: report only. Only the owner confirms or resolves (rules: Potential Resolution).
    Then the contradiction check: `python tools/contradictions.py context <ID>` prints the new
    source beside its cards and closest sources. For each statement that disagrees on a date,

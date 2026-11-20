@@ -32,7 +32,6 @@ those items in chat. Recent jobs and their results are under Health and jobs on 
 - Edit an existing digest without a preview and the owner's approval, then a Change Log
   line (rules: Modifying Existing Digests). One exception: a pull adds a dated section to the
   card's monthly pull digest (`pull.md`, 3.2).
-- Resolve a conflict or close an item without the owner. One exception: an open question (gap) a
-  source answers with Strong evidence closes itself, cited, and the owner can undo it (rules:
-  Potential Resolution).
+- Resolve a conflict or close an item without the owner. Strong evidence on an open question (gap)
+  sets Potential Resolution, cited; only the owner closes it (rules: Potential Resolution).
 - Edit generated files: `knowledge/map/*` or the site (`%LOCALAPPDATA%/Mantis/site`).

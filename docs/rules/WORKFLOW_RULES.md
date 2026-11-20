@@ -317,8 +317,7 @@ them). If the team designs the answer in grooming, it is an open point on the ca
 Assumptions, Conflicts, and Knowledge Gaps all share the same three-state resolution pattern:
 `Open` → `Potential Resolution` → a final state (`Confirmed`/`Corrected` for Assumptions,
 `Resolved` for Conflicts, `Promoted`/`Closed` for Knowledge Gaps). **Never jump straight from
-`Open` to a final state automatically**: that final step is a human decision (one exception for
-open questions, below). Two other
+`Open` to a final state automatically**: that final step is a human decision. Two other
 states are owner decisions too: `Deferred` (the owner said it is not decided yet; it waits on the
 card under "Decided later" with its trigger) and `Unconfirmed` (a possible conflict, below).
 
@@ -338,13 +337,14 @@ Only the final step — moving an item from `Potential Resolution` to `Confirmed
 `Promoted` / `Closed` — always requires explicit user confirmation. Choosing "Answers it" on the
 Questions page is that confirmation.
 
-**One exception, decided by the owner on 2026-10-27 (MANTIS-IMP-094): open questions close
-themselves.** A Knowledge Gap that a new source answers with `Strong` evidence is closed at once with
-`tools/entry.py close`, which writes `Closed (auto, <date>: <evidence>; source <DOC>)` and lists
-other open gaps the same answer may settle. Each of those closes only on its own Strong evidence.
-The brief after a pull lists every automatic close, and `tools/entry.py reopen` undoes one. The
-exception covers gaps only: Conflicts and Assumptions still wait for the owner, and Moderate
-evidence still stops at `Potential Resolution`. Digests that cite the gap are not edited.
+**Only the owner closes a gap (decided 2026-11-20, replacing the exception of 2026-10-27).** A Knowledge
+Gap that a new source answers with `Strong` evidence is set to `Potential Resolution` with
+`tools/entry.py status`, citing the evidence and the source; the pull brief lists it for the owner to confirm
+or decline. A final state (Closed, Promoted, Resolved, Confirmed, Corrected, Deferred) is written only with
+`--owner-approved "<where the owner said so>"`, and never by an unattended job: `entry.py` refuses both, for `status`,
+`close` and `apply`. The flag records the owner's words or the answer file in the status. The same answer may settle other
+open gaps: each gets its own Potential Resolution on its own evidence. `reopen` still undoes an earlier automatic close.
+Digests that cite the gap are not edited.
 
 Before actually closing/confirming an item once approved, show what else is affected — which
 digests reference it, via their `assumptions_referenced` / `conflicts_referenced` /
@@ -405,8 +405,7 @@ Rules:
 - When a later document appears to fill a gap, assess Evidence Strength: `Strong`/`Moderate`
   sets it to `Potential Resolution` directly (no pre-approval needed for that step); `Weak` is
   reported but leaves it `Open`. Either way, only move it to `Promoted` or `Closed` once the user
-  explicitly confirms, except a gap answered with Strong evidence, which closes itself (see
-  "Potential Resolution", the exception).
+  explicitly confirms.
 - **Source-internal rendering ambiguity** (e.g. garbled, duplicated, or internally inconsistent
   content within a single source — mismatched statuses across repeated blocks, strikethrough
   formatting that contradicts a non-struck occurrence elsewhere, an inconsistent highlighting

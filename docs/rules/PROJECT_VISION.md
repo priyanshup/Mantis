@@ -44,6 +44,9 @@ The knowledge base must never silently change.
 - When the system is not confident about something — Is this a new document or a new
   version of an existing one? Does this contradict something already known? — it
   stops and asks rather than guessing. Uncertainty is surfaced, never smoothed over.
+- Only the owner closes an open question. A source that answers one with strong evidence
+  makes it a Potential Resolution, shown with its evidence and source; the owner
+  confirms it or declines it.
 
 This principle overrides convenience at every phase of this project. Any future
 design decision that would require silently changing, merging, or discarding

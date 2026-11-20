@@ -66,7 +66,8 @@ point, and no inference is made to fill it, unlike an Assumption. Example:
 "SAP is mentioned; which SAP module is never specified in this source."
 
 - ID format: `MANTIS-GAP-001`.
-- Status: `Open` / `Potential Resolution` / `Promoted` / `Closed`.
+- Status: `Open` / `Potential Resolution` / `Promoted` / `Closed` (and `Deferred`). Only the owner
+  closes or promotes a gap; strong evidence sets `Potential Resolution`, shown with its source.
 - Tracks which Digests are affected by the gap.
 - A Knowledge Gap can later be promoted to an Assumption, or escalated into a
   real question for an SME, if something built on top of the knowledge base

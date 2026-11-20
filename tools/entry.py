@@ -4,13 +4,17 @@
     python tools/entry.py add  doc|gap|asm|cfl|dec|ast FILE [--still-new]   add entries from FILE ('-' = stdin), one file each;
                                                           a gap, conflict or assumption that looks settled already is refused
                                                           until checked (--still-new once it is)
-    python tools/entry.py status ID "New status text"     replace an entry's Status line
-    python tools/entry.py close GAP-ID "evidence" DOC-ID  close an open question a source clearly answers (Strong
-                                                          evidence only); lists open questions it may also settle
-    python tools/entry.py reopen GAP-ID                   undo an automatic close (the owner's Undo)
+    python tools/entry.py status ID "New status text"     replace an entry's Status line. A final state (Closed, Promoted, Resolved,
+                                                          Confirmed, Corrected, Deferred) is the owner's decision: it needs
+                                                          --owner-approved "<where the owner said so>" and is refused in an unattended job.
+                                                          Strong evidence alone is "Potential Resolution (...)", which needs no approval.
+    python tools/entry.py close GAP-ID "evidence" DOC-ID --owner-approved "<where>"   close an open question the OWNER said is answered;
+                                                          without the flag nothing is written. Lists open questions it may also settle
+    python tools/entry.py reopen GAP-ID                   undo an earlier automatic close (the owner's Undo)
     python tools/entry.py priority ID Level ["why"]       set Critical|High|Medium|Low (or none) on a gap, assumption or conflict
     python tools/entry.py note ID "Label" "Text"          append "- **Label (date):** Text" to an entry
-    python tools/entry.py apply [--dry-run] FILE          many notes, statuses and priorities at once (format: entry.py apply --help-format)
+    python tools/entry.py apply [--dry-run] FILE [--owner-approved "<where>"]   many notes, statuses and priorities at once
+                                                          (format: entry.py apply --help-format); final states need the flag, for the whole file
     python tools/entry.py show ID [ID ...]                print entries
     python tools/entry.py check                           lint registers, digests and sources
 
@@ -120,6 +124,11 @@ def cmd_add(kind, src, still_new=False):
         sys.exit(f"Entries must start with '### {prefix}...'. Found: {ids or 'none'}")
     if len(set(ids)) != len(ids):
         sys.exit(f"Duplicate IDs inside the input: {ids}")
+    if kind in ("gap", "cfl", "asm"):
+        for rid, body in new:
+            m = STATUS_RE.search(body)
+            if m and FINAL.match(m.group(0).split(":**", 1)[1]):
+                sys.exit(f"Refused: {rid} is added in a final state. Add it Open; only the owner closes it (entry.py status ... --owner-approved).")
     # Never ask the owner twice (MANTIS-IMP-088): a new question that looks like one already closed,
     # resolved or answered is refused until it has been checked. Read the entries listed; if one
     # settles the question, cite it instead. Only a question that is still new is added with --still-new.
@@ -157,7 +166,28 @@ def read(rid):
     return p, p.read_text(encoding="utf-8")
 
 
-def cmd_status(rid, new_status):
+FINAL = re.compile(r"^\s*(Closed|Promoted|Resolved|Confirmed|Corrected|Deferred)\b", re.I)   # states only the owner sets
+
+
+def owner_gate(new_status, approval=""):
+    """Only the owner closes, resolves, confirms, promotes or defers an entry (decided 2026-11-20, replacing the automatic close).
+    A final state is refused without a reference to where the owner said so, and always refused in an unattended job, so a job
+    that passes the flag still cannot close anything. Returns the status text, with the approval recorded in it."""
+    if not FINAL.match(new_status):
+        return new_status
+    if os.environ.get("MANTIS_UNATTENDED"):
+        sys.exit("Refused: an unattended job cannot close or resolve an entry. Only the owner does. Record the evidence as "
+                 "'Potential Resolution (<date>: <evidence>; source <DOC>)' and list it under NEEDS YOU.")
+    if len((approval or "").split()) < 2:
+        sys.exit("Refused: closing, resolving, confirming, promoting or deferring an entry is the owner's decision. Nothing was written. "
+                 "If the owner said so, repeat the command with --owner-approved \"<where and when they said it>\"; "
+                 "otherwise record 'Potential Resolution (<date>: <evidence>; source <DOC>)'.")
+    return f"{new_status.rstrip()} [owner-approved: {' '.join(approval.split())}]"
+
+
+def cmd_status(rid, new_status, approval=""):
+    new_status = owner_gate(new_status, approval)
+
     def change():
         p, text = read(rid)
         m = STATUS_RE.search(text)
@@ -170,20 +200,20 @@ def cmd_status(rid, new_status):
     locked(change)
 
 
-AUTO = "Closed (auto, "   # an open question a source answered with Strong evidence (MANTIS-IMP-094); the owner can undo it
+AUTO = "Closed (auto, "   # closes made automatically until 2026-11-20 (MANTIS-IMP-094); none are made now, but the owner can still undo an old one
 
 
-def cmd_close(rid, evidence, source):
-    """Close an open question that a source clearly answers, then list open questions the same answer may settle."""
+def cmd_close(rid, evidence, source, approval=""):
+    """Close an open question the owner said is answered, then list open questions the same answer may settle. The owner decides: see owner_gate."""
     if kind_of(rid) != "gap":
-        sys.exit("Only open questions (gaps) close automatically. Conflicts and assumptions wait for the owner.")
+        sys.exit("Only open questions (gaps) are closed with 'close'. Conflicts and assumptions use 'status', with the owner's approval.")
     if not re.fullmatch(r"MANTIS-DOC-\d{4}", source):
         sys.exit("Name the source document that answers it (MANTIS-DOC-nnnn).")
     p, text = read(rid)
     m = STATUS_RE.search(text)
     if not m or not re.match(r"- \*\*Status:\*\*\s*(Open|Potential Resolution)", m.group(0)):
         sys.exit(f"{rid} is not open: {' '.join(m.group(0).split()) if m else 'no status line'}")
-    cmd_status(rid, f"{AUTO}{time.strftime('%Y-%m-%d')}: {' '.join(evidence.split())}; source {source})")
+    cmd_status(rid, f"Closed ({time.strftime('%Y-%m-%d')} by the owner: {' '.join(evidence.split())}; source {source})", approval)
     import answered
     hits = answered.similar(text, top=5, exclude={rid}, open_=True)
     if hits:
@@ -252,7 +282,7 @@ priority: High: optional reason
 """
 
 
-def cmd_apply(src, dry=False):
+def cmd_apply(src, dry=False, approval=""):
     """Apply many notes, status changes and priorities in one call, under one lock."""
     text = sys.stdin.read() if src == "-" else Path(src).read_text(encoding="utf-8")
     plan, cur, problems = [], None, []
@@ -286,6 +316,9 @@ def cmd_apply(src, dry=False):
         problems.append(f"line {n}: not understood: {line[:80]}")
     if problems or not plan:
         sys.exit("Nothing written.\n" + "\n".join(problems or ["The file has no changes."]) + "\n\n" + APPLY_HELP)
+    for p in plan:   # a final state needs the owner's approval, checked before anything is written
+        if p[1] == "status":
+            p[3] = owner_gate(p[3], approval)
     if dry:
         for rid, op, a, b in plan:
             print(f"{rid}: {op} {a + ': ' if a else ''}{b[:110]}")
@@ -352,24 +385,28 @@ def check():
     return problems
 
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
+def main(a):
     if a[:2] == ["apply", "--help-format"]:
         sys.exit(APPLY_HELP)
     if not a or a[0] in ("-h", "--help"):
         sys.exit(__doc__)
+    approval = ""
+    if "--owner-approved" in a:   # --owner-approved "<where the owner said so>" can come anywhere after the command
+        i = a.index("--owner-approved")
+        approval = a[i + 1] if i + 1 < len(a) else ""
+        a = a[:i] + a[i + 2:]
     if a[0] == "next" and len(a) in (2, 3) and a[1] in KINDS:
         cmd_next(a[1], int(a[2]) if len(a) == 3 else 1)
     elif a[0] == "add" and len(a) in (3, 4) and a[1] in KINDS and (len(a) == 3 or a[3] == "--still-new"):
         cmd_add(a[1], a[2], still_new=len(a) == 4)
     elif a[0] == "status" and len(a) == 3:
-        cmd_status(a[1], a[2])
+        cmd_status(a[1], a[2], approval)
     elif a[0] == "close" and len(a) == 4:
-        cmd_close(a[1], a[2], a[3])
+        cmd_close(a[1], a[2], a[3], approval)
     elif a[0] == "reopen" and len(a) == 2:
         cmd_reopen(a[1])
     elif a[0] == "apply" and len(a) in (2, 3):
-        cmd_apply(a[1] if a[1] != "--dry-run" else a[2], dry="--dry-run" in a)
+        cmd_apply(a[1] if a[1] != "--dry-run" else a[2], dry="--dry-run" in a, approval=approval)
     elif a[0] == "priority" and len(a) in (3, 4):
         cmd_priority(a[1], a[2], a[3] if len(a) == 4 else "")
     elif a[0] == "note" and len(a) == 4:
@@ -382,3 +419,7 @@ if __name__ == "__main__":
         sys.exit(1 if found else 0)
     else:
         sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

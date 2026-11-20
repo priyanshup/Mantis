@@ -33,7 +33,7 @@ What goes where:
 | "We agreed / decided …" | `decisions` |
 | "I'll …", "<owner> to …" | `mine` (a task on Today) |
 | "<name> will …", "waiting for <name>" | `theirs` (a follow-up; chase date if one was said) |
-| The answer to an open question | close or update it (`entry.py close`, or Potential Resolution); not a decision |
+| The answer to an open question | a Potential Resolution (`entry.py status`); the owner closes it; not a decision |
 | A design or scoping point left open for the team | `open_points`: handed back for the card's "Open points for grooming", not a gap |
 | A new unknown only a person can settle | a new question (ingest step 6) |
 | A date said aloud | the `due` or `chase` it belongs to, nowhere else |

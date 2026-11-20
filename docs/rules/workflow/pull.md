@@ -47,10 +47,8 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 3. **Questions.** For each open question the changes bear on (rules: Evidence Strength). A question
    under "Also touch this card" is judged in its first card's pass; judge it here only when this
    card's changes bear on it:
-   - an open question (gap) with Strong evidence: `python tools/entry.py close <GAP> "<evidence, where>" <DOC>`.
-     It lists other open questions the same answer may settle: close each only on its own Strong evidence;
-   - Moderate evidence, or any conflict or assumption: `python tools/entry.py status <ID> "Potential Resolution (<date>: <evidence>)"`.
-     Conflicts and assumptions never close without the owner;
+   - Strong or Moderate evidence, on any question, conflict or assumption: `python tools/entry.py status <ID> "Potential Resolution (<date>: <evidence>; source <DOC>)"`.
+     Only the owner closes or resolves; the brief lists each Potential Resolution for the owner;
    - a change that disagrees with the card: an unconfirmed conflict (`ingest.md` step 7); the card keeps its claim;
    - a new question: `ingest.md` step 6.
 4. **Card.** After `apply`, run `python tools/pulldraft.py cardnote <card>`: it writes the card's
@@ -77,4 +75,4 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 
 - Never reread a page or ticket the packet already shows; never read a whole page to find a change.
 - One digest and one card edit per card per pull. No rebuild between cards.
-- The owner's Undo for an automatic close is `python tools/entry.py reopen <GAP>`.
+- `python tools/entry.py reopen <GAP>` undoes an earlier automatic close; no new ones are made.

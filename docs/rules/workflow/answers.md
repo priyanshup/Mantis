@@ -21,9 +21,10 @@ fraction of one call per item (MANTIS-IMP-057). For each item:
    Read a flagged mishearing as the word it stands for, and say so in the note.
 2. **Answers it.** Record the answer:
    `python tools/entry.py note <ID> "Resolution" "Source: Owner answer via the Questions page, <date>. <answer>"`,
-   then set the final status with `entry.py status`: a gap Closed, an assumption Confirmed or
-   Corrected, a conflict Resolved. The owner choosing "Answers it" is the explicit
-   confirmation the rules require. If the answer contradicts a digest, raise a conflict and
+   then set the final status with `entry.py status <ID> "<status>" --owner-approved "Questions page answer, <date>"`: a gap
+   Closed, an assumption Confirmed or Corrected, a conflict Resolved. The owner choosing "Answers it" is the explicit
+   confirmation the rules require, and the flag records it. An unattended job cannot set a final state: it
+   writes the Resolution note and lists the entry under NEEDS YOU for the owner's session. If the answer contradicts a digest, raise a conflict and
    report it instead of closing.
 3. **Partly answers it.** Add it with `entry.py note <ID> "Owner answer" "..."` and leave
    the status as it is.

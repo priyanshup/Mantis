@@ -23,8 +23,9 @@ Tools: `docs/system/SKILLS.md`. Where things live: `README.md` and each folder's
 
 ## Write
 
-- Registers only through `tools/entry.py`: `next`, `add`, `status`, `note`; `close` for an open
-  question a source clearly answers, `reopen` to undo it.
+- Registers only through `tools/entry.py`: `next`, `add`, `status`, `note`. Strong evidence on an open
+  question is a Potential Resolution (`status`). Only the owner closes one: a final state needs
+  `--owner-approved "<where the owner said so>"` and is refused in unattended jobs. `reopen` undoes an old automatic close.
 - Cards: only the curated part above the GENERATED marker; add newly covered sources to
   `source_documents`.
 - Never edit by hand: `knowledge/map/*`, card text below the marker, index entries (except Notes), the site.
