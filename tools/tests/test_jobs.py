@@ -8,6 +8,8 @@ from unittest import mock
 
 import jobs
 
+REAL_PAUSED_JOBS = jobs.paused_jobs   # the real function, kept before setUp replaces it with a stand-in
+
 
 def job(jtype, state="done", output=0, created=None):
     return {"id": "x", "type": jtype, "state": state, "usage": {"output": output}, "created": created or datetime.now().isoformat(timespec="seconds")}
@@ -17,12 +19,43 @@ class JobCase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        for target, value in (("DIR", Path(self.tmp.name)), ("agent_command", lambda: ["claude"]), ("_ensure_worker", lambda: None)):
+        for target, value in (("DIR", Path(self.tmp.name)), ("agent_command", lambda: ["claude"]), ("_ensure_worker", lambda: None),
+                              ("paused_jobs", lambda: set())):   # never the real local settings
             p = mock.patch.object(jobs, target, value)
             p.start()
             self.addCleanup(p.stop)
         jobs._queue.clear()
         self.addCleanup(jobs._queue.clear)
+
+
+class Pausing(JobCase):
+    """The owner's pause (improvement plan IMP-120, step 2): a listed job type is refused with a plain sentence; others still run."""
+
+    def test_a_paused_job_is_refused_in_plain_words(self):
+        with mock.patch.object(jobs, "paused_jobs", lambda: {"pull"}):
+            with self.assertRaises(ValueError) as e:
+                jobs.submit("pull")
+        self.assertIn("paused", str(e.exception))
+        self.assertIn("Run it in chat", str(e.exception))
+        self.assertEqual(len(jobs._queue), 0)
+
+    def test_a_job_that_is_not_listed_still_runs(self):
+        with mock.patch.object(jobs, "paused_jobs", lambda: {"pull"}):
+            self.assertEqual(jobs.submit("rebuild")["type"], "rebuild")
+
+    def test_an_unknown_name_in_the_list_is_ignored(self):
+        with mock.patch.object(jobs, "paused_jobs", lambda: {"no-such-job"}):
+            self.assertEqual(jobs.submit("rebuild")["type"], "rebuild")
+
+    def test_the_setting_is_read_and_a_wrong_shape_pauses_nothing(self):
+        for setting, expected in (({"paused_jobs": ["pull", "refresh-card"]}, {"pull", "refresh-card"}),
+                                  ({"paused_jobs": "pull"}, set()), ({}, set()), ({"paused_jobs": []}, set())):
+            with mock.patch.object(jobs, "paused_jobs", REAL_PAUSED_JOBS), mock.patch("local_config.load", return_value=setting):
+                self.assertEqual(jobs.paused_jobs(), expected)
+
+    def test_the_status_lists_what_is_paused(self):
+        with mock.patch.object(jobs, "paused_jobs", lambda: {"refresh-card", "pull"}):
+            self.assertEqual(jobs.status()["paused"], ["pull", "refresh-card"])
 
 
 class Submitting(JobCase):

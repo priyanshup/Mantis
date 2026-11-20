@@ -63,7 +63,7 @@ guard_browser.py | 144 | Real-browser checks of the running site, run by the Pla
 index_gen.py | 137 | Generate the knowledge index entries (registers/documents/<ID>.md) from digests (MANTIS-IMP-013). | textcache
 init.py | 166 | Create an empty Mantis knowledge base on a new machine (MANTIS-IMP-036). | 
 inputscheck.py | 86 | Does the incremental build know every file it reads? (IMP-111 step 7) | noconsole, sitecache
-jobs.py | 348 | Background jobs started from the site's buttons (MANTIS-IMP-034, MANTIS-IMP-035). | ask, local_config, noconsole, tasks_store
+jobs.py | 359 | Background jobs started from the site's buttons (MANTIS-IMP-034, MANTIS-IMP-035). | ask, local_config, noconsole, tasks_store
 kgraph.py | 188 | Entity knowledge graph for Mantis (MANTIS-IMP-004). Stdlib only, deterministic. | answered, local_config, textcache
 layout.py | 88 | The layout: site_config/layout.json -> window.APP_LAYOUT, plus checks (stdlib only; MANTIS-IMP-107). | 
 leakcheck.py | 109 | Check that files bound for the public engine repo carry no knowledge (MANTIS-IMP-036). | noconsole

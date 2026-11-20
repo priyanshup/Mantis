@@ -175,6 +175,14 @@ def daily_cap():
         return 25
 
 
+def paused_jobs():
+    """Job types the owner has paused: "paused_jobs" in mantis/config/settings.json (improvement plan IMP-120, step 2).
+    A setting that is not a list pauses nothing. Empty the list to bring the jobs back."""
+    import local_config
+    value = local_config.load().get("paused_jobs", [])
+    return {str(x) for x in value} if isinstance(value, list) else set()
+
+
 def inbox_counts():
     if not INBOX.exists():
         return {"answers": 0, "edits": 0, "files": 0}
@@ -188,7 +196,7 @@ def status():
     with _lock:
         running = [j for j in recent(10) if j["state"] in ("queued", "running")]
     return {"jobs": recent(12), "active": running, "inbox": inbox_counts(),
-            "agent": bool(agent_command()), "claude_today": claude_today(), "cap": daily_cap(),
+            "agent": bool(agent_command()), "claude_today": claude_today(), "cap": daily_cap(), "paused": sorted(paused_jobs()),
             "types": {k: {"label": v["label"], "kind": v["kind"]} for k, v in JOBS.items()}}
 
 
@@ -197,6 +205,9 @@ def submit(jtype, arg=""):
     if jtype not in JOBS:
         raise ValueError("unknown job")
     spec = JOBS[jtype]
+    if jtype in paused_jobs():
+        raise ValueError(f"{spec['label']} is paused by your decision of 20 Nov 2026, until changes to knowledge are shown as a diff "
+                         "and applied only with your approval. Run it in chat instead, where the changes are shown first.")
     if jtype in ("ask", "ask-deep"):   # a question keeps its punctuation and length; double quotes stay out (it sits inside the prompt)
         arg = re.sub(r"[^\w .,'&()?:;%/+-]", "", str(arg or ""))[:300].strip()
     else:
