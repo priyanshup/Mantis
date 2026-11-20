@@ -106,6 +106,7 @@ ticketsuggest.py | 93 | Which card should the tickets no card owns go to, and wh
 toollist.py | 83 | Write tools/README.md, the one list of tools, from each tool's own first help line (MANTIS-IMP-062). | 
 topicmap.py | 65 | The file-to-topic map (IMP-109): for every feature and topic card, which files hold its knowledge and what each costs to read. | textcache
 unusedcss.py | 93 | Find (and with --apply remove) CSS rules whose class or id appears nowhere in the site (stdlib only; MANTIS-IMP-107). | csskit
+vault.py | 197 | The source vault: a second copy of every source file, outside OneDrive (improvement plan, IMP-120 step 4). Stdlib only. | 
 wiring.py | 72 | Wiring check for the app: every control it draws must be connected to something (stdlib only; MANTIS-IMP-110). | 
 pagebuild/changes.py | 70 | The changes page. | pagebuild/frame, pagebuild/labels, pagebuild/registry, pagebuild/text
 pagebuild/day.py | 66 | Rules for what is yours, what needs attention today and the health line. No page of its own; the app and the tests use it. | pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry

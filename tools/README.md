@@ -139,6 +139,7 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `tempcheck.py` | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | standard library |
 | `ticketsuggest.py` | Which card should the tickets no card owns go to, and which look like a new epic? (IMP-113) Words only, no AI, nothing written to the cards. | standard library |
 | `topicmap.py` | The file-to-topic map (IMP-109): for every feature and topic card, which files hold its knowledge and what each costs to read. | standard library |
+| `vault.py` | The source vault: a second copy of every source file, outside OneDrive (improvement plan, IMP-120 step 4). | standard library |
 
 ## Files that are not commands
 
