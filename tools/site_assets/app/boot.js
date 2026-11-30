@@ -20,10 +20,10 @@
   setTimeout(() => failSoon(0), DEADLINE);
 
   const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  const [tasks, extra, growth, filters, brief, jobs, pullstatus, pending, stat] = await Promise.all([
-    get("api/tasks"), get("api/extra"), get("api/growth"), get("api/filters"), get("api/pull-brief"), get("api/jobs"), get("api/pull-status"), get("api/answers/pending"), get("assets/app/static.json"),
+  const [tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat] = await Promise.all([
+    get("api/tasks"), get("api/extra"), get("api/growth"), get("api/filters"), get("api/pull-brief"), get("api/jobs"), get("api/pull-status"), get("api/pull-preview"), get("api/answers/pending"), get("assets/app/static.json"),
   ]);
-  window.__LIVE = { tasks, extra, growth, filters, brief, jobs, pullstatus, pending, stat, served: !!tasks };
+  window.__LIVE = { tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat, served: !!tasks };
   const load = (src) => new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "assets/app/" + src; s.async = false; s.onload = ok; s.onerror = () => bad(new Error("Could not load " + src)); document.body.appendChild(s); });
   try { for (const f of ["data-stub.js", ...window.APP_SCRIPTS]) await load(f); }
   catch (e) { note(e); failSoon(GRACE); }

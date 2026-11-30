@@ -422,7 +422,6 @@ main.fresh .rows > li:nth-child(5) { animation-delay:.12s; } main.fresh .rows > 
 /* flights to the inbox */
 .fly { position:fixed; z-index:60; width:16px; height:16px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); pointer-events:none; }
 /* what changed, after a pull */
-.pulse-in .tp { animation:rowin .5s var(--glide) backwards; } .pulse-in .tp:nth-of-type(2) { animation-delay:.06s; } .pulse-in .tp:nth-of-type(3) { animation-delay:.12s; }
 /* meeting: everything raised, copy confirmation */
 .allr { color:var(--leaf); font-size:14px; padding:6px 0; animation:swapin .4s var(--glide); }
 .copied { color:var(--leaf) !important; }
@@ -675,3 +674,8 @@ html.locked { overflow:hidden; }
 .pstate { display:flex; flex-direction:column; gap:2px; margin:0 0 10px; } .pstate.attn b, .pstate.bad b { color:var(--accent-text); }
 .pstrip { margin:6px 0 0; font-size:13px; color:var(--muted); } .pstrip a { color:inherit; }
 .hdet { margin-top:4px; } .hdet summary { cursor:pointer; color:var(--muted); font-size:13px; } .hdet p { margin:6px 0 0; word-break:break-word; }
+
+/* Preview and apply (the limited in-app pull route), 2026-11-30 */
+.pvrow { display:flex; align-items:flex-start; gap:12px; } .pvrow .t { flex:1; min-width:0; } .pvrow .t small { display:block; color:var(--muted); font-size:13px; } .pvrow .t small.attn { color:var(--accent-text); }
+.pvdiff { white-space:pre-wrap; word-break:break-word; font-size:12px; max-height:260px; overflow:auto; margin:6px 0 0; padding:8px; background:var(--fill); border-radius:8px; }
+.chip.warn { border-color:var(--accent); color:var(--accent-text); }

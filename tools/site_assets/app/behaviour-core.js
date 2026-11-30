@@ -77,7 +77,6 @@ document.addEventListener("click",e=>{ const t=e.target; let b;
   if(b=t.closest(".sw")){ const on=!b.classList.contains("on"); b.classList.toggle("on",on); b.setAttribute("aria-checked",on); return; }
   if(b=t.closest("[data-add]")){ if(!$("#ctext").value.trim()){ toast("Paste or type something first"); $("#ctext").focus(); return; } (ST.inbox=ST.inbox||[]).push({t:($("#ctitle").value.trim()||$("#ctext").value.trim().slice(0,48))}); ST.pulled=true; $("#compose").innerHTML=composeHtml(); return; }
   if(b=t.closest("[data-again]")){ ST.pulled=false; $("#compose").innerHTML=composeHtml(); return; }
-  if(b=t.closest("[data-pull]")){ const h=$(".top"); h.classList.remove("run"); toast("Pulling from Jira and Confluence…"); return; }
   if(b=t.closest(".fcard")){ if(b.dataset.f==="Promotions") location.hash="promotions"; return; }
   if(b=t.closest("[data-mode]")){ ST.mode=b.dataset.mode; $$(".lab button").forEach(x=>x.setAttribute("aria-pressed",x===b)); show(location.hash.slice(1)); return; }
 });

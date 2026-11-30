@@ -102,21 +102,23 @@ window.rebuildLive = function () {
   const PHASE = { never: ["No pull yet", "Say the chat command to start the first one."], fetch_failed: ["Fetch failed", "Nothing was read from Jira or Confluence. Check the connection, then pull again."],
     fetch_partial: ["Fetch partial", "One source was read and the other failed. What was read is waiting; nothing is applied."], fetched: ["Fetched, awaiting preview", "New material is waiting. The next step is the preview in chat: nothing is written before you say apply."],
     in_progress: ["Awaiting your approval", "A pull is open in chat. Nothing is written to cards or registers until you say apply."], attention: ["Applied, with items needing attention", "The last pull is applied. Some items need you; they are not a failed fetch."],
-    applied: ["Applied", "The last pull is applied and nothing is left waiting."] };
+    applied: ["Applied", "The last pull is applied and nothing is left waiting."],
+    fetching: ["Fetching and previewing", "Reading Jira and Confluence and drafting the preview. Nothing is written to your knowledge."],
+    preview_ready: ["Preview ready", "Approve the cards you want applied. Nothing is written before you press Apply."] };
   const phase = PS ? PS.phase : (brief ? "applied" : "never");
-  LV.pullPhase = phase; LV.pullPaused = paused; LV.pullBusy = phase === "in_progress";
-  LV.pullBtn = `<button class="btn" data-pull${LV.pullBusy ? ' aria-disabled="true"' : ""} title="${paused ? "Pulls run in Claude Code chat. This copies the command to paste there." : "Starts a pull"}">${LV.pullBusy ? "Pull open in chat" : paused ? "Copy chat command" : "Start a pull"}</button>`;
-  const stepAt = { never: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, in_progress: 2, attention: 4, applied: 4 }[phase];   // the step now under way; 4 = all done
+  LV.pullPhase = phase; LV.pullPaused = paused; LV.pullBusy = phase === "in_progress" || phase === "fetching";
+  LV.pullBtn = `<button class="btn" data-pull${LV.pullBusy ? ' aria-disabled="true"' : ""} title="Reads Jira and Confluence and drafts a preview. Nothing is written until you apply. The full pull runs in chat.">${phase === "in_progress" ? "Pull open in chat" : phase === "fetching" ? "Fetching…" : "Fetch and preview"}</button>`;
+  const stepAt = { never: 0, fetching: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, preview_ready: 2, in_progress: 2, attention: 4, applied: 4 }[phase];   // the step now under way; 4 = all done
   const steps = ["Pull", "Preview", "Apply", "Updated"].map((n, k) => `<li data-s="${k < stepAt ? "done" : k === stepAt ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === stepAt ? ' aria-current="step"' : ""}>${n}</li>`).join("");
   const lastTxt = brief ? `${esc(LV.pullAt)}${(brief.since) ? ", covering changes since " + esc(when(brief.since)) : ""}` : "";
   const fe = PS ? PS.errors || {} : {};
   const inbox = PS ? PS.inbox || { to_read: [], deferred: [] } : { to_read: [], deferred: [] };
   const fetchedN = PS ? (PS.fetched.jira || 0) + (PS.fetched.confluence || 0) : 0;
   const attnOf = (arr) => arr.length ? `<ul class="rows">${arr.map((n) => `<li class="attn"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "";
-  LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2><span class="hint">${paused ? "Run in chat" : "Can run from here"}</span></div>`
+  LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2><span class="hint">Preview here, full pull in chat</span></div>`
     + `<ol class="pstep" aria-label="Pull steps">${steps}</ol>`
     + `<p class="pstate ${phase.startsWith("fetch_") ? "bad" : phase === "attention" || phase === "in_progress" ? "attn" : ""}" role="status"><b>${PHASE[phase][0]}</b><span class="muted">${PHASE[phase][1]}</span></p>`
-    + (paused ? '<p class="muted u-mb10">Say <b>"Pull and brief"</b> in Claude Code. The proposed changes are shown first, and only your "apply" writes them. The button above copies those words; it does not run a pull.</p>' : "")
+    + '<p class="muted u-mb10"><b>Fetch and preview</b> (the button above) reads Jira and Confluence and drafts only digest sections, card paragraphs and source copies, and writes nothing until you apply. The full pull, with questions, status changes and headlines, runs in Claude Code chat: <button class="link" data-act="pull-copy-chat">Copy chat command</button>.</p>'
     + `<ul class="rows">${brief ? `<li><span class="t">Last applied pull<small>${lastTxt}</small></span></li>` : ""}`
     + `<li><span class="t">Fetched in the latest pull<small>${PS ? (fetchedN ? `${PS.fetched.jira} Jira · ${PS.fetched.confluence} Confluence waiting to be read` : "Nothing waiting to be read") + (PS.fetched.at ? " · last fetch " + esc(when(PS.fetched.at)) : "") : "Not available"}</small></span></li>`
     + Object.entries(fe).map(([t, e]) => `<li class="attn"><span class="t">${esc(t === "jira" ? "Jira" : "Confluence")} fetch failed<small>${esc(when(e.at))}: ${esc(e.message)}</small></span></li>`).join("")

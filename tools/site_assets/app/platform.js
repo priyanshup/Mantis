@@ -17,6 +17,7 @@ const Api = (() => {
 Object.assign(UI, (() => {
   const actions = {};
   const action = (name, fn) => { actions[name] = fn; };
+  const invoke = (name, el) => Promise.resolve(actions[name] ? actions[name](el) : toast("That control is not connected yet.")).catch((er) => toast((er && er.message) || String(er)));
   document.addEventListener("click", (e) => {
     const el = e.target.closest && e.target.closest("[data-act]"); if (!el || el.disabled) return;
     const fn = actions[el.dataset.act];
@@ -110,12 +111,12 @@ Object.assign(UI, (() => {
   const shows = {};
   const onShow = (name, fn) => { (shows[name] = shows[name] || []).push(fn); };
   const shown = (name) => (shows[name] || []).forEach((fn) => { try { fn(); } catch (e) { console.error(`onShow ${name}:`, e); } });
-  return { action, dialog, confirm, closeDialog, current, hoverIntent, onShow, shown };
+  return { action, invoke, dialog, confirm, closeDialog, current, hoverIntent, onShow, shown };
 })());
 
 /* ---- Live: re-read data after a save ---- */
 const Live = (() => {
-  const ENDPOINTS = { extra: "api/extra", growth: "api/growth", filters: "api/filters", tasks: "api/tasks", brief: "api/pull-brief", jobs: "api/jobs", pullstatus: "api/pull-status", stat: "assets/app/static.json", pending: "api/answers/pending" };
+  const ENDPOINTS = { extra: "api/extra", growth: "api/growth", filters: "api/filters", tasks: "api/tasks", brief: "api/pull-brief", jobs: "api/jobs", pullstatus: "api/pull-status", preview: "api/pull-preview", stat: "assets/app/static.json", pending: "api/answers/pending" };
   const hooks = [];
   const onRefresh = (fn) => hooks.push(fn);
   const refresh = async (parts = ["extra"], known = {}, { redraw = true } = {}) => {

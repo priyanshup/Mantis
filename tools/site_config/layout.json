@@ -61,6 +61,7 @@
     ],
     [
      "sources.status",
+     "sources.preview",
      "sources.pull"
     ]
    ],
@@ -234,6 +235,7 @@
    "variant": "shadow"
   },
   "sources.status": {},
-  "today.blocked": {}
+  "today.blocked": {},
+  "sources.preview": {}
  }
 }

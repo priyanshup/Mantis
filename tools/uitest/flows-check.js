@@ -71,9 +71,7 @@ const flows = {
     type(w, d.querySelector("#ctext"), "notes"); click(w, d.querySelector("[data-add]")); await sleep(400);
     check(posted(posts, "api/inbox", (b) => b.text === "notes"), "Sources: Add to inbox sends the text");
     click(w, d.querySelector("[data-pull]")); await sleep(500);
-    // Pulls are paused for unattended runs: the button then copies "Pull and brief" and starts nothing; with pulls allowed it starts a job
-    { const paused = /chat command/i.test(d.querySelector("[data-pull]").textContent);
-      check(paused ? !posted(posts, "api/jobs") && /Claude Code chat/.test(d.body.textContent) : posted(posts, "api/jobs"), "Sources: the pull button copies the chat words while paused, and starts a job only when pulls are allowed"); }
+    check(posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");
   },
   async meetingFilter() {
     let { w, d } = await load("meetings");
@@ -180,8 +178,7 @@ const flows = {
   },
   async today() {
     const { w, d, posts } = await load("today");
-    click(w, d.querySelector("[data-pull]")); await sleep(500); { const paused = /chat command/i.test(d.querySelector("[data-pull]").textContent);
-      check(paused ? !posted(posts, "api/jobs") && /Claude Code chat/.test(d.body.textContent) : posted(posts, "api/jobs"), "Today: the pull button copies the chat words while paused, and starts a job only when pulls are allowed"); }
+    click(w, d.querySelector("[data-pull]")); await sleep(500); check(posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Today: Fetch and preview starts the in-app fetch (and no AI job)");
     // the shadow focus ranking (improvement plan, Phase 2 step 6): a card beside the list; corrections only, nothing in the list changes
     const chip = await waitFor(d, "[data-act=focusrank-correct][data-kind=too_high]");
     check(!!chip && /Shadow ranking/.test(d.body.textContent) && /not your plan/.test(d.body.textContent), "Today: the Shadow ranking card says it is a trial, not your plan");

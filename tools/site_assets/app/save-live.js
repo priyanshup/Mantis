@@ -66,30 +66,7 @@
   if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { sig = s; save(); } }, 1200);
 
   // ---- the pull, the inbox, takeaways, filters, answers, Growth ----
-  function livePull() {
-    if (LV.pullBusy) return toast("A pull is already open in chat. Finish it (say apply, or stop) before starting another.");   // no overlapping pulls
-    if (LV.pullPaused) {   // paused for unattended runs: copy the chat command, start nothing
-      const say = "Pull and brief";
-      const done = () => toast(`Copied: "${say}". Paste it into Claude Code chat. Nothing runs from this button, and nothing is written until you say apply.`);
-      const fail = () => toast(`Could not copy. Type "${say}" in Claude Code chat.`);
-      const old = () => { try { const t = document.createElement("textarea"); t.value = say; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); ok ? done() : fail(); } catch (e) { fail(); } };   // when the clipboard API is refused
-      try { return navigator.clipboard.writeText(say).then(done, old); } catch (e) { return old(); }
-    }
-    if (ST.pulling) return; ST.pulling = true; $(".top").classList.add("run");
-    const btns = $$("[data-pull]"), old = btns.map((b) => b.textContent); btns.forEach((b) => { if (!b.children.length) b.textContent = "Pulling…"; });
-    const before = ((L.brief || {}).last || {}).at, t0 = Date.now();
-    jsonPost("api/jobs", { type: "pull", arg: "" }).then(() => {
-      toast("Pull started. The page reloads when it is done.");
-      const poll = async () => {
-        const j = await fetch("api/pull-brief", { cache: "no-store" }).then((r) => r.json()).catch(() => null);
-        if (j && j.last && j.last.at !== before) return location.reload();
-        if (Date.now() - t0 > 600000) throw new Error("The pull is taking long. Reload when it ends.");
-        setTimeout(() => poll().catch(fail), 3000);
-      };
-      poll().catch(fail);
-    }).catch(fail);
-    function fail(e) { ST.pulling = false; $(".top").classList.remove("run"); btns.forEach((b, i) => { if (b.isConnected && !b.children.length) b.textContent = old[i]; }); toast(e.message); }
-  }
+  const livePull = () => UI.invoke("pull-fetch");   // fetch and preview (feature-pullpreview.js); the full AI pull is run in chat
   document.addEventListener("click", (e) => {
     const t = e.target; let b;
     if (b = t.closest("[data-pull]")) { e.stopImmediatePropagation(); e.preventDefault(); livePull(); return; }
