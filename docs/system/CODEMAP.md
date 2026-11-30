@@ -26,6 +26,7 @@ atl_store.py | 51 | The local mirror of Jira and Confluence: one Markdown file p
 atl_updates.py | 405 | What changed in Jira and Confluence since the last pull, per filter (MANTIS-IMP-092, MANTIS-IMP-094). Stdlib only. | atl_client, atl_compare, atl_confluence, atl_convert, atl_jira, atl_store, frontmatter
 away.py | 160 | Away planner and handover (MANTIS-IMP-038). | brief, followups, people, schedule, steps, tasks_store
 backup.py | 167 | Daily local copy of the owner's data, with a restore command (IMP-112 item 6). | noconsole
+blocked.py | 126 | Blocked tickets for the daily brief (MANTIS-IMP-116), read from the local Jira mirror. No model, no call to Jira, nothing written. | atl_client, atl_store, atl_updates
 brief.py | 408 | Meeting briefs (MANTIS-IMP-037): "I'm meeting Sam now, what should I discuss?" | followups, growth, people, readiness, repeats, schedule, steps, tasks_store
 briefcheck.py | 32 | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | 
 build_map.py | 565 | Build Mantis's navigation map and reference graph (stdlib only, deterministic). | answered, assets, backup, build_site, buildlock, cardkeys, cards, changes
@@ -91,7 +92,7 @@ search.py | 288 | Search index for questions: SQLite full-text search plus the e
 selftest.py | 348 | Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does). | atl_updates, decisions, layout, noconsole, pagecheck, pull, readiness, repeats
 serve.py | 72 | Serve the Mantis site at http://localhost:8000 and rebuild it when Markdown changes. | jobs, noconsole, webserver/config, webserver/handler, webserver/lifecycle, webserver/watching
 session_start.py | 140 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | brief, briefcheck, corefresh, followups, guard, local_config, noconsole, people
-site_app.py | 199 | The front end (2026-11-11): the approved mock's own screens, run on live data. | layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
+site_app.py | 211 | The front end (2026-11-11): the approved mock's own screens, run on live data. | blocked, layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
 site_chrome.py | 48 | Page chrome both page shells share: head links, theme-colour meta tags and the theme switch (stdlib only; MANTIS-IMP-107). | theme
 site_pages.py | 114 | Page types and their bundles for the content pages (stdlib only; MANTIS-IMP-107). | 
 site_shell.py | 55 | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | layout, site_chrome
@@ -101,7 +102,7 @@ snapshots.py | 169 | Structure snapshots of the built pages: a change to markup 
 steps.py | 108 | Next steps on cards (MANTIS-IMP-023): read the "## Next steps" table from every card's curated part. | people, textcache
 stylelint.py | 125 | Style lint: keeps colour, type and layout in the theme, not in widgets (stdlib only; MANTIS-IMP-107). | csskit, theme
 support.py | 390 | Does the cited source support the claim? An AI verifier, fed by code (MANTIS-IMP-079). | classify, entry, frontmatter, jobs, local_config, noconsole
-tasks.py | 152 | Add to or read the owner's task list from the command line (Claude uses this on request). | away, deadlines, followups, growth, readiness, tasks_store
+tasks.py | 158 | Add to or read the owner's task list from the command line (Claude uses this on request). | away, blocked, deadlines, followups, growth, readiness, tasks_store
 tasks_store.py | 254 | The owner's task list (MANTIS-IMP-018): storage, validation and the daily rollover. | datafile
 tempcheck.py | 101 | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | noconsole
 textcache.py | 92 | Cached file reads for the rebuild (MANTIS-IMP-016). Stdlib only. | 
@@ -185,7 +186,7 @@ app/widgets-features.js | 48 | widgets-features.js: the widgets on Features (the
 app/widgets-growth.js | 15 | widgets-growth.js: the widgets on Growth, and the screen. layout.json decides where each one sits.
 app/widgets-meetings-questions.js | 38 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
 app/widgets-sources.js | 13 | widgets-sources.js: the widgets on Sources, and the screen. layout.json decides where each one sits.
-app/widgets-today.js | 18 | widgets-today.js: the widgets on Today. Each returns what goes inside its card; layout.json decides where it sits.
+app/widgets-today.js | 32 | widgets-today.js: the widgets on Today. Each returns what goes inside its card; layout.json decides where it sits.
 chrome.css | 31 | chrome.css: the theme switch, the one piece of header chrome both page shells share. Colours come from theme.json (--sun-*, --moon-*). Loade
 header.css | 68 | header.css: the page header (brand, tabs, search, icons) shared by the app and the content pages. Colours come from theme.json; layout is th
 pages/css/base.css | 28 | base.css: fonts, keyframes and other at-rules every page needs. Every rule starts with /*@n

@@ -143,6 +143,18 @@ def health_groups_json():
     return [{"group": g, "items": out[g]} for g in ("needs", "quality", "system") if out[g]]
 
 
+def blocked_json():
+    """Blocked tickets for the Today widget (tools/blocked.py): by status, and those waiting on a ticket that is itself Blocked, with the mirror's fetch date."""
+    try:
+        import blocked
+        d = blocked.compute()
+    except Exception:   # the widget then says it could not read the mirror
+        return None
+    st, chain, rest = blocked.split(d)
+    keep = lambda i: {k: i[k] for k in ("key", "summary", "status", "kind", "card_title", "updated", "assignee", "priority", "blockers", "last_comment", "reason")}
+    return {"as_of": d["as_of"], "items": [keep(i) for i in st + chain], "dependencies": len(rest), "elsewhere": d["elsewhere"]}
+
+
 def thinking_json():
     """The five "How Mantis thinks" answers written by the health report (tools/thinking.py); empty until it has run."""
     p = M / "knowledge" / "map" / "thinking.json"
@@ -155,7 +167,7 @@ def thinking_json():
 def static_json(features, built):
     docs = len(list((M / "02_digests").glob("MANTIS-DOC-*.md")))
     return json.dumps({"built": built, "docs": docs, "features": features_json(features), "topics": len([t for t in TOPICS if not archived(t["slug"])]), "topicsList": topics_json(),
-                       "questions": questions_json(features), "recent": recent_json(features), "health": health_json(), "health_groups": health_groups_json(), "thinking": thinking_json()}, ensure_ascii=False)
+                       "questions": questions_json(features), "recent": recent_json(features), "health": health_json(), "health_groups": health_groups_json(), "blocked": blocked_json(), "thinking": thinking_json()}, ensure_ascii=False)
 
 
 # Load order matters: a later file may extend or wrap an earlier one. Define each function once (tools/stylelint.py checks).

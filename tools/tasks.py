@@ -133,6 +133,12 @@ def cmd_context():
     print("Write up to 5 suggestions (who to contact, what to say, questions to ask) and save them with: python tools/tasks.py suggest <file>")
     import growth   # opportunities to step up (Growth tab): proposed apart from the suggestions, never as tasks
     print()
+    import blocked   # IMP-116: from the Jira mirror, by code; the heading carries the date the mirror was fetched
+    try:
+        for line in blocked.lines(blocked.compute(), limit=12):
+            print(line)
+    except Exception as e:   # advice only: the brief never fails because the mirror could not be read
+        print(f"Blocked tickets could not be read from the mirror: {e}")
     growth.context()
     print("Then propose up to 3 growth opportunities (docs/rules/workflow/growth.md) with: python tools/growth.py propose <file>")
 

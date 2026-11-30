@@ -116,6 +116,7 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `atl_crawl.py` | A bounded crawl of Confluence pages that mirrored Jira tickets point to but the mirror does not hold (IMP-113). Read-only. | standard library |
 | `atl_rules.py` | Rule checks on the mirrored Jira tickets (IMP-087, step 4). Code only: no AI, no network. Reads mantis/mirror/jira. | standard library |
 | `backup.py` | Daily local copy of the owner's data, with a restore command (IMP-112 item 6). | standard library |
+| `blocked.py` | Blocked tickets for the daily brief, read from the local Jira mirror. No model, no call to Jira, nothing written. | standard library |
 | `briefcheck.py` | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | standard library |
 | `cardkeys.py` | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | standard library |
 | `consolidate.py` | Consolidation proposals and safe archiving of digests (IMP-109). Nothing is ever deleted: originals move to mantis/03_archive and each move is logged. | standard library |
