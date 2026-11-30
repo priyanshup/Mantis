@@ -177,7 +177,7 @@ def run_model(prompt):
     return verdicts, usage
 
 
-def run_model_text(prompt, role="verify", bare=False):
+def run_model_text(prompt, role="verify", bare=False, model=None, max_budget=None):
     """One model call with no tools: the prompt in, the reply text and token use out. Used by the verifier and by
     one-step answers (tools/ask.py). A model per role can be set in local settings: {"job_models": {"ask": "..."}}.
     bare=True: a one-line system prompt, run from an empty folder so no project instructions load. For a prompt that
@@ -193,9 +193,11 @@ def run_model_text(prompt, role="verify", bare=False):
         cmd += ["--system-prompt", "You answer questions from the evidence you are given and reply with JSON only."]
         run_in = Path(tempfile.mkdtemp(prefix="mantis-call-"))
     import local_config
-    model = local_config.load().get("job_models", {}).get(role)
+    model = model or local_config.load().get("job_models", {}).get(role)   # model= pins one call (the pilot, tools/pilot.py); the setting is untouched
     if model:
         cmd += ["--model", model]
+    if max_budget:
+        cmd += ["--max-budget-usd", str(max_budget)]
     t0 = time.time()
     try:
         r = subprocess.run(cmd, cwd=run_in, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
@@ -216,11 +218,42 @@ def run_model_text(prompt, role="verify", bare=False):
     return out.get("result", "") or "", usage
 
 
+def input_sha(case):
+    """A fingerprint of everything the verifier sees for one evaluation case: the instructions and their version, the claim,
+    the cited sources in full and the other sources it is shown. A verdict stamped with this is stale once any of it changes."""
+    import hashlib
+    cites = case["cites"]
+    parts = [str(VERSION), INSTRUCTIONS, case["claim"], ",".join(cites), case.get("card", "")]
+    parts += [passage(d, 20000, whole=True) for d in cites]
+    parts += [passage(d, 1500) for d in others(cites, case.get("card", "")) if d not in cites]
+    return hashlib.sha256("<<>>".join(parts).encode("utf-8")).hexdigest()
+
+
+def prompt_sha():
+    import hashlib
+    return hashlib.sha256((str(VERSION) + INSTRUCTIONS).encode("utf-8")).hexdigest()
+
+
+def settings():
+    """The model settings that shape a verifier call (recorded with every evaluation run)."""
+    import local_config
+    return {"verifier_version": VERSION, "model_setting": local_config.load().get("job_models", {}).get("verify") or "default"}
+
+
 def verify_cases(cases):
-    """For the evaluation set (tools/evaluate.py): one model call for every support and counter case."""
+    """For the evaluation set (tools/evaluate.py): one model call for every support and counter case given."""
     claims = [{"id": c["id"], "claim": c["claim"], "cites": c["cites"], "card": c.get("card", "")} for c in cases]
+    stamp = {c["id"]: input_sha(c) for c in cases}
     verdicts, usage = run_model(packet(claims))
+    for v in verdicts:
+        if v.get("id") in stamp:
+            v["input_sha"] = stamp[v["id"]]
     return {"verdicts": verdicts, "usage": usage}
+
+
+def packet_for_cases(cases):
+    """The exact prompt verify_cases would send, without sending it (for an estimate the owner approves first)."""
+    return packet([{"id": c["id"], "claim": c["claim"], "cites": c["cites"], "card": c.get("card", "")} for c in cases])
 
 
 # Routine use on cards ------------------------------------------------------------------------

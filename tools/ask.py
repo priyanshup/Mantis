@@ -42,10 +42,15 @@ def words(text):
     return [w for w in re.findall(r"[a-z0-9][a-z0-9&+-]*", text.lower()) if w not in STOP and len(w) > 1]
 
 
+GENERIC = re.compile(r"\b(?:go|goes|going)[- ]live\b", re.I)   # in a product knowledge base nearly every card is about a go-live
+
+
 def expand(q):
     """The question's words plus the real word for a known mishearing and the registered name for an alias.
-    Glossary definitions are not added: their words swamped the question in the first trial."""
-    toks = words(q)
+    Glossary definitions are not added: their words swamped the question in the first trial.
+    The generic phrase "go live" is dropped from the search words: it pulled in every roadmap card and pushed the one the
+    question names (telesales) from first to fifth (evaluation case Q5, 2026-11-20)."""
+    toks = words(GENERIC.sub(" ", q))
     extra = []
     gl = K / "glossary.md"
     mish = section(gl.read_text(encoding="utf-8"), "Mishearings") if gl.exists() else ""

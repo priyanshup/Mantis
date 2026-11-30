@@ -40,7 +40,7 @@ FLOWS_OF = [
     (r"^tools/site_assets/app/(feature-growth|widgets-growth)\.js$", ["growth"]),
     (r"^tools/site_assets/app/feature-capture\.js$", ["capture"]),
     (r"^tools/site_assets/app/(widgets-features|feature-reader)\.js$", ["features"]),
-    (r"^tools/site_assets/app/(widgets-today|groups-refill|group-ranking|week-view|agenda-calendar|snooze-history)\.js$", ["today"]),
+    (r"^tools/site_assets/app/(widgets-today|feature-focusrank|groups-refill|group-ranking|week-view|agenda-calendar|snooze-history)\.js$", ["today"]),
 ]
 
 

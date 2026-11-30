@@ -1,6 +1,10 @@
 """Evaluation set: does Mantis still get known cases right? (MANTIS-IMP-077)
 
-    python tools/evaluate.py run [--label NAME] [--verify]   run every case; --verify also runs the AI verifier (costs tokens)
+    python tools/evaluate.py run [--label NAME] [--verify | --verify-all]   run every case. --verify asks the AI verifier (costs
+                                                  tokens) only about cases with no current verdict; --verify-all asks about all of them
+    python tools/evaluate.py estimate                        what --verify would send and roughly cost; calls no model
+    python tools/evaluate.py routine                         the free checks, recorded, with the trend and any regression written to
+                                                              mantis/eval/routine.json for the Health page (calls no model; run after each pull)
     python tools/evaluate.py compare [A] [B]                 compare two recorded runs per case (default: first and latest)
     python tools/evaluate.py list                            the cases, with their expected outcome and its basis
     python tools/evaluate.py add-verdict <CFL-ID> [--right A|B]  an owner-answered conflict becomes a counter case (MANTIS-IMP-083)
@@ -17,8 +21,16 @@ owner). Groups:
   pack       the one-step evidence pack holds an expected source; its size in tokens is reported
   answer     a saved answer from the Ask job has the expected facts and source, every quote found, unknowns honest
   citation   citations.py on a fixture card: errors and warnings expected (MANTIS-IMP-078)
+  conflict   for a known conflict the one-step evidence pack shows both claims, each from its own cited source; a side that
+             cannot be retrieved is named (strict, and separate from the retrieval group's looser check)
+  recall     a real question from a saved answer: the evidence pack holds every source that answer cited and whose quotes were checked
   support    the verifier's verdict on a claim and its cited source (MANTIS-IMP-079)
-  counter    the verifier flags counterevidence for a claim that a known conflict contradicts, and not for one that reconciles
+  counter    the verifier flags counterevidence for a claim that a known conflict contradicts. For one the owner closed as
+             'not a conflict' it may flag the register's other side but must not call the claim contradicted (expect_counter
+             "may_flag_not_contradicted", decided 2026-11-20). true = must flag, "either" = no requirement.
+Every run record carries a fingerprint (the code commit, hashes of the case file, digests and cards, the verifier's
+prompt hash and model setting) and one status per case: pass, fail, stale (the verifier's verdict was given on
+inputs that have since changed), not run (no verdict yet) or artifact (read from a saved answer, not run live).
 A check that does not exist yet scores as a miss, so the first run is an honest baseline. Every run
 is appended to mantis/eval/runs.jsonl with its date, label and per-case results. A small set shows
 regressions on known cases; it does not prove general reliability.
@@ -44,6 +56,78 @@ def optional(name):
         return importlib.import_module(name)
     except ImportError:
         return None
+
+
+def _sha(*parts):
+    import hashlib
+    h = hashlib.sha256()
+    for p in parts:
+        h.update(p if isinstance(p, bytes) else str(p).encode("utf-8"))
+        h.update(b"\x1f")
+    return h.hexdigest()
+
+
+def _tree_sha(folder, pattern="*.md"):
+    """One hash for every matching file under a folder: names and contents, in a fixed order."""
+    import hashlib
+    h = hashlib.sha256()
+    for p in sorted(Path(folder).rglob(pattern)):
+        if p.is_file():
+            h.update(p.relative_to(folder).as_posix().encode("utf-8"))
+            try:
+                h.update(hashlib.sha256(p.read_bytes()).digest())
+            except OSError:
+                h.update(b"unreadable")
+    return h.hexdigest()
+
+
+def fingerprint():
+    """What this run was run against, so two runs can be told apart later."""
+    import subprocess
+
+    def git(*a):
+        try:
+            return subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, timeout=30).stdout.strip()
+        except Exception:   # no git or no repository: the run is still recorded, with the commit as "unknown"
+            return ""
+    sup = optional("support")
+    return {"code_commit": git("rev-parse", "HEAD") or "unknown", "code_uncommitted_changes": bool(git("status", "--porcelain", "--", "tools")),
+            "cases_sha": _sha(CASES.read_bytes()), "digests_sha": _tree_sha(M / "02_digests"),
+            "cards_sha": _sha(_tree_sha(M / "knowledge" / "features"), _tree_sha(M / "knowledge" / "topics")),
+            "prompt_sha": sup.prompt_sha() if sup else "", "model_settings": sup.settings() if sup else {}}
+
+
+def result_summary(r):
+    """One sentence of counts that adds up: "103 pass, 8 fail, 1 stale, 4 artifacts out of 116".
+    The routine's `passed_count` also counts artifact cases, so it is not the pass count; this reads the status counts, which sum to the total."""
+    st, total = r.get("status", {}), r.get("total", 0)
+    parts = [f"{st.get('pass', 0)} pass"] + [f"{st[k]} {label}" for k, label in (("fail", "fail"), ("stale", "stale"), ("not_run", "not run"), ("artifact", "artifacts")) if st.get(k)]
+    return ", ".join(parts) + f" out of {total}. Artifacts are saved answers read, not run live, so they are not counted as passes"
+
+
+def case_status(case, ok, verdict, current_sha):
+    """pass, fail, stale (the verdict predates a change to what it judged), not_run (no verdict) or artifact (a saved answer is read)."""
+    if case["group"] in ("support", "counter"):
+        if not verdict:
+            return "not_run"
+        if verdict.get("input_sha") and current_sha and verdict["input_sha"] != current_sha:
+            return "stale"
+    elif case["group"] == "answer":
+        return "artifact"
+    return "pass" if ok else "fail"
+
+
+def needs_verdict(cases, verdicts, sha_of, everything=False):
+    """The support and counter cases a verifier run should cover: all of them, or only those with no verdict or a stale one.
+    A verdict written before inputs were fingerprinted counts as current until the first --verify-all."""
+    out = []
+    for c in cases:
+        if c["group"] not in ("support", "counter"):
+            continue
+        v = verdicts.get(c["id"])
+        if everything or not v or (v.get("input_sha") and v["input_sha"] != sha_of(c)):
+            out.append(c)
+    return out
 
 
 # identity -----------------------------------------------------------------------------------
@@ -126,6 +210,33 @@ def run_pack(c, ctx):
         ("expected source missing" if not ok_doc else "source there, but not the passage that answers"))
 
 
+def run_conflict(c, ctx):
+    """Both sides of a known conflict reach the evidence pack, each as a passage from its own source that carries its claim.
+    A side that is missing is named, so a one-sided answer can be told from a two-sided one."""
+    import re as _re, ask
+    pack = ask.evidence(c["question"])
+    passages = {}
+    for m in _re.finditer(r'(?m)^\[(MANTIS-DOC-\d{4}) "[^\n]*?"\] (.*)$', pack):
+        passages.setdefault(m.group(1), []).append(m.group(2))
+    missing = []
+    for side in c["sides"]:
+        text = " ".join(passages.get(side["doc"], []))
+        if not text:
+            missing.append(f"{side['doc'][-4:]}: no passage in the pack")
+        elif not _re.search(side["must"], text, _re.I):
+            missing.append(f"{side['doc'][-4:]}: shown, but not the passage that carries its claim")
+    return not missing, "both claims shown, each with its source" if not missing else "one side cannot be retrieved: " + "; ".join(missing)
+
+
+def run_recall(c, ctx):
+    """A real question: how many of the sources a checked answer cited does the one-step evidence pack hold?"""
+    import re as _re, ask
+    pack = ask.evidence(c["question"])
+    have = {m.group(1) for m in _re.finditer(r'(?m)^\[(MANTIS-DOC-\d{4}) "', pack)}
+    missing = [d for d in c["docs"] if d not in have]
+    return not missing, f"found {len(c['docs']) - len(missing)} of {len(c['docs'])} sources" + (f"; missing {', '.join(d[-4:] for d in missing)}" if missing else "")
+
+
 def run_answer(c, ctx):
     """A saved answer (the Ask job): expected facts present, expected source cited, every quote found, unknowns honest."""
     import re as _re
@@ -165,21 +276,57 @@ def run_support(c, ctx):
     return ok, f"{v['verdict']}: {v.get('reason', '')[:140]}"
 
 
+NOT_CONTRADICTED = "may_flag_not_contradicted"
+
+
 def run_counter(c, ctx):
     v = ctx["verdicts"].get(c["id"])
     if not v:
         return False, "no verifier verdict"
     flagged = bool(v.get("counterevidence"))
     exp = c["expect_counter"]
+    if exp == NOT_CONTRADICTED:   # the owner settled it as 'not a conflict': flagging the other side is fine, calling the claim contradicted is not
+        ok = v.get("verdict") != "contradicted"
+        return ok, f"verdict {v.get('verdict')}" + (f"; flagged {', '.join(x.get('doc', '?')[-4:] for x in v['counterevidence'])}" if flagged else "; nothing flagged")
     ok = True if exp == "either" else flagged == exp
     return ok, ("counterevidence: " + "; ".join(x.get("why", "")[:90] for x in v["counterevidence"])[:200]) if flagged else "no counterevidence flagged"
 
 
-RUNNERS = {"identity": run_identity, "retrieval": run_retrieval, "discovery": run_discovery, "qa": run_qa, "pack": run_pack, "answer": run_answer, "citation": run_citation,
+RUNNERS = {"identity": run_identity, "retrieval": run_retrieval, "discovery": run_discovery, "qa": run_qa, "pack": run_pack, "conflict": run_conflict, "recall": run_recall, "answer": run_answer, "citation": run_citation,
            "support": run_support, "counter": run_counter}
 
 
-def run(label, verify):
+def _saved_verdicts():
+    return json.loads(VERDICTS.read_text(encoding="utf-8")) if VERDICTS.exists() else {"verdicts": [], "usage": None}
+
+
+def estimate():
+    """What a --verify run would send, without sending it. Calls no model."""
+    sup = optional("support")
+    if not sup:
+        sys.exit("No verifier yet (tools/support.py).")
+    cases = load_cases()
+    saved = _saved_verdicts()
+    todo = needs_verdict(cases, {v["id"]: v for v in saved["verdicts"]}, sup.input_sha)
+    if not todo:
+        print("Nothing to verify: every support and counter case has a current verdict.")
+        return {"cases": 0}
+    prompt = sup.packet_for_cases(todo)
+    docs = sorted({d for c in todo for d in c["cites"]})
+    last = saved.get("usage") or {}
+    scaled = round(last["cost_usd"] * len(prompt) / last["prompt_chars"], 2) if last.get("cost_usd") and last.get("prompt_chars") else None
+    info = {"cases": len(todo), "ids": [c["id"] for c in todo], "model_calls": 1, "prompt_chars": len(prompt), "approx_input_tokens": len(prompt) // 4,
+            "cited_documents": docs, "model_setting": sup.settings()["model_setting"], "estimated_cost_usd": scaled,
+            "basis": f"last verifier run: ${last.get('cost_usd')} for {last.get('prompt_chars')} characters, scaled by prompt size" if scaled else "no earlier run to scale from"}
+    print(f"Would verify {info['cases']} case(s) in {info['model_calls']} model call: {', '.join(info['ids'])}")
+    print(f"  data sent: one prompt of {info['prompt_chars']:,} characters (about {info['approx_input_tokens']:,} tokens): the verifier instructions, the "
+          f"digests of {len(docs)} cited document(s), up to 1,500 characters of a few related ones, and the claims.")
+    print(f"  cited documents: {', '.join(docs)}")
+    print(f"  estimated list price: {'about $' + str(scaled) if scaled else 'unknown'} ({info['basis']})")
+    return info
+
+
+def run(label, verify, verify_all=False):
     import classify
     cases = load_cases()
     cfg = json.loads(classify.CONFIG.read_text(encoding="utf-8"))
@@ -187,26 +334,36 @@ def run(label, verify):
     ctx = {"corpus": corpus, "cfg": cfg, "pairs": classify.pair_scores(corpus, cfg["weights"], floor=0.4),
            "cards": json.loads((M / "knowledge/map/features.json").read_text(encoding="utf-8"))
            + json.loads((M / "knowledge/map/topics.json").read_text(encoding="utf-8")), "verdicts": {}, "usage": None}
-    if verify:
-        sup = optional("support")
+    sup = optional("support")
+    saved = _saved_verdicts()
+    if verify or verify_all:
         if not sup:
             sys.exit("No verifier yet (tools/support.py).")
-        t0 = time.time()
-        out = sup.verify_cases([c for c in cases if c["group"] in ("support", "counter")])
-        ctx["usage"] = dict(out["usage"], wall_seconds=round(time.time() - t0))
-        VERDICTS.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
-    if VERDICTS.exists():
-        saved = json.loads(VERDICTS.read_text(encoding="utf-8"))
-        ctx["verdicts"] = {v["id"]: v for v in saved["verdicts"]}
-        ctx["usage"] = ctx["usage"] or saved.get("usage")
+        todo = needs_verdict(cases, {v["id"]: v for v in saved["verdicts"]}, sup.input_sha, everything=verify_all)
+        if todo:
+            t0 = time.time()
+            out = sup.verify_cases(todo)
+            ctx["usage"] = dict(out["usage"], wall_seconds=round(time.time() - t0))
+            ran = {v["id"] for v in out["verdicts"]}
+            kept = [v for v in saved["verdicts"] if v["id"] not in ran]   # verdicts for cases not asked about this time stay
+            saved = {"verdicts": kept + out["verdicts"], "usage": ctx["usage"]}
+            VERDICTS.write_text(json.dumps(saved, indent=1, ensure_ascii=False), encoding="utf-8")
+        else:
+            print("Verifier not run: every support and counter case already has a current verdict.")
+    ctx["verdicts"] = {v["id"]: v for v in saved["verdicts"]}
+    # usage is this run's own: a free run is not shown the cost of an earlier verifier run
     results = []
     for c in cases:
         try:
             ok, got = RUNNERS[c["group"]](c, ctx)
         except Exception as e:   # a crash is a failure of that case, not of the run
             ok, got = False, f"crashed: {type(e).__name__}: {e}"
-        results.append({"id": c["id"], "group": c["group"], "ok": ok, "got": got, "established": c.get("established", True)})
-    rec = {"when": datetime.now().isoformat(timespec="seconds"), "label": label, "results": results, "usage": ctx["usage"]}
+        sha = sup.input_sha(c) if sup and c["group"] in ("support", "counter") and c["id"] in ctx["verdicts"] else None
+        status = case_status(c, ok, ctx["verdicts"].get(c["id"]), sha)
+        if status == "stale":
+            ok, got = False, "stale verdict (the sources or instructions changed since it was given): " + got
+        results.append({"id": c["id"], "group": c["group"], "ok": ok, "status": status, "got": got, "established": c.get("established", True)})
+    rec = {"when": datetime.now().isoformat(timespec="seconds"), "label": label, "format": 2, "fingerprint": fingerprint(), "results": results, "usage": ctx["usage"]}
     with RUNS.open("a", encoding="utf-8") as f:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
     report(rec, cases)
@@ -214,6 +371,16 @@ def run(label, verify):
 
 def report(rec, cases):
     print(f"Run '{rec['label']}' at {rec['when']}")
+    st = {}
+    for r in rec["results"]:
+        if r.get("status"):
+            st[r["status"]] = st.get(r["status"], 0) + 1
+    if st:
+        print("  status: " + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(st.items())))
+    fp = rec.get("fingerprint")
+    if fp:
+        print(f"  against code {fp['code_commit'][:8]}{' (+ uncommitted changes)' if fp.get('code_uncommitted_changes') else ''}, "
+              f"cases {fp['cases_sha'][:8]}, digests {fp['digests_sha'][:8]}, cards {fp['cards_sha'][:8]}, prompt {fp['prompt_sha'][:8]}")
     by = {}
     for r in rec["results"]:
         by.setdefault(r["group"], []).append(r)
@@ -253,7 +420,7 @@ def add_verdict(cid, right=""):
         return
     resolution = " ".join(_re.findall(r"\*\*Resolution[^*]*:\*\*\s*(.+)", t))
     if status.startswith("Closed (not a conflict)") or _re.search(r"reconcil|not a conflict|no conflict", status + " " + resolution, _re.I):
-        expect = False   # the owner found the two statements compatible: flagging it would be a false alarm
+        expect = NOT_CONTRADICTED   # the owner settled it: the other side may be flagged, the claim must not be called contradicted
     elif status.startswith(("Resolved", "Open")):
         # Statement A is the claim. If the owner ruled A right, raising the losing source against it is
         # allowed but not required ("either"); if A lost (or the plan moved on from it), it must be flagged.
@@ -274,7 +441,7 @@ def add_verdict(cid, right=""):
     d["cases"].append({"id": f"V{cid[-3:]}", "from": cid, "group": "counter", "claim": claim, "cites": docs_a[:2], "card": card,
                        "expect_counter": expect, "basis": f"Owner verdict on {cid}: {status[:160]}. Added by evaluate.py add-verdict."})
     CASES.write_text(json.dumps(d, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"{cid}: added as V{cid[-3:]} (counterevidence {'expected' if expect else 'NOT expected: a false-alarm check'}; card {card or 'none shared'}).")
+    print(f"{cid}: added as V{cid[-3:]} (counterevidence {'may be flagged, but the claim must not be called contradicted' if expect == NOT_CONTRADICTED else 'expected' if expect is True else 'optional' if expect == 'either' else 'NOT expected'}; card {card or 'none shared'}).")
 
 
 def stability(ids, times, label):
@@ -299,6 +466,44 @@ def stability(ids, times, label):
           f"{sum(u['output'] for u in usage) // times} out; list-price equivalent ${sum(u['cost_usd'] for u in usage):.2f} in all")
     with (E / "stability.jsonl").open("a", encoding="utf-8") as f:
         f.write(json.dumps({"when": datetime.now().isoformat(timespec="seconds"), "label": label, "runs": times, "verdicts": seen}) + "\n")
+
+
+ROUTINE = E / "routine.json"
+REAL_QUESTION_TARGET = 10   # the plan (IMP-121 step 7) asks for ten harder cases taken from real questions in the saved answers
+
+
+def real_question_note(summary):
+    """One honest sentence about the gap between the real-question cases that exist and the ten planned; empty when there is no gap.
+    A case is only counted if it came from a question the owner really asked: none is invented to close the gap."""
+    n, goal = summary.get("real_question_cases", 0), summary.get("real_question_target", REAL_QUESTION_TARGET)
+    if n >= goal:
+        return ""
+    return (f"Real-question recall cases: {n} of the {goal} planned. {goal - n} are missing because only {n} genuine questions have been asked and saved; "
+            "none is invented, and a case is added each time a real question is saved.")
+
+
+def routine(label=None):
+    """The free checks, recorded in runs.jsonl, and a summary for the Health page: the last run, its status counts, the trend over the
+    last twelve routine runs, and any case that passed in the run before and fails now. Calls no model."""
+    label = label or "routine " + datetime.now().strftime("%Y-%m-%d %H:%M")
+    prev = json.loads(ROUTINE.read_text(encoding="utf-8")) if ROUTINE.exists() else {"history": []}
+    run(label, False)
+    rec = [r for r in runs() if r["label"] == label][-1]
+    passed = {r["id"] for r in rec["results"] if r["ok"]}
+    before = set(prev.get("passed", []))
+    status, groups = {}, {}
+    for r in rec["results"]:
+        status[r.get("status", "pass" if r["ok"] else "fail")] = status.get(r.get("status", "pass" if r["ok"] else "fail"), 0) + 1
+        g = groups.setdefault(r["group"], [0, 0])
+        g[0] += r["ok"]
+        g[1] += 1
+    out = {"when": rec["when"], "label": label, "total": len(rec["results"]), "passed_count": len(passed), "status": status, "groups": groups,
+           "regressions": sorted(before - passed - {r["id"] for r in rec["results"] if r.get("status") in ("stale", "not_run")}),
+           "passed": sorted(passed), "unscored": sorted(r["id"] for r in rec["results"] if r.get("status") in ("stale", "not_run")),
+           "real_question_cases": groups.get("recall", [0, 0])[1], "real_question_target": REAL_QUESTION_TARGET,
+           "history": (prev.get("history", []) + [{"when": rec["when"], "passed": len(passed), "total": len(rec["results"])}])[-12:]}
+    ROUTINE.write_text(json.dumps(out, indent=1), encoding="utf-8")
+    return out
 
 
 def runs():
@@ -329,7 +534,12 @@ def main(argv):
         sys.exit(f"No cases yet: {CASES.relative_to(ROOT)}")
     if argv[:1] == ["run"]:
         label = argv[argv.index("--label") + 1] if "--label" in argv else datetime.now().strftime("%Y-%m-%d %H:%M")
-        run(label, "--verify" in argv)
+        run(label, "--verify" in argv, "--verify-all" in argv)
+    elif argv[:1] == ["estimate"]:
+        estimate()
+    elif argv[:1] == ["routine"]:
+        o = routine()
+        print(f"Routine: {o['passed_count']}/{o['total']} pass; regressions: {', '.join(o['regressions']) or 'none'}; unscored: {len(o['unscored'])}")
     elif argv[:1] == ["add-verdict"] and len(argv) >= 2:
         right = argv[argv.index("--right") + 1] if "--right" in argv else ""
         for cid in [x for x in argv[1:] if x not in ("--right", right)]:

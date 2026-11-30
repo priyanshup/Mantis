@@ -166,6 +166,54 @@ def fts_query(words):
     return " OR ".join(f'"{t}"' for t in terms) or '""'
 
 
+_PARTNERS = {}
+
+
+def conflict_partners(folder=None):
+    """{document: {other document it is in conflict with: the topics of those conflicts}}, from the conflict register
+    ("Digests affected" and "Topic"). Cached until a file changes."""
+    folder = Path(folder) if folder else K / "registers" / "conflicts"
+    files = sorted(folder.glob("MANTIS-CFL-*.md")) if folder.is_dir() else []
+    stamp = (str(folder), len(files), max((f.stat().st_mtime_ns for f in files), default=0))
+    if _PARTNERS.get("stamp") == stamp:
+        return _PARTNERS["map"]
+    out = {}
+    for f in files:
+        text = f.read_text(encoding="utf-8")
+        m = re.search(r"\*\*Digests affected:\*\*\s*(.*)", text)
+        t = re.search(r"\*\*Topic:\*\*\s*(.*)", text)
+        docs = list(dict.fromkeys(re.findall(r"MANTIS-DOC-\d{4}", m.group(1)))) if m else []
+        for d in docs:
+            for x in docs:
+                if x != d:
+                    out.setdefault(d, {})[x] = (out.get(d, {}).get(x, "") + " " + (t.group(1) if t else "")).strip()
+    _PARTNERS.update(stamp=stamp, map=out)
+    return out
+
+
+def partner_passages(con, picked, query, words=(), partners=None, cap=2):
+    """The best passage, for this question, of a source in conflict with one already picked and not itself picked; the best `cap`.
+    A counterpart ranks first when the conflict's own topic shares words with the question (a source in many conflicts brings
+    the one the question is about), then by how well its passage matches. A one-sided pack could not show a conflict at all
+    (evaluation group "conflict", 2026-11-20)."""
+    partners = conflict_partners() if partners is None else partners
+    keys = {w[:5] for w in words if len(w) >= 4}
+    have = {d for d, _, _ in picked}
+    found = {}
+    for doc in sorted(have):
+        for other, topic in sorted(partners.get(doc, {}).items()):
+            if other in have:
+                continue
+            r = con.execute("SELECT text, title, bm25(chunks, 1.0, 0.4) AS s FROM chunks WHERE chunks MATCH ? AND doc = ? AND kind = 'source' "
+                            "ORDER BY s LIMIT 1", (query, other)).fetchone()
+            if r:
+                overlap = len(keys & {t[:5] for t in re.findall(r"[a-z0-9]+", topic.lower()) if len(t) >= 4})
+                if other not in found or overlap > found[other][0]:
+                    found[other] = (overlap, r[2], r[1], r[0])
+    best = sorted(found.items(), key=lambda kv: (-kv[1][0], kv[1][1]))[:cap]
+    return [(doc, title, text) for doc, (overlap, score, title, text) in best]
+
+
 def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None):
     """Ranked evidence for a question: (passages, card lines, relations). words: the expanded question words."""
     con = con or connect()
@@ -195,6 +243,7 @@ def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None
             per[doc] = per.get(doc, 0) + 1
         if len(picked) == n_passages:
             break
+    picked += partner_passages(con, picked, q, words)   # a source in a known conflict brings its counterpart
     qset = set(words)
     rels = []
     for e in ents:   # relations of the named entities, those sharing most words with the question first
