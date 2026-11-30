@@ -7,11 +7,29 @@ Code fetches, diffs and sorts. You read only the changes, once per card. Cards a
 rebuilt once, at the end. Noise (a ticket whose only change is its status, parent or attachments, a
 page edit that changed formatting only) never reaches you; the brief counts it.
 
-While the Pull button is paused (`paused_jobs` in local settings lists `pull`), run the pull in
-chat. After the changes are read and before writing any card, digest, register or output, show the
+While the pull job is paused (`paused_jobs` in local settings lists `pull`), run the full pull in
+chat. The limited in-app route above is separate: it writes only what its approved proposal says. After the changes are read and before writing any card, digest, register or output, show the
 owner the list of proposed changes (one line each: file, what changes, which source) and wait for
 "apply". Anything not approved stays unwritten and goes to NEEDS YOU. This rule ends when `pull` is
 no longer paused and a diff-before-apply step exists.
+
+## Two routes: the limited in-app route and the full pull in chat
+
+**Limited in-app route (Sources: Fetch and preview, then Apply).** Code only, no model, and `pull` and `refresh-card` stay paused as jobs. Fetch and preview reads Jira and
+Confluence and writes only the mirror, the pull state and one proposal file (`mantis/tasks/pull-proposal.json`). For each card with something waiting, a pull digest for
+this month and changes it can read, the proposal holds the exact bytes of: the digest's dated section (with its Summary sentence and Change Log line), the card's "Changes of
+<date>" paragraph, the copy of the source packet, and the digested mark. The owner ticks cards (or "Select all eligible") and presses Apply. Apply writes those saved bytes
+and nothing regenerated, after checking the proposal's id, seal and age (24 hours), the source packet, every destination's hash and that the items still wait unchanged; a card
+that fails a check is refused and nothing of it is written. A backup comes first; items are marked digested only after all the card's writes are verified; a failed write is put
+back; a repeated click writes nothing again; Undo puts back only files still exactly as written. Code: `tools/pullkit/apply.py`, `appview.py`; tests: `tests/test_pullapply.py`.
+
+*Verification status, 2026-11-30:* a live fetch and preview passed (nothing was pending, so the proposal was empty and no knowledge changed). **The first live Apply is not yet verified**: it waits for a genuine Jira or Confluence update, and the owner approves that card's exact diff first.
+
+Left for the full pull in chat, always: open questions and their evidence, status changes and Potential Resolutions, to-dos and follow-ups, headlines and the brief, new Confluence
+pages, a card with no pull digest this month (a new one needs its own ID), tickets no card owns, and anything the owner has not ticked. A card the in-app route applied has no
+pass left for these writes, but its questions, headline and to-dos are still done in chat. This route never closes or resolves a register entry.
+
+**Full pull in chat (below).** Everything else. Run it when the preview shows "left for chat", or when the owner says "pull".
 
 ## 0. What the owner sent from the site
 

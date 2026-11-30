@@ -46,9 +46,20 @@ def status():
     loose = sum(len(e["keys"]) for e in unmapped())
     pend = {"jira": len(s["pending"]["jira"]) - loose, "confluence": len(s["pending"]["confluence"])}
     run = s.get("run") or {}
-    in_progress = bool(run.get("started") or run.get("headlines") or run.get("done") or run.get("needs"))
+    from pullkit import appview as app_route   # the limited in-app route (fetch, preview, apply): its run is marked via=app and is not "a pull open in chat"
+    app = app_route.view()
+    fe = (app.get("fetch") or {})
+    if fe.get("state") == "failed":
+        errs["app"] = {"at": fe.get("finished", ""), "message": fe.get("error", "The fetch failed.")}
+    chat_open = bool(run and run.get("via") != "app" and (run.get("started") or run.get("headlines") or run.get("done") or run.get("needs")))
+    in_progress = chat_open
+    ready = any(c["can_apply"] for c in app.get("cards", []))
     needs = list(last.get("needs") or [])
-    if len(errs) == 2:
+    if fe.get("state") == "running":
+        phase = "fetching"
+    elif ready and not errs:
+        phase = "preview_ready"
+    elif len(errs) >= 2 or (errs and "app" in errs):
         phase = "fetch_failed"
     elif errs:
         phase = "fetch_partial"
@@ -64,7 +75,8 @@ def status():
         phase = "applied"
     return {"phase": phase, "last": {"at": last.get("at", ""), "since": last.get("since", ""), "waiting": last.get("waiting", 0), "cards": len(last.get("cards", []))},
             "errors": errs, "fetched": {"at": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", "")), "jira": pend["jira"], "confluence": pend["confluence"]},
-            "unmapped": loose, "needs": needs, "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress}
+            "unmapped": loose, "needs": needs, "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress,
+            "app": {"fetch": fe, "cards": len(app.get("cards", [])), "ready": sum(1 for c in app.get("cards", []) if c["can_apply"]), "applied": sum(1 for c in app.get("cards", []) if c["state"] == "applied")}}
 
 
 def when(stamp):

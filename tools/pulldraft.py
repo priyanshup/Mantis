@@ -146,6 +146,31 @@ def _read(p):
     return t.replace("\r\n", "\n"), ("\r\n" if "\r\n" in t else "\n")
 
 
+def _split(raw):
+    t = raw.decode("utf-8")
+    return t.replace("\r\n", "\n"), ("\r\n" if "\r\n" in t else "\n")
+
+
+def digest_after(raw, packet, day):
+    """The digest's bytes after the dated section, the Summary sentence and the Change Log line are added. Pure: nothing is read or written.
+    Used by apply() and by the in-app preview (pullkit/apply.py), so both produce the same bytes. Raises ValueError when it cannot be done safely."""
+    sec, summary = section(packet, day)
+    if not sec:
+        raise ValueError("the packet holds no Jira or Confluence changes to draft")
+    t, nl = _split(raw)
+    if re.search(rf"(?m)^## {re.escape(day)}\s*$", t):
+        raise ValueError(f"the digest already has a section for {day}; not overwritten")
+    anchor = "## Actors\n" if "\n## Actors\n" in t else "## Change Log\n"
+    if t.count(anchor) < 1:
+        raise ValueError("the digest has no '## Actors' or '## Change Log' section to put it before")
+    t = t.replace(anchor, sec + anchor, 1)
+    t, n = re.subn(r"(?s)(## Summary\n\n.*?)(\n\n## )", lambda m: m.group(1) + " " + summary + m.group(2), t, count=1)
+    if n != 1:
+        raise ValueError("the digest has no '## Summary' section")
+    t = t.rstrip("\n") + f"\n{day} — Added the {day} section and extended the Summary — Triggered by: pull packet {day} — Reason: one pull digest per card per month\n"
+    return t.replace("\n", nl).encode("utf-8")
+
+
 def apply(card, day, mantis=M):
     """Write the draft into the card's pull digest. Returns the digest id. Raises ValueError when it cannot be done safely."""
     mantis = Path(mantis)
@@ -156,22 +181,12 @@ def apply(card, day, mantis=M):
     doc = pull_digest(packet)
     if not doc:
         raise ValueError(f"{card} has no pull digest this month: write it by hand from the packet (a new digest needs its own ID)")
-    sec, summary = section(packet, day)
-    if not sec:
-        raise ValueError("the packet holds no Jira or Confluence changes to draft")
     p = mantis / "02_digests" / f"{doc}.md"
-    t, nl = _read(p)
-    if re.search(rf"(?m)^## {re.escape(day)}\s*$", t):
-        raise ValueError(f"{doc} already has a section for {day}; not overwritten")
-    anchor = "## Actors\n" if "\n## Actors\n" in t else "## Change Log\n"
-    if t.count(anchor) < 1:
-        raise ValueError(f"{doc} has no '## Actors' or '## Change Log' section to put it before")
-    t = t.replace(anchor, sec + anchor, 1)
-    t, n = re.subn(r"(?s)(## Summary\n\n.*?)(\n\n## )", lambda m: m.group(1) + " " + summary + m.group(2), t, count=1)
-    if n != 1:
-        raise ValueError(f"{doc} has no '## Summary' section")
-    t = t.rstrip("\n") + f"\n{day} — Added the {day} section and extended the Summary — Triggered by: pull packet {day} — Reason: one pull digest per card per month\n"
-    p.write_bytes(t.replace("\n", nl).encode("utf-8"))
+    try:
+        out = digest_after(p.read_bytes(), packet, day)
+    except ValueError as e:
+        raise ValueError(f"{doc}: {e}") from None
+    p.write_bytes(out)
     dest = mantis / "01_sources" / doc
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy(pp, dest / f"{day}.md")
@@ -200,24 +215,34 @@ def month_name(day):
     return f"{d.day} {d.strftime('%B %Y')}"
 
 
-def cardnote(card, day, doc, mantis=M):
-    """Insert '## Changes of <date>' with the paragraph before the card's generated part. Returns the card file path."""
-    mantis = Path(mantis)
-    cp = next((p for p in (mantis / "knowledge" / "features" / f"{card}.md", mantis / "knowledge" / "topics" / f"{card}.md") if p.exists()), None)
-    if not cp:
-        raise ValueError(f"no card '{card}'")
-    digest, _ = _read(mantis / "02_digests" / f"{doc}.md")
+def card_after(raw, digest_raw, day, doc, name="the card"):
+    """The card's bytes after '## Changes of <date>' and its paragraph are inserted before the generated part. Pure. `digest_raw` is the digest as it will be."""
+    digest, _ = _split(digest_raw)
     para = card_paragraph(digest, day, doc)
     if not para:
         raise ValueError(f"{doc} has no section for {day}: run apply first")
-    t, nl = _read(cp)
+    t, nl = _split(raw)
     heading = f"## Changes of {month_name(day)}"
     if heading in t:
-        raise ValueError(f"{cp.name} already has '{heading}'; not overwritten")
+        raise ValueError(f"{name} already has '{heading}'; not overwritten")
     if t.count(MARK) != 1:
-        raise ValueError(f"{cp.name} has no single generated marker")
+        raise ValueError(f"{name} has no single generated marker")
     head, tail = t.split(MARK, 1)
-    cp.write_bytes((head.rstrip("\n") + f"\n\n{heading}\n\n{para}\n\n" + MARK + tail).replace("\n", nl).encode("utf-8"))
+    return (head.rstrip("\n") + f"\n\n{heading}\n\n{para}\n\n" + MARK + tail).replace("\n", nl).encode("utf-8")
+
+
+def card_path(card, mantis=M):
+    mantis = Path(mantis)
+    return next((p for p in (mantis / "knowledge" / "features" / f"{card}.md", mantis / "knowledge" / "topics" / f"{card}.md") if p.exists()), None)
+
+
+def cardnote(card, day, doc, mantis=M):
+    """Insert '## Changes of <date>' with the paragraph before the card's generated part. Returns the card file path."""
+    mantis = Path(mantis)
+    cp = card_path(card, mantis)
+    if not cp:
+        raise ValueError(f"no card '{card}'")
+    cp.write_bytes(card_after(cp.read_bytes(), (mantis / "02_digests" / f"{doc}.md").read_bytes(), day, doc, cp.name))
     return cp
 
 

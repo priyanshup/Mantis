@@ -83,7 +83,7 @@ people.py | 104 | People the owner works with (MANTIS-IMP-022), read from mantis
 pilot.py | 436 | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? Stdlib only. | ask, support
 prune_sources.py | 147 | Free space in the source snapshots without losing evidence (MANTIS-IMP-089). Stdlib for planning; pypdf to keep text. | extract
 pull.py | 77 | Pull: what changed in Jira, Confluence and the inbox since the last pull, digested card by card (MANTIS-IMP-094). | atl_client, noconsole, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/state
-pulldraft.py | 251 | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | 
+pulldraft.py | 276 | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | 
 readiness.py | 203 | Decision readiness of roadmap features: problem evidence, measurement plan, launch review (MANTIS-IMP-074 to 076). | frontmatter, textcache
 refresh_report.py | 114 | What a card refresh changed and what it cost: curated part before and after, plus exact token use (MANTIS-IMP-090). Stdlib only. | 
 repeats.py | 102 | Repetition check: what an output says twice (MANTIS-IMP-094). Stdlib, no AI. | answered
@@ -132,12 +132,14 @@ pagebuild/topic.py | 32 | The topic card page. | pagebuild/feature, pagebuild/fr
 pagebuild/work.py | 40 | The epic and story pages (a feature's work, and work that belongs to no feature). | pagebuild/frame, pagebuild/labels, pagebuild/markup, pagebuild/registry, pagebuild/text
 webserver/config.py | 35 | Where the server lives: the port, the folders it watches and the site it serves. | 
 webserver/focus.py | 71 | The owner's follow, archive and roadmap choices from the Features page (knowledge/focus.json). | datafile, webserver/config, webserver/watching
-webserver/handler.py | 105 | The request handler: the static files, the GET routes, and POST through webserver/routes.py (one plain function per route). | extra, growth, jobs, pull, tasks_store, webserver/config, webserver/inbox
+webserver/handler.py | 111 | The request handler: the static files, the GET routes, and POST through webserver/routes.py (one plain function per route). | extra, growth, jobs, pull, tasks_store, webserver/config, webserver/inbox
 webserver/inbox.py | 126 | What the site posts to the inbox: answers, edited pages, dropped files and Undo of an automatic close. | jobs, webserver/config, webserver/watching
 webserver/lifecycle.py | 30 | Stop a running site by the process ID it recorded at start. | webserver/config
-webserver/routes.py | 170 | The site's POST routes as plain functions: body in, (status, answer) out. IMP-112 item 10. | edit_common, extra, focus_rank, growth, jobs, pull, tasks_store, webserver/config
+webserver/routes.py | 197 | The site's POST routes as plain functions: body in, (status, answer) out. IMP-112 item 10. | edit_common, extra, focus_rank, growth, jobs, pull, tasks_store, webserver/config
 webserver/watching.py | 75 | Rebuild the site when a hand edit changes a source; Claude and the site's buttons rebuild themselves. | backup, buildlock, guard, jobs, webserver/config
-pullkit/brief.py | 103 | The Since-last-pull brief: what it holds, what closed by itself, and how it prints. | atl_updates, pullkit/grouping, pullkit/state
+pullkit/apply.py | 262 | The limited in-app pull route (deterministic, no model): fetch, preview, then apply exactly the proposal you approved, card by card. | atl_updates, backup, pulldraft, pullkit/commands, pullkit/grouping, pullkit/state
+pullkit/appview.py | 98 | The limited in-app pull route, part two: Undo, the background fetch and what Sources shows (pullkit/apply.py holds preview and apply). | atl_updates, pullkit/apply, pullkit/commands
+pullkit/brief.py | 115 | The Since-last-pull brief: what it holds, what closed by itself, and how it prints. | atl_updates, pullkit/grouping, pullkit/state
 pullkit/commands.py | 242 | The pull's steps: fetch, plan, one card's packet, done, skip, headline, needs and finish. | atl_client, atl_store, atl_updates, jobs, pullkit/brief, pullkit/grouping, pullkit/state
 pullkit/filters.py | 88 | What a pull fetches: list, add, change, remove and test a filter (also used by the site). | atl_client, atl_jira, atl_updates, pullkit/state
 pullkit/grouping.py | 97 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | atl_client, atl_store, atl_updates, frontmatter, pullkit/state, textcache
@@ -148,10 +150,10 @@ pullkit/state.py | 91 | Where a pull keeps things, the pull state and the cards 
 file | lines | purpose
 ---|---|---
 app/agenda-calendar.js | 15 | v9: rest-of-the-week agenda, calendar with meeting and due dots, type-to-filter pickers
-app/app.css | 678 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
+app/app.css | 682 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
 app/behaviour-agenda.js | 17 | v9 behaviour
 app/behaviour-controls.js | 32 | v8 controls behaviour
-app/behaviour-core.js | 88 | behaviour: motion, toasts, delegated clicks, drawers, search
+app/behaviour-core.js | 87 | behaviour: motion, toasts, delegated clicks, drawers, search
 app/behaviour-group-reorder.js | 30 | v15 behaviour: groups reorder when priorities change, and can be ranked as a whole
 app/behaviour-plan-settle.js | 42 | v14 behaviour: how the plan settles after you tick, add, move or snooze a task
 app/behaviour-questions-growth.js | 65 | v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader
@@ -165,14 +167,15 @@ app/feature-focusrank.js | 50 | feature-focusrank.js: the "Focus ranking" card o
 app/feature-growth.js | 48 | feature-growth.js: the Growth tab's actions. The server holds the record (tools/growth.py); this file only asks it to change and redraws. Ad
 app/feature-inbox.js | 22 | feature-inbox.js: files go to the inbox for the next pull: Choose a file, or drop one on the box (Sources tab). Saved through POST api/inbox
 app/feature-meetings.js | 63 | feature-meetings.js: add, edit and delete a regular meeting (the Meetings tab). Saved through POST api/schedule (tools/schedule.py).
+app/feature-pullpreview.js | 89 | feature-pullpreview.js: the limited in-app pull route on Sources (tools/pullkit/apply.py, no model). "Fetch and preview" reads Jira and Conf
 app/feature-reader.js | 75 | feature.js (2026-11-11): a feature's page, from the mock's screens, filled from static.json (the card, its epic, stories and page).
 app/group-ranking.js | 20 | v15: a group ranks by its most urgent task; the order is recomputed when priorities change, not when tasks are ticked off
 app/groups-refill.js | 18 | v14: groups that refill from "more", expanded groups, and a plain "nothing left" state
-app/live-data.js | 168 | live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE (the live end
-app/motion-delight.js | 34 | v12 craft and delight. Everything here is transform or opacity, under half a second, and off for reduced motion.
+app/live-data.js | 170 | live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE (the live end
+app/motion-delight.js | 33 | v12 craft and delight. Everything here is transform or opacity, under half a second, and off for reduced motion.
 app/motion-indicators-peek.js | 67 | v13: elastic indicators, rows that glide, sticky bars, reveal on scroll, peek cards, drag to dismiss, shortcuts sheet, back to top
-app/platform.js | 131 | platform.js: what every feature builds on. A feature never fetches, builds a dialog or binds a click by itself. Api requests that fail with 
-app/save-live.js | 186 | post.js (2026-11-11): after all of the mock's scripts. Saves what you change through the live APIs, and sends People, Library and the theme 
+app/platform.js | 132 | platform.js: what every feature builds on. A feature never fetches, builds a dialog or binds a click by itself. Api requests that fail with 
+app/save-live.js | 163 | post.js (2026-11-11): after all of the mock's scripts. Saves what you change through the live APIs, and sends People, Library and the theme 
 app/screens-base.js | 75 | Mantis redesign mock v4. Real numbers from data.js; the rest is illustrative where stated in notes.md.
 app/screens-questions-growth.js | 75 | v5 additions and overrides: ranking, stickers, message preview, answering, growth, feature reader
 app/snooze-history.js | 9 | v12: snooze to tomorrow, history with snoozed tasks, week uses all tasks
@@ -234,4 +237,4 @@ pages/js/whats-new.js | 42 | whats-new: visits and What's new.
 
 ## Over budget (600 lines)
 
-app/app.css (678)
+app/app.css (682)

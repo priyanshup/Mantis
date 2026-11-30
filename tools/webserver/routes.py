@@ -102,6 +102,30 @@ def jobs_submit(b):
     return 200, {"job": job, **jobs.status()}
 
 
+def pull_fetch(b):   # fetch and preview only: writes the mirror, the pull state and the proposal file, never knowledge (pullkit/apply.py)
+    from pullkit import appview
+    _log("Fetch and preview started")
+    return 200, appview.start_fetch()
+
+
+def pull_apply(b):   # {"proposal": id, "cards": [slug]}: apply exactly the saved proposal for the approved cards. The origin check and the saved proposal's id are the proof; no field says "clicked".
+    from pullkit import apply
+    res = apply.apply_proposal(str(b.get("proposal", "")), [str(x) for x in (b.get("cards") or [])][:40])
+    changed = any(r["state"] in ("applied", "written_not_marked", "failed_partial") for r in res.values())
+    _log("Apply: " + ", ".join(f"{k} {v['state']}" for k, v in res.items()))
+    if changed:
+        rebuild()   # once, after all the cards
+    return 200, {"results": res, "rebuilt": changed}
+
+
+def pull_undo(b):   # {"proposal": id, "cards": [slug]?}: put back what apply wrote, only files still exactly as written
+    from pullkit import appview
+    res = appview.undo(str(b.get("proposal", "")), [str(x) for x in (b.get("cards") or [])] or None)
+    if res:
+        rebuild()
+    return 200, {"results": res, "rebuilt": bool(res)}
+
+
 def tasks(b):
     try:
         st = tasks_store.save(b.get("tasks", []), b.get("rev", -1), b.get("dismissed"), b.get("groups"))
@@ -150,6 +174,9 @@ ROUTES = {
     "/api/deadlines": Route(_extra(extra.act_deadline), 50_000, errors=[(_VK, 400, _plain)]),
     "/api/schedule": Route(_extra(extra.act_schedule), 50_000, errors=[(_VK, 400, _plain)]),
     "/api/jobs": Route(jobs_submit, 10_000, errors=[((ValueError,), 400, _plain)]),
+    "/api/pull-fetch": Route(pull_fetch, 2_000, errors=[((ValueError,), 409, _plain)]),
+    "/api/pull-apply": Route(pull_apply, 10_000, errors=[((ValueError,), 409, _plain)]),
+    "/api/pull-undo": Route(pull_undo, 10_000, errors=[((ValueError,), 409, _plain)]),
     "/api/tasks": Route(tasks, 3_000_000, errors=[((ValueError, OSError, TypeError), 400, _plain)]),
     "/api/focus": Route(focus, 10_000, errors=[((ValueError, OSError), 400, _plain)]),
     "/api/edits": Route(edits, 2_000_000, too_large=(2_000_000, 413, "too large"), errors=[((ValueError, OSError), 400, _plain)]),

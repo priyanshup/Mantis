@@ -62,6 +62,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 return self.reply(200, growth.payload())
             except (OSError, ValueError) as e:
                 return self.reply(500, {"error": str(e)})
+        if self.path.split("?")[0] == "/api/pull-preview":   # the saved proposal without its bytes, and each card's state (read only)
+            try:
+                from pullkit import appview
+                return self.reply(200, appview.view())
+            except (OSError, ValueError, KeyError) as e:
+                return self.reply(500, {"error": str(e)})
         if self.path.split("?")[0] == "/api/pull-status":   # one status for Today and Sources (read only)
             try:
                 return self.reply(200, pull.pull_status())
