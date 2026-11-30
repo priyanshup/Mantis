@@ -1,0 +1,64 @@
+{
+ "core_files": [
+  {
+   "file": "README.md",
+   "depends_on": [
+    "fact:site_pages",
+    "fact:job_types",
+    "fact:source_types",
+    "file:requirements.txt",
+    "file:docs/rules/PROJECT_VISION.md"
+   ]
+  },
+  {
+   "file": "docs/rules/PROJECT_VISION.md",
+   "depends_on": [
+    "file:README.md"
+   ]
+  },
+  {
+   "file": "docs/rules/WORKFLOW.md",
+   "depends_on": [
+    "files:docs/rules/workflow/*.md"
+   ]
+  },
+  {
+   "file": "docs/rules/workflow/ingest.md",
+   "depends_on": [
+    "fact:source_types"
+   ]
+  },
+  {
+   "file": "docs/system/SYSTEM_ARCHITECTURE.md",
+   "depends_on": [
+    "names:tools/*.py",
+    "names:mantis/*"
+   ]
+  },
+  {
+   "file": "docs/system/SETUP.md",
+   "depends_on": [
+    "file:requirements.txt"
+   ]
+  },
+  {
+   "file": "docs/rules/MANTIS_CORE.md",
+   "depends_on": [
+    "files:docs/rules/workflow/*.md",
+    "file:docs/rules/PROJECT_VISION.md"
+   ]
+  },
+  {
+   "file": "CLAUDE.md",
+   "depends_on": [
+    "file:docs/rules/MANTIS_CORE.md"
+   ]
+  },
+  {
+   "file": "AGENTS.md",
+   "depends_on": [
+    "file:docs/rules/MANTIS_CORE.md"
+   ]
+  }
+ ]
+}

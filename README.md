@@ -111,11 +111,12 @@ flowchart LR
     class G,H out;
 ```
 
-Everything is plain Markdown on your disk. The website is generated from it, so there's no
-database to manage and nothing to lock you in. The site has five pages (Today, Meetings,
-Features, Questions and Sources), with people and the library in a side panel. Nothing you
-do there changes your knowledge directly: answers, page edits and dropped files wait in the
-inbox for the next pull.
+Everything is plain Markdown on your disk. The website is generated from it, so there is no
+database to operate and nothing to lock you in; the only extra file is a search index that
+can be rebuilt at any time. The site has six pages (Today, Meetings, Features, Questions,
+Sources and Growth), with people and the library in a side panel. Nothing you do there
+changes your knowledge directly: answers, page edits and dropped files wait in the inbox
+for the next pull.
 
 ## Built on three promises
 
@@ -123,7 +124,7 @@ inbox for the next pull.
 |---|---|
 | **Cited or flagged** | Every statement has a source or is marked as an assumption. There is no third option. |
 | **Never silently changed** | Conflicts are recorded, not resolved behind your back. Only you close a question. |
-| **Yours, on your machine** | Your knowledge base never leaves your computer. This repository holds the engine only. |
+| **Yours, and shared only as needed** | Your knowledge lives on your machine, and this repository holds the engine only. Using an AI feature sends text to your AI provider under your own subscription. One-step answers and claim checks send selected passages and digests. Briefs, handovers and deep answers run Claude Code in your project, which can read any file in it. Credentials sit in a file Mantis never copies into a prompt, but a job that can read files could open it. Nothing is sent until you start something. |
 
 ## Your knowledge stays private
 

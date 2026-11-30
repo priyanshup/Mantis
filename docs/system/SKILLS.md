@@ -32,6 +32,7 @@ repo: rules in `docs/rules/OUTPUTS_GUIDE.md`, `docs/rules/WORKFLOW.md` and `docs
 | `apple-motion` | Site motion: springs, gestures, interruptible transitions (renamed from a second `apple-design` on 2026-10-10 so it no longer shadows the user-level HIG reviewer) | Apple WWDC talks, from github.com/emilkowalski/skills |
 | `emil-design-eng` | Site UI review (Before/After/Why table), animation rules | Emil Kowalski, same repository |
 | `break-ui` | Stress-testing site screens with worst-case data | Same repository (with `CATALOG.md`) |
+| `pm-ramp-up` | Getting to a first useful result with an unfamiliar tool, system or dataset; the owner runs it by name, it never starts by itself | One blocking question at a time; first-result plan |
 | `review-animations` | Reviewing site motion | Same repository (with `STANDARDS.md`) |
 
 Sources for each method are inside the skill file. Review site changes on real screenshots, not

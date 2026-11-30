@@ -120,23 +120,28 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `cardkeys.py` | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | standard library |
 | `consolidate.py` | Consolidation proposals and safe archiving of digests (IMP-109). Nothing is ever deleted: originals move to mantis/03_archive and each move is logged. | standard library |
 | `context.py` | Where do things stand on a subject? A few hundred tokens instead of the card and its digests (IMP-109). | standard library |
+| `corefresh.py` | Core files stay current (improvement plan, IMP-121 step 5). | standard library |
 | `datafile.py` | Reading and writing the owner's own data files (tasks, follow-ups, Growth, schedule, focus, the Atlassian settings). IMP-112 item 6. | standard library |
 | `digesthealth.py` | The digest-health report (IMP-109): is the knowledge staying cheap to read? | standard library |
 | `docdate.py` | When was the document written, not when did Mantis add it? (IMP-055) | standard library |
+| `focus_rank.py` | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Read-only: it changes no task and no list. | standard library |
 | `glossary.py` | Look up glossary terms instead of reading the whole glossary (IMP-100). | standard library |
 | `growth.py` | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | standard library |
 | `guard.py` | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | standard library |
 | `guard_browser.py` | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | standard library |
 | `inputscheck.py` | Does the incremental build know every file it reads? (IMP-111 step 7) | standard library |
-| `jobguard.py` | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3). | standard library |
+| `jobguard.py` | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). | standard library |
+| `learn.py` | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. | standard library |
 | `meetingnotes.py` | Recurring-meeting notes without a full source and digest each time (IMP-105). | standard library |
 | `noconsole.py` | No console windows from background work (Windows). | standard library |
+| `pilot.py` | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? | standard library |
 | `pulldraft.py` | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | standard library |
 | `site_pages.py` | Page types and their bundles for the content pages. | standard library |
 | `site_shell.py` | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | standard library |
 | `skillscan.py` | Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12). | standard library |
 | `snapshots.py` | Structure snapshots of the built pages: a change to markup shows up as a diff the owner can accept (IMP-112 item 1). | standard library |
 | `tempcheck.py` | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | standard library |
+| `thinking.py` | How Mantis thinks: one read-only Health section that answers five questions from files that already exist. | standard library |
 | `ticketsuggest.py` | Which card should the tickets no card owns go to, and which look like a new epic? (IMP-113) Words only, no AI, nothing written to the cards. | standard library |
 | `topicmap.py` | The file-to-topic map (IMP-109): for every feature and topic card, which files hold its knowledge and what each costs to read. | standard library |
 | `vault.py` | The source vault: a second copy of every source file, outside OneDrive (improvement plan, IMP-120 step 4). | standard library |

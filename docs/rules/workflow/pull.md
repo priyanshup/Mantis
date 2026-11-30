@@ -7,6 +7,12 @@ Code fetches, diffs and sorts. You read only the changes, once per card. Cards a
 rebuilt once, at the end. Noise (a ticket whose only change is its status, parent or attachments, a
 page edit that changed formatting only) never reaches you; the brief counts it.
 
+While the Pull button is paused (`paused_jobs` in local settings lists `pull`), run the pull in
+chat. After the changes are read and before writing any card, digest, register or output, show the
+owner the list of proposed changes (one line each: file, what changes, which source) and wait for
+"apply". Anything not approved stays unwritten and goes to NEEDS YOU. This rule ends when `pull` is
+no longer paused and a diff-before-apply step exists.
+
 ## 0. What the owner sent from the site
 
 Answers (`00_inbox/answers-*.md`) per `answers.md`, then page edits (`edit-*.md`) per `edits.md`.

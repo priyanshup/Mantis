@@ -200,3 +200,9 @@ more files, or any change older than a day, are uncommitted. Push only when the 
 - The safety net runs only while the site server is up; a machine that is off runs nothing.
 - The app's older scripts (`screens-*.js`, `behaviour-*.js`) still hold mock-era code: 143 repeated CSS selectors and
   global handlers. New work goes in `feature-*.js` and `widgets-*.js`; move old code there when you next change it.
+
+## Rules you stated
+
+- Run only checks relevant to the change. Run the full suite only when a specific change or failure warrants it. (stated by the owner, 2026-11-30)
+- Avoid unnecessary phases and blockers. (stated by the owner, 2026-11-30)
+- Batch approval requests instead of interrupting routine work. (stated by the owner, 2026-11-30)

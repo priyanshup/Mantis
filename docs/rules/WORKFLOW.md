@@ -18,6 +18,8 @@ Read this index, then the one file for the task:
 | Daily brief and the owner's tasks, People, follow-ups and next steps, Meeting briefs, Away planner and handover | `workflow/day.md` |
 | Answering a question (the Ask box, or a question in chat that needs the knowledge base) | `workflow/questions.md` |
 | The owner's growth record: opportunities to step up, wins, learnings, recognition, the appraisal record | `workflow/growth.md` |
+| Learning an unfamiliar tool, system or dataset, to a first useful result (the owner says "ramp me up on X") | `workflow/rampup.md` |
+| The owner explicitly asks Mantis to keep something ("remember this", "make this a rule"); nothing is filed without the owner's approval of that exact change | `workflow/learn.md` |
 
 ## Buttons on the site (background jobs)
 

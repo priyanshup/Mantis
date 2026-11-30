@@ -17,8 +17,11 @@ A logical source document — e.g. one wiki page, one PDF, one PPT deck.
 ### Version
 A dated snapshot of a Document's source file.
 
-- Stored immutably. An old export is never overwritten — a new Version is added
-  alongside it, and the old one remains in place.
+- Stored as dated snapshots that are not edited. A new export is added as a new Version and
+  the previous one moves to `03_archive/sources/`; where an original was removed before
+  2026-11-20, only its page-marked text remains there. A second, hash-named copy of every
+  source is kept outside OneDrive (`tools/vault.py`), and nothing is deleted automatically:
+  weekly source pruning is off.
 - Each Version belongs to exactly one Document.
 - At any point in time, a Document has one current Version (the most recent), but
   prior Versions remain retrievable.
@@ -46,7 +49,8 @@ Two or more sources disagreeing on a fact.
 
 - ID format: `MANTIS-CFL-001`.
 - Records the competing statements together with their sources.
-- Status: `Open` / `Resolved`.
+- Status: `Open` / `Unconfirmed` (a possible conflict) / `Potential Resolution` / `Resolved`; the
+  owner may also record `Closed (not a conflict)` or `Deferred`.
 - Tracks which Digests are affected by the conflict.
 - Conflicts are never auto-resolved — resolution is a human decision, recorded
   against the Conflict's status.
@@ -88,7 +92,7 @@ epics.
 ```
 Document (MANTIS-DOC-0001)
    |
-   |  1..N (immutable, dated, never overwritten)
+   |  1..N (dated snapshots, kept; older ones in the archive)
    v
 Version (2026-07-02, 2026-05-14, ...)
    |
@@ -133,6 +137,38 @@ the original document at each step. Requiring every Output to cite Digests
 directly keeps every generated artifact exactly one hop from cited, working
 knowledge — and Digests, in turn, are one hop from an immutable Version of an
 original source.
+
+## Digests that are not one-per-file (added 2026-11-20)
+
+Most digests are generated from one Version of one Document. Two kinds are written over time:
+a card's monthly pull digest (one per card per month; each pull adds a dated section, cited
+to ticket keys), and a recurring meeting's rolling digest (one per meeting series; each
+saved session adds a dated section and keeps no transcript). Both keep earlier sections.
+
+## What is authoritative and what can be rebuilt (added 2026-11-20)
+
+| Authoritative: lost means lost | Rebuilt by `tools/build_map.py` or a pull |
+|---|---|
+| Sources (`01_sources`, `03_archive/sources`) and their vault copy | The map (`knowledge/map/*`) |
+| Digests, including archived versions | A card's generated part and the site |
+| Registers (gaps, assumptions, conflicts, decisions) | The document index entries (except their Notes) |
+| A card's curated part, the shared registers, `focus.json` | The search index |
+| Outputs, tasks, growth record, local configuration | Briefs and suggestions (rewritten each time) |
+
+Backups. Each day the authoritative set is copied to `%LOCALAPPDATA%/Mantis/backups`, outside OneDrive (the last 14 days,
+plus one copy a week for 8 weeks): tasks, the growth record, settings (not `.env`), knowledge, digests, the archive, outputs
+and the evaluation cases. Sources are not in that copy; a second, hash-named copy of each is in the vault
+(`%LOCALAPPDATA%/Mantis/vault`). Not backed up: the inbox until the next pull, the credentials file, and the Atlassian mirror
+(fetched again). Both locations are on the same laptop and the same OneDrive account, so a third location approved by the
+company would remove that single point of failure. `python tools/vault.py drill` unpacks the newest backup and checks that
+every digest's source can be found.
+
+Tripwire. Five jobs that write briefs (daily brief, meeting brief, status update, handover, deep answer) run behind
+`tools/jobguard.py`. It detects changes to protected files (sources, digests, the archive, registers, outputs, settings, rules,
+tools, the shared registers and a card's authored part), puts them back, keeps the changed version and fails the job. It will
+not start while a protected file is open in another program. It does not stop a job from reading files, it does not cover the
+one-step Ask (which has no tools) or rebuilds, and it cannot tell the owner's own edit from a job's, so protected files are not
+edited while a brief job runs. Pull and card refresh are paused until their changes are shown for approval.
 
 ## Generated layers (added 2026-10-09, AD-009)
 
@@ -193,3 +229,34 @@ applies), one at a time, on the owner's subscription. An unattended job never as
 need the owner end the job as "needs you". `build_map.py` takes a lock so builds started by the
 server, a job and a session never overlap.
 
+## Advice that changes nothing (added 2026-11-20)
+
+Three layers help the owner decide. They read the system and report; none of them edits knowledge, tasks or rules.
+
+- **Core files stay current** (`tools/corefresh.py`, `docs/system/CORE_FILES.json`). Each core document lists what it depends on: a file,
+  the files in a folder (by content, or by name only), or a fact such as the site's pages or the kinds of file in the sources. When a
+  dependency has changed since the document was last reviewed, the document is flagged "needs review" with the evidence, on the Health page
+  and at session start. A flag means look at it, not that it is wrong. The reviewed state is in `mantis/config/core_review.json`.
+- **Evaluation** (`tools/evaluate.py`, `mantis/eval/`). A fixed set of cases (identity, retrieval, discovery, citation, support, counter, qa,
+  pack, conflict, recall, answer) runs free after each pull and whenever asked (`python tools/evaluate.py routine`). Every run records the code commit and a hash of what it ran
+  against. The verifier is the only paid step, and the routine never runs it. Health shows the last run, its status counts and the trend.
+  Real-question recall cases are 6 of the 10 planned; four real questions are still missing, and none is invented.
+- **Focus ranking** (`tools/focus_rank.py`). A shadow ranking of the owner's open tasks from five optional inputs, each task with a one-line
+  reason and an "inputs known" count. It runs beside the Today list for a two-week trial (to 2026-12-04), keeps the owner's corrections (too
+  high, too low, wrong reason) in `mantis/tasks/focus_corrections.json`, and never changes a task, a deadline or the order. The owner decides
+  afterwards whether it becomes the default.
+
+## Seeing and filing (added 2026-11-30)
+
+Three tools were added under the approved Phase 3 specs and the owner's override of the entry criterion. None changes knowledge on its own.
+
+- **How Mantis thinks** (`tools/thinking.py`). Health gains one section that answers five questions (which rules, today's picks and why,
+  which model did what, whether quality is holding, what is stale) from files that already exist. Each line names its file. It makes no model
+  call and writes only the generated `thinking.json` beside the health report. Cost is not shown: a list price is not what was paid.
+- **Filing what you tell Mantis** (`tools/learn.py`, `docs/rules/workflow/learn.md`). Only an explicit request ("remember this", "make this a
+  rule") starts it. `propose` shows the exact change and the target and writes nothing to the repository; `apply` needs the owner's approval
+  of that item, refuses an unattended job, never overwrites a contradiction, and never writes a preference or anything sensitive to the
+  repository. Pending items and the log live in `%LOCALAPPDATA%/Mantis/learn`, outside the repository and OneDrive.
+- **Ask pilot runner** (`tools/pilot.py`). Freezes the evidence packs of the pilot questions, calls each model fresh with the same prompt
+  (never through the production answer cache or briefs), and builds a blind A/B scoring sheet. The paid run is refused without the owner's
+  written approval, a pinned model on each side and a worst case under the stated cap. The draft pass rule is `python tools/pilot.py rule`.

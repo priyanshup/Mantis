@@ -28,7 +28,8 @@ its page on the local site.
 
 ## Triggers
 "Pull" (only the owner starts one), "I'm meeting X", "follow up with X on Y", time away, a question
-about the product or the work, "note this as a win", "X said ...", pasted notes, answers from the
+about the product or the work, "note this as a win", "X said ...", "ramp me up on X", "remember this" or "make this a rule" (an explicit request only; nothing is filed
+without the owner's approval of the exact change), pasted notes, answers from the
 Questions page: each has one file in `docs/rules/workflow/`, named in `docs/rules/WORKFLOW.md`. Read
 the index, then that file.
 

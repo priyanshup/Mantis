@@ -8,9 +8,11 @@ conversation, chat history, or session state is authoritative — if it isn't wr
 down in the repository, it doesn't count as known. Any capable model should be able
 to open this repository cold and pick up exactly where the last one left off.
 
-## Role Update (2026-10-07)
-Mantis is also the owner's personal assistant and helper for day-to-day tasks. The
-rules below are unchanged. New information is fed in over time; the repository, not
+## Role Update (2026-10-07, extended 2026-11-20)
+Mantis is also the owner's chief of staff: it prepares the day, the meetings and the
+handovers, tracks what is owed to and by the owner, and answers questions from the
+knowledge base, always from cited sources and with the open questions shown. The rules
+below are unchanged. New information is fed in over time; the repository, not
 anyone's memory of earlier sessions, carries what is already known.
 
 ## What It's For Right Now
@@ -31,8 +33,9 @@ Beyond the initial consolidation, Mantis is designed to grow into two things:
    — instead of the generic, assumption-laden output that comes from asking a model
    to invent requirements from scratch.
 
-Both of these depend entirely on the digest layer being trustworthy first. Neither is
-being built yet.
+Both of these depend entirely on the digest layer being trustworthy first. Both now
+exist in a first form (Ask, and epics and stories); their quality is measured against a
+fixed set of cases.
 
 ## Non-Negotiable Principle
 The knowledge base must never silently change.

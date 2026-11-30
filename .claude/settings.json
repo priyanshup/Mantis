@@ -2,7 +2,8 @@
   "skillOverrides": {
     "apple-motion": "user-invocable-only",
     "break-ui": "user-invocable-only",
-    "review-animations": "user-invocable-only"
+    "review-animations": "user-invocable-only",
+    "pm-ramp-up": "user-invocable-only"
   },
   "hooks": {
     "SessionStart": [
