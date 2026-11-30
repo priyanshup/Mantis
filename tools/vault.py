@@ -155,7 +155,11 @@ def status(root=None, vault=None):
             obj = obj_path(digest, vault)
             (two if obj.exists() and obj.stat().st_size == p.stat().st_size else uncovered).append(rel)
     kept_after_removal = sorted(r for r in m["items"] if r not in on_disk)
-    text_only = sorted(r for r in on_disk if r.endswith("-text.md"))
+    def has_original(rel):   # the same document folder holds a file with the text file's date stem and a real extension
+        folder, name = rel.rsplit("/", 2)[-2], rel.rsplit("/", 1)[-1][: -len("-text.md")]
+        return any(o != rel and not o.endswith("-text.md") and o.rsplit("/", 2)[-2] == folder and o.rsplit("/", 1)[-1].startswith(name + ".")
+                   for o in on_disk)
+    text_only = sorted(r for r in on_disk if r.endswith("-text.md") and not has_original(r))
     return {"on_disk": len(on_disk), "two_copies": len(two), "uncovered": sorted(uncovered), "changed_since_vaulted": sorted(changed),
             "unreadable_now": sorted(unreadable), "kept_after_removal_from_working_tree": kept_after_removal, "text_only_originals": text_only,
             "paths_in_vault": len(m["items"]),

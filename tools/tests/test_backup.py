@@ -34,6 +34,7 @@ class BackupCase(unittest.TestCase):
         put(self.root, "mantis/knowledge/map/entities.json", "{}")
         put(self.root, "mantis/tasks/tasks.json.bak", "old")
         put(self.root, "mantis/01_sources/big.pdf", "not copied")
+        put(self.root, "mantis/eval/cases.json", "{}")
         put(self.root, "mantis/mirror/page.md", "not copied")
         put(self.root, "mantis/03_archive/sources/DOC-A/2026-07-02-text.md", "an older source, kept only here")
         put(self.root, "mantis/03_archive/DOC-A-v1.md", "an archived digest")
@@ -56,6 +57,9 @@ class WhatIsCopied(BackupCase):
         got = self.names(backup.make("2026-11-12")[0])
         self.assertIn("mantis/03_archive/sources/DOC-A/2026-07-02-text.md", got)
         self.assertIn("mantis/03_archive/DOC-A-v1.md", got)
+
+    def test_the_evaluation_cases_and_runs_are_in_the_copy(self):
+        self.assertIn("mantis/eval/cases.json", self.names(backup.make("2026-11-12")[0]))
 
     def test_credentials_generated_files_backups_sources_and_the_mirror_are_not(self):
         got = self.names(backup.make("2026-11-12")[0])

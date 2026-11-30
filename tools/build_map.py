@@ -422,6 +422,25 @@ def stage_lint():
         print(f"\nLint: {len(problems)} problem(s). Run `python tools/entry.py check` for the list.")
 
 
+def stage_corefresh():
+    """Flag core documents whose dependencies changed since they were last reviewed (IMP-121 step 5). Never blocks a build."""
+    try:
+        import corefresh
+        s = corefresh.check()
+        print(f"Core files: {len(s['reviewed'])} tracked, {len(s['open'])} need review.")
+    except Exception as e:   # a check that cannot run is reported; the build goes on
+        print(f"Core-file check skipped: {e}")
+
+
+def stage_focus_shadow():
+    """Refresh the focus-ranking shadow page (tools/focus_rank.py). Read-only on the owner's tasks; never blocks a build."""
+    try:
+        import focus_rank
+        focus_rank.write_page()
+    except Exception as e:   # the shadow trial is advice; the build goes on
+        print(f"Focus shadow page skipped: {e}")
+
+
 def stage_health_and_codemap():
     """Health report and code map, each skipped when nothing it reads changed (--full forces it)."""
     import sitecache
@@ -528,6 +547,8 @@ def main():
     stage_lint()
 
     lap("lint")
+    stage_corefresh()
+    stage_focus_shadow()
     stage_health_and_codemap()
     lap("health report and code map")
     stage_site()

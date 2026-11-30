@@ -19,7 +19,7 @@ def put(root, rel, text="x", binary=False):
     return p
 
 
-class Guard(unittest.TestCase):
+class GuardBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -45,6 +45,9 @@ class Guard(unittest.TestCase):
         job_body()
         return snap, jobguard.finish(snap, "job1", allowed)
 
+
+
+class Guard(GuardBase):
     def test_a_job_that_writes_only_its_brief_passes(self):
         _, r = self.run_job(lambda: put(self.root, "mantis/tasks/suggestions.json", '{"items": [1]}'))
         self.assertEqual(r["status"], "clean")
@@ -61,7 +64,7 @@ class Guard(unittest.TestCase):
         _, r = self.run_job(lambda: put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDITED"))
         self.assertEqual(r["status"], "reverted")
         self.assertEqual(self.digest.read_text(encoding="utf-8"), "digest text")
-        self.assertEqual((self.quar / "job1" / "mantis/02_digests/MANTIS-DOC-0001.md").read_text(encoding="utf-8"), "EDITED")
+        self.assertEqual((self.quar / "job1" / "kept" / "mantis/02_digests/MANTIS-DOC-0001.md").read_text(encoding="utf-8"), "EDITED")
         self.assertIn("put back", r["sentence"])
         self.assertIn("MANTIS-DOC-0001", r["sentence"])
 
@@ -80,7 +83,7 @@ class Guard(unittest.TestCase):
         _, r = self.run_job(lambda: put(self.root, "mantis/knowledge/registers/gaps/GAP-2.md", "new"))
         self.assertEqual(r["status"], "reverted")
         self.assertFalse((self.root / "mantis/knowledge/registers/gaps/GAP-2.md").exists())
-        self.assertTrue((self.quar / "job1" / "mantis/knowledge/registers/gaps/GAP-2.md").exists())
+        self.assertTrue((self.quar / "job1" / "kept" / "mantis/knowledge/registers/gaps/GAP-2.md").exists())
 
     def test_a_deleted_file_is_restored(self):
         _, r = self.run_job(lambda: (self.root / "mantis/knowledge/glossary.md").unlink())
@@ -94,41 +97,239 @@ class Guard(unittest.TestCase):
             r = jobguard.finish(snap, "job-" + rel.replace("/", "-"))
             self.assertIn(r["status"], ("reverted", "unrestorable"), rel)
 
-    def test_a_secret_is_hashed_never_copied_and_cannot_be_restored_so_it_is_reported(self):
+    def test_a_secret_is_held_in_memory_never_written_to_disk_and_can_be_put_back(self):
         snap = jobguard.take(self.root)
         self.assertIn("mantis/config/.env", snap["files"])
         self.assertNotIn("mantis/config/.env", snap["copied"])
         self.assertFalse((Path(snap["tmp"]) / "mantis/config/.env").exists())
         put(self.root, "mantis/config/.env", "SECRET=2")
         r = jobguard.finish(snap, "job1")
-        self.assertEqual(r["status"], "unrestorable")
-        self.assertIn("mantis/config/.env", r["unrestorable"])
-        self.assertIn("vault or the daily backup", r["sentence"])
+        self.assertEqual(r["status"], "reverted")
+        self.assertEqual((self.root / "mantis/config/.env").read_text(encoding="utf-8"), "SECRET=1")
 
-    def test_a_file_too_big_to_copy_is_still_noticed_but_reported_as_not_restorable(self):
+    def test_a_large_binary_file_is_copied_and_put_back(self):
+        big = self.root / "mantis/01_sources/DOC/big.pdf"
+        before = big.read_bytes()
         snap = jobguard.take(self.root)
-        self.assertNotIn("mantis/01_sources/DOC/big.pdf", snap["copied"])
+        self.assertIn("mantis/01_sources/DOC/big.pdf", snap["copied"])
         put(self.root, "mantis/01_sources/DOC/big.pdf", b"%PDF" + b"1" * 6_000_000, binary=True)
         r = jobguard.finish(snap, "job1")
-        self.assertEqual(r["status"], "unrestorable")
+        self.assertEqual(r["status"], "reverted")
+        self.assertEqual(big.read_bytes(), before)
+        self.assertEqual(len((self.quar / "job1" / "kept" / "mantis/01_sources/DOC/big.pdf").read_bytes()), 6_000_004)
 
     def test_an_allowed_path_is_not_a_violation(self):
         _, r = self.run_job(lambda: put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDITED"), allowed=["mantis/02_digests"])
         self.assertEqual(r["status"], "clean")
 
-    def test_a_file_locked_by_another_program_is_skipped_not_called_a_change(self):
-        real = jobguard._read
-        locked = self.root / "mantis/outputs/draft.docx"
-        put(self.root, "mantis/outputs/draft.docx", "doc")
-        with mock.patch.object(jobguard, "_read", lambda p: None if Path(p) == locked else real(p)):
-            snap = jobguard.take(self.root)
-            r = jobguard.finish(snap, "job1")
-        self.assertIn("mantis/outputs/draft.docx", snap["skipped"])
-        self.assertEqual(r["status"], "clean")
-
     def test_the_temp_copies_are_removed_afterwards(self):
         snap, _ = self.run_job(lambda: None)
         self.assertFalse(Path(snap["tmp"]).exists())
+
+
+class Hardened(GuardBase):
+    """Fail closed; never overwrite a newer change; keep every version; recover on request."""
+
+    def setUp(self):
+        super().setUp()
+        for name, value in (("RETRY_WAIT", 0), ("RETRIES", 2)):
+            p = mock.patch.object(jobguard, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        self.locked = self.root / "mantis/outputs/draft.docx"
+        put(self.root, "mantis/outputs/draft.docx", b"PK word document", binary=True)
+
+    def lock(self, path, times=None):
+        real = jobguard._read
+        calls = {"n": 0}
+
+        def fake(p):
+            if Path(p) == path and (times is None or calls["n"] < times):
+                calls["n"] += 1
+                return None
+            return real(p)
+        return mock.patch.object(jobguard, "_read", fake)
+
+    def test_a_protected_file_that_stays_locked_stops_the_job_before_it_starts(self):
+        with self.lock(self.locked):
+            with self.assertRaises(jobguard.Unguardable) as cm:
+                jobguard.take(self.root)
+        self.assertIn("mantis/outputs/draft.docx", str(cm.exception))
+        self.assertIn("did not start", str(cm.exception))
+
+    def test_a_brief_lock_is_retried_and_the_job_starts(self):
+        with self.lock(self.locked, times=1):
+            snap = jobguard.take(self.root)
+        self.assertIn("mantis/outputs/draft.docx", snap["files"])
+        jobguard.discard(snap)
+
+    def test_a_failed_snapshot_leaves_no_temp_folder(self):
+        made = []
+        real = tempfile.mkdtemp
+
+        def spy(*a, **k):
+            d = real(*a, **k)
+            made.append(d)
+            return d
+        with mock.patch.object(jobguard.tempfile, "mkdtemp", spy), self.lock(self.locked):
+            with self.assertRaises(jobguard.Unguardable):
+                jobguard.take(self.root)
+        self.assertEqual(len(made), 1)
+        self.assertFalse(os.path.exists(made[0]))
+
+    def test_files_too_big_to_copy_stop_the_job(self):
+        with mock.patch.object(jobguard, "MAX_TOTAL", 1000):
+            with self.assertRaises(jobguard.Unguardable) as cm:
+                jobguard.take(self.root)
+        self.assertIn("did not start", str(cm.exception))
+
+    def test_a_file_that_cannot_be_checked_afterwards_fails_the_job_and_is_never_called_clean(self):
+        snap = jobguard.take(self.root)
+        with self.lock(self.locked):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(r["status"], "unverified")
+        self.assertIn("mantis/outputs/draft.docx", r["unverified"])
+        self.assertIn("could not be checked", r["sentence"])
+
+    def test_a_locked_file_that_changed_cannot_be_hidden_by_its_size_or_time(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/outputs/draft.docx", b"PK word document", binary=True)   # same size; content rewritten
+        put(self.root, "mantis/outputs/draft.docx", b"PK WORD DOCUMENT", binary=True)   # same size, different bytes
+        with self.lock(self.locked):
+            r = jobguard.finish(snap, "job1")
+        self.assertNotEqual(r["status"], "clean")
+
+    def test_a_change_made_after_the_job_ended_is_left_alone_not_overwritten(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "JOB EDIT")
+        real = jobguard._newer_than
+        with mock.patch.object(jobguard, "_newer_than", lambda path, moment: True):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(r["status"], "unrestorable")
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "JOB EDIT")
+        self.assertIn("MANTIS-DOC-0001", " ".join(r["left_alone"]))
+        self.assertIn("not overwritten", r["sentence"])
+
+    def test_a_file_that_changes_again_during_the_put_back_is_not_overwritten(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "JOB EDIT")
+        real = jobguard._quarantine
+
+        def sneaky(root, rel, job_id, move=False):
+            out = real(root, rel, job_id, move)
+            put(self.root, rel, "YOUR NEWER EDIT")   # you save between the comparison and the put-back
+            return out
+        with mock.patch.object(jobguard, "_quarantine", sneaky):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "YOUR NEWER EDIT")
+        self.assertEqual(r["status"], "unrestorable")
+
+    def test_a_changed_version_that_cannot_be_kept_is_not_reverted(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDIT")
+        with mock.patch.object(jobguard, "_quarantine", side_effect=OSError("disk full")):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "EDIT")   # the only copy is not destroyed
+        self.assertEqual(r["status"], "unrestorable")
+
+    def test_a_put_back_that_fails_is_reported_and_the_job_fails(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDIT")
+        with mock.patch.object(jobguard, "_replace", side_effect=PermissionError("locked")):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(r["status"], "unrestorable")
+        self.assertIn("could not be put back safely", r["sentence"])
+
+    def test_a_cards_generated_part_survives_the_put_back_of_its_curated_part(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/knowledge/features/pricing.md",
+            "CHANGED curated\n<!-- GENERATED by tools/cards.py on every rebuild. -->\nREBUILT generated part")
+        r = jobguard.finish(snap, "job1")
+        text = self.card.read_text(encoding="utf-8")
+        self.assertEqual(r["status"], "reverted")
+        self.assertTrue(text.startswith("curated text"))
+        self.assertIn("REBUILT generated part", text)
+
+    def test_the_put_back_leaves_no_half_written_file_behind(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDIT")
+        jobguard.finish(snap, "job1")
+        self.assertEqual([p.name for p in self.digest.parent.iterdir() if p.name.endswith("tripwire-part")], [])
+
+    def test_finish_never_raises(self):
+        snap = jobguard.take(self.root)
+        with mock.patch.object(jobguard, "_scan", side_effect=RuntimeError("boom")):
+            r = jobguard.finish(snap, "job1")
+        self.assertEqual(r["status"], "unrestorable")
+        self.assertIn("could not finish checking", r["sentence"])
+
+    def test_the_manifest_records_what_happened_to_each_file(self):
+        import json
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDIT")
+        jobguard.finish(snap, "job1")
+        m = json.loads((self.quar / "job1" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(m["entries"]["mantis/02_digests/MANTIS-DOC-0001.md"]["action"], "reverted")
+
+    def test_the_sentence_names_the_recovery_command_and_the_limit(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "EDIT")
+        r = jobguard.finish(snap, "job1")
+        self.assertIn("jobguard.py restore job1", r["sentence"])
+        self.assertIn("edited a protected file yourself", r["sentence"])
+
+
+class Recovering(GuardBase):
+    """A concurrent edit of yours is reverted with the job's, then brought back on request, never over a newer change."""
+
+    def setUp(self):
+        super().setUp()
+        p = mock.patch.object(jobguard, "ROOT", self.root)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def reverted(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "YOUR EDIT DURING THE RUN")
+        r = jobguard.finish(snap, "job1")
+        self.assertEqual(r["status"], "reverted")
+        return r
+
+    def test_your_edit_comes_back_when_nothing_newer_exists(self):
+        self.reverted()
+        out = dict(jobguard.restore("job1"))
+        self.assertEqual(out["mantis/02_digests/MANTIS-DOC-0001.md"], "restored")
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "YOUR EDIT DURING THE RUN")
+
+    def test_a_newer_change_is_never_overwritten_and_your_version_is_saved_beside_it(self):
+        self.reverted()
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "NEWER STILL")
+        out = dict(jobguard.restore("job1"))
+        self.assertIn("saved at", out["mantis/02_digests/MANTIS-DOC-0001.md"])
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "NEWER STILL")
+        saved = self.quar / "job1" / "recovered" / "mantis/02_digests/MANTIS-DOC-0001.md"
+        self.assertEqual(saved.read_text(encoding="utf-8"), "YOUR EDIT DURING THE RUN")
+
+    def test_a_binary_edit_is_recovered_byte_for_byte(self):
+        snap = jobguard.take(self.root)
+        mine = b"%PDF" + bytes(range(256)) * 5000
+        put(self.root, "mantis/01_sources/DOC/big.pdf", mine, binary=True)
+        jobguard.finish(snap, "job1")
+        jobguard.restore("job1")
+        self.assertEqual((self.root / "mantis/01_sources/DOC/big.pdf").read_bytes(), mine)
+
+    def test_restoring_one_path_leaves_the_others(self):
+        snap = jobguard.take(self.root)
+        put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "A")
+        put(self.root, "mantis/knowledge/glossary.md", "B")
+        jobguard.finish(snap, "job1")
+        out = dict(jobguard.restore("job1", {"mantis/knowledge/glossary.md"}))
+        self.assertEqual(list(out), ["mantis/knowledge/glossary.md"])
+        self.assertEqual(self.digest.read_text(encoding="utf-8"), "digest text")
+
+    def test_an_unknown_job_is_refused(self):
+        with self.assertRaises(FileNotFoundError):
+            jobguard.restore("no-such-job")
 
 
 class HookedIntoJobs(unittest.TestCase):

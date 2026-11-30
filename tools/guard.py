@@ -171,10 +171,12 @@ def due_full(hours=24):
 def problems():
     """For Health and session start: [(level, message)]. A failing run is a warning; no recent full run is a note."""
     state, out = load(), []
+    newest = max((state[l]["ran_at"] for l in ("quick", "full") if state.get(l)), default="")
     for level in ("quick", "full"):
         r = state.get(level)
-        if r and r.get("failed"):
-            out.append(("warn", f"{level} checks failed on {r['ran_at'][:16]}: " + "; ".join(f"{c['name']} ({c['detail'][:90]})" for c in r["checks"] if c["ok"] is False)[:420]
+        if r and r.get("failed"):   # the newest run is the current result; an older failing run is history until it is run again
+            when = "Current: " if r["ran_at"] == newest else "Earlier result, may no longer apply: "
+            out.append(("warn", f"{when}{level} checks failed on {r['ran_at'][:16]}: " + "; ".join(f"{c['name']} ({c['detail'][:90]})" for c in r["checks"] if c["ok"] is False)[:420]
                         + ". Run python tools/guard.py " + level + " to see it."))
     last = state.get("full", {}).get("ran_at")
     if not last:

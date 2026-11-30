@@ -163,8 +163,14 @@ def report():
         add("info", "Cards", f"{int(m.group(2)) - int(m.group(1))} document(s) are linked to no card (see map/cards.md).")
 
     inbox = [p for p in (M / "00_inbox").iterdir() if p.is_file()] if (M / "00_inbox").exists() else []
+    import local_config
+    _d = local_config.load().get("deferred_inbox", [])
+    deferred = {str(x) for x in _d} if isinstance(_d, list) else set()   # set aside on purpose by the owner: not something waiting for them
     for p in inbox:
         age = (time.time() - p.stat().st_mtime) / 86400
+        if p.name in deferred:
+            add("info", "Deferred", f"{p.name} is deferred by you, waiting {age:.0f} day(s). Remove its name from deferred_inbox in mantis/config/settings.json to let the next pull read it.")
+            continue
         kind = "answers" if p.name.startswith("answers-") else "edit" if p.name.startswith("edit-") else "file to ingest"
         add("warn" if age > 7 else "todo", "Inbox", f"{p.name} ({kind}) waiting {age:.0f} day(s).")
 
@@ -242,6 +248,33 @@ def report():
     import backup   # the daily copy of the owner's data (tools/backup.py)
     if backup.problem():
         add("warn", "Backup", backup.problem())
+    try:   # the evaluation routine's last result (tools/evaluate.py routine): last run, status counts, trend, regressions
+        rp = M / "eval" / "routine.json"
+        if rp.exists():
+            r = json.loads(rp.read_text(encoding="utf-8"))
+            import evaluate
+            days = (datetime.now() - datetime.fromisoformat(r["when"])).days
+            trend = " -> ".join(str(h["passed"]) for h in r["history"][-6:])
+            st = ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(r["status"].items()))
+            if r["regressions"]:
+                add("warn", "Evaluation", f"{len(r['regressions'])} case(s) that passed last time fail now: {', '.join(r['regressions'][:8])}. Last run {r['when'][:16]}: {evaluate.result_summary(r)}. python tools/evaluate.py compare")
+            else:
+                add("warn" if days >= 10 else "info", "Evaluation", f"Last run {r['when'][:16]}{f' ({days} days ago)' if days >= 10 else ''}: {evaluate.result_summary(r)}; no regressions. "
+                    f"{len(r['unscored'])} case(s) have no current verifier verdict; they are not counted as passes.")
+            import evaluate   # the gap between the real-question cases that exist and the ten planned, said plainly
+            gap = evaluate.real_question_note(r)
+            if gap:
+                add("info", "Evaluation", gap)
+        else:
+            add("info", "Evaluation", "No routine run yet. python tools/evaluate.py routine runs the free checks.")
+    except Exception as e:   # advice only
+        add("info", "Evaluation", f"The evaluation summary could not be read: {e}")
+    try:
+        import corefresh
+        for lvl, msg in corefresh.problems():
+            add(lvl, "Core files", msg)
+    except Exception as e:   # the check is advice; the health report goes on without it
+        add("info", "Core files", f"The core-file check could not run: {e}")
 
     import local_config   # local settings that exist but cannot be read are reported, not silently replaced by defaults
     if local_config.check():
@@ -274,6 +307,11 @@ def report():
     rows = ["# Mantis health", "", f"Generated {TODAY.isoformat()} by `tools/maintain.py`.", ""]
     rows += [f"- **{label[i['level']]}** ({i['area']}): {i['msg']}" for i in items] or ["All clear."]
     textcache.write((MAP / "health.md"), "\n".join(rows) + "\n")
+    try:   # "How Mantis thinks": five answers from files that exist (tools/thinking.py); read-only, no model call
+        import thinking
+        textcache.write((MAP / "thinking.json"), json.dumps(thinking.gather(), indent=1, ensure_ascii=False))
+    except Exception as e:   # advice only
+        print(f"How Mantis thinks skipped: {e}")
     return items
 
 

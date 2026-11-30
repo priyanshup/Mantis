@@ -162,6 +162,12 @@ class Coverage(VaultCase):
         self.add()
         self.assertEqual(self.status()["text_only_originals"], [self.t])
 
+    def test_a_text_file_whose_original_still_exists_is_not_text_only(self):
+        put(self.root, "mantis/03_archive/sources/DOC-D/2026-10-09-text.md", "text")
+        put(self.root, "mantis/01_sources/DOC-D/2026-10-09.doc", b"binary original")
+        self.add()
+        self.assertEqual(self.status()["text_only_originals"], [self.t])
+
     def test_the_report_always_states_the_residual_risk(self):
         self.assertIn("one laptop", self.status()["residual_risk"])
 

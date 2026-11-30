@@ -24,7 +24,7 @@ FILE = DIR / "buildstate.json"
 # Folders under mantis/ the site never reads (sources, archive, background jobs, the inbox, templates, test data).
 SKIP_UNDER_MANTIS = {"00_inbox", "01_sources", "03_archive", "jobs", "eval", "TEMPLATES"}
 # Files that change on every build, so counting them would make every build look different.
-SKIP_FILES = {"timings.json", "health.json", "health.md", "CODEMAP.md"}
+SKIP_FILES = {"timings.json", "health.json", "health.md", "thinking.json", "CODEMAP.md"}
 
 
 def full():
@@ -56,6 +56,10 @@ def inputs():
             yield from _walk(sub.path)
         elif sub.is_file():
             yield sub.path, sub.stat().st_size, sub.stat().st_mtime_ns
+    routine = ROOT / "mantis" / "eval" / "routine.json"   # the Health page shows the evaluation routine's last result
+    if routine.exists():
+        st = routine.stat()
+        yield str(routine), st.st_size, st.st_mtime_ns
     yield from _walk(ROOT / "docs")
     for p in sorted([*TOOLS.glob("*.py"), *(TOOLS / "pagebuild").glob("*.py")]):   # the Python that draws the pages
         st = p.stat()
