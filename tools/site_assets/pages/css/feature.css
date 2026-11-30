@@ -24,3 +24,7 @@
 /*@785*/ dl.kv dd { color: var(--ink); }
 /*@844*/ @media (max-width: 700px) { dl.kv { grid-template-columns: minmax(0, 1fr); } }
 /*@845*/ @media (max-width: 700px) { dl.kv dt { border-bottom: 0; padding-bottom: 0; } }
+
+/* a card's questions that came through a shared source */
+.shared-q { margin-top: 18px; }
+.shared-q > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }

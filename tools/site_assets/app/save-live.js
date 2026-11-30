@@ -67,6 +67,14 @@
 
   // ---- the pull, the inbox, takeaways, filters, answers, Growth ----
   function livePull() {
+    if (LV.pullBusy) return toast("A pull is already open in chat. Finish it (say apply, or stop) before starting another.");   // no overlapping pulls
+    if (LV.pullPaused) {   // paused for unattended runs: copy the chat command, start nothing
+      const say = "Pull and brief";
+      const done = () => toast(`Copied: "${say}". Paste it into Claude Code chat. Nothing runs from this button, and nothing is written until you say apply.`);
+      const fail = () => toast(`Could not copy. Type "${say}" in Claude Code chat.`);
+      const old = () => { try { const t = document.createElement("textarea"); t.value = say; t.setAttribute("readonly", ""); t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); ok ? done() : fail(); } catch (e) { fail(); } };   // when the clipboard API is refused
+      try { return navigator.clipboard.writeText(say).then(done, old); } catch (e) { return old(); }
+    }
     if (ST.pulling) return; ST.pulling = true; $(".top").classList.add("run");
     const btns = $$("[data-pull]"), old = btns.map((b) => b.textContent); btns.forEach((b) => { if (!b.children.length) b.textContent = "Pulling…"; });
     const before = ((L.brief || {}).last || {}).at, t0 = Date.now();
@@ -91,7 +99,7 @@
     }
     if (b = t.closest("[data-savetake]")) {
       const box = b.closest("#take"), text = (box.querySelector("textarea") || {}).value || "", name = (box.querySelector("input") || {}).value || "notes", meet = (($("#mdet h2") || {}).textContent || "");
-      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).catch((er) => toast(er.message)); return;
+      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).then(() => { LV.inboxN++; toast("Saved to the inbox. It is read on the next pull; nothing is digested yet."); }).catch((er) => toast("Not saved: " + er.message)); else toast("Write the takeaways first."); return;
     }
     if (b = t.closest(".sw[data-fid]")) { jsonPost("api/filters", { action: "set", id: b.dataset.fid, active: !b.classList.contains("on") }).catch((er) => toast(er.message)); return; }
   }, true);

@@ -1,6 +1,6 @@
 /* widgets-growth.js: the widgets on Growth, and the screen. layout.json decides where each one sits. */
 const FOLD = '<button class="link" data-fold>Collapse</button>';
-UI.widget("growth.proposals", (L) => UI.cardHead("Proposals and your record", { action: FOLD })
+UI.widget("growth.proposals", (L) => UI.cardHead("Proposed by Mantis and your record", { action: FOLD })
   + `<div class="acc open fold"><div class="in"><div class="seg" id="gtabs">${[["Proposed", L.prop.length], ["In progress", L.prog.length], ["Done", L.done.length], ["Hidden", L.hidden]].map(([n, c]) => `<button data-gv="${n}" aria-pressed="${ST.gv === n}">${n}<span class="m">${c}</span></button>`).join("")}</div><div id="glist">${gListHtml()}</div></div></div>`);
 UI.widget("growth.add", () => UI.cardHead("Add your own", { action: FOLD })
   + `<div class="acc open fold"><div class="in"><p class="hint u-mb10">A win, a step or something to learn</p><div id="gform">${gFormHtml()}</div></div></div>`);

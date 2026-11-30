@@ -7,7 +7,7 @@ window.rebuildLive = function () {
   const T = L.tasks || { today: REAL.today, tasks: [], groups: [], suggestions: { items: [] }, dismissed: [], rev: 0 };
   const X = L.extra || { meetings: [], followups: {}, people: [] };
   const S0 = L.stat || { features: [], questions: [], recent: [], health: [], docs: 0, topics: 0, built: "" };
-  const today = T.today || REAL.today;
+  const today = localToday();   // the week, the countdown and "overdue" follow this computer's date, not a date generated earlier
   try { ST.flat = localStorage.getItem('mantis-flat') === '1'; } catch (e) {}
   const D = (s) => new Date(s + "T12:00:00");
   const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -44,7 +44,7 @@ window.rebuildLive = function () {
     const diff = Math.round((D(weekDates[idx]) - nx) / 864e5); if (diff % (7 * (m.every || 1)) !== 0) return;
     const ag = [];
     (m.agenda || []).forEach((s) => s.items.forEach((it) => ag.push([it.text, (it.note || "").replace(/\s*\([^)]*\)\s*$/, "")])));
-    meetings.push({ d: WK[idx], date: weekDates[idx], n: m.name, t: m.time, w: m.attendees || [], why: m.purpose || "", ag, key: m.key, id: m.id, at: new Date(weekDates[idx] + "T" + m.time + ":00") });
+    meetings.push({ d: WK[idx], date: weekDates[idx], n: m.name, t: m.time, w: m.attendees || [], why: m.purpose || "", scope: m.scope || "", ag, key: m.key, id: m.id, at: new Date(weekDates[idx] + "T" + m.time + ":00") });
   });
   meetings.sort((a, b) => a.at - b.at);
   const nextM = meetings.find((m) => m.at >= now); if (nextM) nextM.next = true;
@@ -70,8 +70,8 @@ window.rebuildLive = function () {
   const short = (t) => String(t || "").replace(/\s*\([^)]*\)\s*$/, "").split(":")[0];
   const overdueG = new Set(mine.filter((t) => t.due && t.due < today && t.group && groups[t.group]).map((t) => groups[t.group].card));
   mut(TOPICS, ((brief || {}).cards || []).filter((c) => !c.lines.every((l) => /^(no (real |new )?change|nothing (changed|new))/i.test(l.trim()))).slice(0, 8).map((c) => ({
-    t: short(c.title), s: c.lines[0] || "", tag: ["Discovery", "Refinement", "Build"][(feat[c.slug] || {}).stage] || "", hot: overdueG.has(c.slug), more: c.lines.slice(1).join(" ") || c.lines[0] || "", slug: c.slug })));
-  LV.pullAt = brief ? when(brief.at) : "";
+    t: short(c.title), s: c.lines[0] || "", tag: ["Discovery", "Refinement", "Build"][(feat[c.slug] || {}).stage] || "", hot: overdueG.has(c.slug), more: c.lines.slice(1).join(" "), slug: c.slug })));
+  LV.pullAt = brief ? when(brief.at) : ""; LV.pullAtRaw = brief ? brief.at : "";
   const cnt = (type, k) => filters.filter((f) => f.type === type).reduce((a, f) => a + ((f.last_counts || {})[k] || 0), 0);
   LV.counts = { jn: cnt("jira", "new"), jc: cnt("jira", "changed"), cn: cnt("confluence", "new"), cc: cnt("confluence", "changed") };
 
@@ -81,7 +81,7 @@ window.rebuildLive = function () {
   const hashMeet = {};
   (X.meetings || []).forEach((m) => (m.agenda || []).forEach((s) => s.items.forEach((it) => { const k = ((it.href || "").match(/#k=([0-9a-f]+)/) || [])[1]; if (k && !hashMeet[k]) hashMeet[k] = m.name; })));
   const pend = new Set(((L.pending || {}).pending) || []);
-  mut(QALL, (S0.questions || []).map((q) => ({ q: q.q, who: q.who, feat: q.feat, pri: q.pri, meet: hashMeet[q.k] || "Not on an agenda" })));
+  mut(QALL, (S0.questions || []).map((q) => ({ q: q.q, who: q.who, feat: q.feat, pri: q.pri, how: q.how || "", meet: hashMeet[q.k] || "Not on an agenda" })));
   mut(QCTX, (S0.questions || []).map((q) => [q.ctx || "", q.src.length ? q.src : ["Open item"]]));
   LV.qIds = (S0.questions || []).map((q) => q.id);
   (S0.questions || []).forEach((q, i) => { if (pend.has(q.id)) ST.ans[i] = "Sent earlier"; });
@@ -95,13 +95,47 @@ window.rebuildLive = function () {
   mut(RECENT, (S0.recent || []).map((r) => ({ title: r.title, kind: r.kind, feat: r.feat, date: r.date })));
   const pb = (L.brief || {}).pending || {};
   LV.inboxN = pb.files || 0;
-  LV.pullLine = brief ? `Last pull ${LV.pullAt}: <b class="u-c-ink">${LV.counts.jn + LV.counts.cn} new</b>, ${LV.counts.jc + LV.counts.cc} changed. ${LV.inboxN ? `<button class="link" data-inbox>${plural(LV.inboxN, "file is", "files are")} waiting in the inbox.</button>` : "Nothing waiting in the inbox."}` : "No pull yet.";
+  LV.pullLine = brief ? `A pull reads the searches switched on below. Last pull found <b class="u-c-ink">${LV.counts.jn + LV.counts.cn} new</b>, ${LV.counts.jc + LV.counts.cc} changed. ${LV.inboxN ? `<button class="link" data-inbox>${plural(LV.inboxN, "file is", "files are")} waiting in the inbox.</button>` : "Nothing waiting in the inbox."}` : "No pull yet.";
+  // ---- the pull: one status for Today and Sources (api/pull-status), one button. While "pull" is in paused_jobs the button copies the chat command;
+  // it never claims to run a pull. Phases: never, fetch_failed, fetch_partial, fetched, in_progress (awaiting approval in chat), attention, applied.
+  const PS = L.pullstatus || null, paused = ((L.jobs || {}).paused || []).includes("pull");
+  const PHASE = { never: ["No pull yet", "Say the chat command to start the first one."], fetch_failed: ["Fetch failed", "Nothing was read from Jira or Confluence. Check the connection, then pull again."],
+    fetch_partial: ["Fetch partial", "One source was read and the other failed. What was read is waiting; nothing is applied."], fetched: ["Fetched, awaiting preview", "New material is waiting. The next step is the preview in chat: nothing is written before you say apply."],
+    in_progress: ["Awaiting your approval", "A pull is open in chat. Nothing is written to cards or registers until you say apply."], attention: ["Applied, with items needing attention", "The last pull is applied. Some items need you; they are not a failed fetch."],
+    applied: ["Applied", "The last pull is applied and nothing is left waiting."] };
+  const phase = PS ? PS.phase : (brief ? "applied" : "never");
+  LV.pullPhase = phase; LV.pullPaused = paused; LV.pullBusy = phase === "in_progress";
+  LV.pullBtn = `<button class="btn" data-pull${LV.pullBusy ? ' aria-disabled="true"' : ""} title="${paused ? "Pulls run in Claude Code chat. This copies the command to paste there." : "Starts a pull"}">${LV.pullBusy ? "Pull open in chat" : paused ? "Copy chat command" : "Start a pull"}</button>`;
+  const stepAt = { never: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, in_progress: 2, attention: 4, applied: 4 }[phase];   // the step now under way; 4 = all done
+  const steps = ["Pull", "Preview", "Apply", "Updated"].map((n, k) => `<li data-s="${k < stepAt ? "done" : k === stepAt ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === stepAt ? ' aria-current="step"' : ""}>${n}</li>`).join("");
+  const lastTxt = brief ? `${esc(LV.pullAt)}${(brief.since) ? ", covering changes since " + esc(when(brief.since)) : ""}` : "";
+  const fe = PS ? PS.errors || {} : {};
+  const inbox = PS ? PS.inbox || { to_read: [], deferred: [] } : { to_read: [], deferred: [] };
+  const fetchedN = PS ? (PS.fetched.jira || 0) + (PS.fetched.confluence || 0) : 0;
+  const attnOf = (arr) => arr.length ? `<ul class="rows">${arr.map((n) => `<li class="attn"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "";
+  LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2><span class="hint">${paused ? "Run in chat" : "Can run from here"}</span></div>`
+    + `<ol class="pstep" aria-label="Pull steps">${steps}</ol>`
+    + `<p class="pstate ${phase.startsWith("fetch_") ? "bad" : phase === "attention" || phase === "in_progress" ? "attn" : ""}" role="status"><b>${PHASE[phase][0]}</b><span class="muted">${PHASE[phase][1]}</span></p>`
+    + (paused ? '<p class="muted u-mb10">Say <b>"Pull and brief"</b> in Claude Code. The proposed changes are shown first, and only your "apply" writes them. The button above copies those words; it does not run a pull.</p>' : "")
+    + `<ul class="rows">${brief ? `<li><span class="t">Last applied pull<small>${lastTxt}</small></span></li>` : ""}`
+    + `<li><span class="t">Fetched in the latest pull<small>${PS ? (fetchedN ? `${PS.fetched.jira} Jira · ${PS.fetched.confluence} Confluence waiting to be read` : "Nothing waiting to be read") + (PS.fetched.at ? " · last fetch " + esc(when(PS.fetched.at)) : "") : "Not available"}</small></span></li>`
+    + Object.entries(fe).map(([t, e]) => `<li class="attn"><span class="t">${esc(t === "jira" ? "Jira" : "Confluence")} fetch failed<small>${esc(when(e.at))}: ${esc(e.message)}</small></span></li>`).join("")
+    + (PS && PS.unmapped ? `<li class="attn"><span class="t">${plural(PS.unmapped, "Jira ticket")} no card owns<small>Waiting for you to map or skip. The fetch itself worked.</small></span></li>` : "") + `</ul>`
+    + `<h3 class="muted u-mt12 u-mb6">Inbox</h3><ul class="rows"><li><span class="t">${inbox.to_read.length ? `${plural(inbox.to_read.length, "file")} to read on the next pull` : "Nothing to read on the next pull"}<small>${inbox.to_read.map(esc).join(" · ")}</small></span></li>`
+    + (inbox.deferred.length ? `<li><span class="t">${plural(inbox.deferred.length, "file")} deferred by you<small>${inbox.deferred.map(esc).join(" · ")}. A pull does not read ${inbox.deferred.length === 1 ? "it" : "them"} until you lift the setting.</small></span></li>` : "") + `</ul>`
+    + ((PS ? PS.needs : (brief || {}).needs || []).length ? `<h3 class="muted u-mt12 u-mb6">Needs you (${(PS ? PS.needs : brief.needs).length})</h3>${attnOf(PS ? PS.needs : brief.needs)}` : "");
+  LV.pullSig = PS ? [PS.phase, (PS.last || {}).at, (PS.fetched || {}).at, PS.run_open].join("|") : "";
+  LV.pullStrip = `<p class="pstrip"><a href="#sources">Pull: <b>${PHASE[phase][0]}</b>${brief ? " · last " + esc(LV.pullAt) : ""}</a></p>`;
   const health = S0.health || [];
-  LV.healthHtml = health.length ? `<div class="hist rise" style="--i:3"><button class="gh hh" data-hh><span class="pulse"></span><span class="nm">${plural(health.length, "thing needs", "things need")} a look</span>${CHEV}</button><div class="acc"><div class="in"><ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul></div></div></div>` : "";
+  const HG = { needs: "Needs you", quality: "Data quality", system: "System maintenance" }, groupsH = S0.health_groups || [], nHealth = groupsH.length ? groupsH.reduce((n, g) => n + g.items.length, 0) : health.length;
+  LV.nHealth = nHealth;
+  LV.healthHtml = nHealth ? `<div class="hist rise" style="--i:3"><button class="gh hh" data-hh><span class="pulse"></span><span class="nm">${plural(nHealth, "thing needs", "things need")} a look</span>${CHEV}</button><div class="acc"><div class="in">`
+    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
+    + `</div></div></div>` : "";
 
   // ---- growth ----
   const gf = (L.growth || {}).framework || { areas: [] }, aname = {}; (gf.areas || []).forEach((a) => (aname[a.key] = a.name));
-  mut(GROWD, ((L.growth || {}).items || []).map((i) => ({ id: i.id, past: !!i.past, kind: i.kind, title: i.title, why: (i.why || i.outcome || "").slice(0, 170), areas: (i.areas || []).map((a) => aname[a] || a), state: i.state, hold: i.hold_until || "" })));
+  mut(GROWD, ((L.growth || {}).items || []).map((i) => ({ id: i.id, past: !!i.past, kind: i.kind, title: i.title, why: (i.why || i.outcome || "").slice(0, 400), areas: (i.areas || []).map((a) => aname[a] || a), state: i.state, hold: i.hold_until || "" })));
   mut(DECLINED, (L.growth || {}).declined || []);   // dismissed entries kept for a while so they can be restored
   if ((gf.areas || []).length) mut(AREAS, gf.areas.map((a) => ({ name: a.name, n: GROWD.filter((g) => g.areas.includes(a.name) && g.state !== "proposed").length })));
 
@@ -111,11 +145,13 @@ window.rebuildLive = function () {
   LV.nextLine = `${todayMs.length ? plural(todayMs.length, "meeting") + " today." : "No meetings today."}${nextM ? ` Next: ${esc(nextM.n)}, ${nextM.date === today ? "at" : nextM.date === plus(today, 1) ? "tomorrow at" : nextM.d + " at"} ${nextM.t}.` : ""}`;
   const nw = nextM ? (nextM.date === today ? "Today" : nextM.date === plus(today, 1) ? "Tomorrow" : nextM.d) + " " + nextM.t : "";
   LV.nextAt = nextM ? nextM.at : null; LV.nextWhen = nw;
-  LV.nextCard = nextM ? `<div class="card-h"><h2>Next meeting</h2><span class="mono muted" id="cd">${esc(nw)}</span></div><h3 class="u-fs-20 u-mb8">${esc(nextM.n)}</h3><p class="u-mb16 muted">${esc((nextM.w || []).slice(0, 3).join(", "))}. ${nextM.ag.length ? `Brief ready, ${nextM.ag.length} to raise.` : "Nothing to raise."}</p><a class="u-c-glow-2 link" href="#meetings" data-gomeet="${MEET.indexOf(nextM)}">Open the brief</a>`
+  LV.nextCard = nextM ? `<div class="card-h"><h2>Next meeting</h2><span class="mono muted" id="cd">${esc(nw)}</span></div><h3 class="u-fs-20 u-mb8">${esc(nextM.n)}</h3><p class="u-mb16 muted">${esc((nextM.w || []).slice(0, 3).join(", "))}. ${nextM.ag.length ? `${nextM.ag.length} agenda ${nextM.ag.length === 1 ? "item" : "items"} recorded.` : "No agenda items recorded."}</p><a class="u-c-glow-2 link" href="#meetings" data-gomeet="${MEET.indexOf(nextM)}">Open the brief</a>`
     : `<div class="card-h"><h2>Next meeting</h2></div><p class="muted">No more meetings this week.</p>`;
   const moreW = Math.max(0, Object.keys(WANT).length - 3);
   LV.moreWaitingHtml = moreW ? `<a class="more" href="#questions">${plural(moreW, "more person", "more people")}</a>` : "";
-  LV.footer = `${brief ? "Last pull " + LV.pullAt + " · " : ""}${plural(S0.docs || 0, "document")} read${health.length ? " · " + plural(health.length, "thing needs", "things need") + " a look in Sources" : ""} · Press ? for shortcuts`;
+  const think = S0.thinking || [];   // "How Mantis thinks": five answers, each line with the file it came from (tools/thinking.py, read-only)
+  LV.thinkingHtml = think.length ? `<div class="hist rise"><button class="gh hh" data-hh><span class="nm">How Mantis thinks</span>${CHEV}</button><div class="acc"><div class="in">${think.map((s) => `<h3 class="muted u-mb6">${esc(s.question)}</h3><ul class="rows">${s.lines.map((l) => `<li><span class="t">${esc(l.text)}${l.source ? `<details class="hdet"><summary>Details</summary><p class="muted">Evidence: ${esc(l.source)}</p></details>` : ""}</span></li>`).join("")}</ul>`).join("")}</div></div></div>` : "";
+  LV.footer = `${brief ? "Last pull " + LV.pullAt + " · " : ""}${plural(S0.docs || 0, "document")} read${nHealth ? " · " + plural(nHealth, "thing needs", "things need") + " a look in Sources" : ""} · Press ? for shortcuts`;
 };
 window.rebuildLive();
 
@@ -127,5 +163,5 @@ function changesInner() {
     (TOPICS.length ? TOPICS.slice(0, 3).map((x, i) => topicRow(x, i)).join("") + `<div class="acc more-acc"><div class="in">${TOPICS.slice(3).map((x, i) => topicRow(x, i + 3)).join("")}</div></div>` + (TOPICS.length > 3 ? `<button class="more" data-more>${TOPICS.length - 3} more topics</button>` : "") : `<p class="zero">${LV.pullAt ? "Nothing new since the pull before." : "No pull yet. Press Start a pull."}</p>`);
 }
 function topicRow(x) {
-  return `<div class="tp"><button class="tph hh" data-tp>${x.hot ? '<span class="pulse" title="Ties to an overdue task"></span>' : '<span class="sp"></span>'}<span class="t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span><span class="tag">${esc(x.tag)}</span>${CHEV}</button><div class="acc"><div class="in"><p class="tpb">${esc(x.more)} <span class="srcl">Source: pull of ${esc(LV.pullAt)}</span><a href="features/${esc(x.slug)}.html">Open the card</a></p></div></div></div>`;
+  return `<div class="tp"><button class="tph hh" data-tp>${x.hot ? '<span class="pulse" title="Ties to an overdue task"></span>' : '<span class="sp"></span>'}<span class="t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span><span class="tag">${esc(x.tag)}</span>${CHEV}</button><div class="acc"><div class="in"><p class="tpb">${x.more ? esc(x.more) + " " : ""}<span class="srcl">Source: pull of ${esc(LV.pullAt)}</span><a href="features/${esc(x.slug)}.html">Open card</a></p></div></div></div>`;
 }

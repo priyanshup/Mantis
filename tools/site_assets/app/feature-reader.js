@@ -30,7 +30,7 @@ function refreshFeats() {
 }
 (function () {
   const st = window.__LIVE.stat || {};
-  LV.cards = [...(st.features || []).map((f) => ({ kind: "feature", slug: f.slug, title: featShort(f.title), stage: f.stage, priority: f.priority, sources: f.sources, following: !!f.following, archived: !!f.archived })),
+  LV.cards = [...(st.features || []).map((f) => ({ kind: "feature", slug: f.slug, title: featShort(f.title), stage: f.stage, priority: f.priority, sources: f.sources, following: !!f.following, archived: !!f.archived, qOwn: f.q_own, qShared: f.q_shared })),
     ...(st.topicsList || []).map((t) => ({ kind: "topic", slug: t.slug, title: featShort(t.title), sources: t.sources, following: !!t.following, archived: !!t.archived }))];
   refreshFeats();
 })();
@@ -41,13 +41,14 @@ function featuresView() {
   const rest = view === "Following" ? C.filter((c) => !c.following && !c.archived && c.kind === "feature" && hit(c)) : [];
   const qc = {}; QALL.forEach((q) => (qc[q.feat] = (qc[q.feat] || 0) + 1));
   const tcount = (slug) => REAL.tasks.filter((t) => LV.gcard[t.g] === slug).length;
+  const changed = new Set((((window.__LIVE.brief || {}).last || {}).cards || []).filter((x) => !x.lines.every((l) => /^(no (real |new )?change|nothing (changed|new))/i.test(l.trim()))).map((x) => x.slug));   // cards the last pull changed
   let n = 0;
   const row = (c) => {
-    const t = tcount(c.slug), q = qc[c.title] || 0, bits = [t ? `${t} ${t === 1 ? "task" : "tasks"}` : "", q ? `${q} ${q === 1 ? "question" : "questions"}` : ""].filter(Boolean).join(", ");
+    const t = tcount(c.slug), q = c.qOwn !== undefined ? c.qOwn : (qc[c.title] || 0), bits = [t ? `${t} ${t === 1 ? "task" : "tasks"}` : "", q ? `${q} ${q === 1 ? "question" : "questions"}` : ""].filter(Boolean).join(", ");
     const stage = c.kind === "feature" ? `<span class="fstage"><b>${STAGES[c.stage]}</b><i class="trk"><i style="width:${Math.round((c.stage + 1) / 3 * 100)}%"></i></i><small>Step ${c.stage + 1} of 3</small></span>` : '<span class="fstage"><small>Topic</small></span>';
     const act = view === "Archived" ? `<button type="button" class="link" data-arch="unarchive" data-slug="${esc(c.slug)}">Restore</button>`
       : `<button type="button" class="star" data-follow="${c.following ? "unfollow" : "follow"}" data-slug="${esc(c.slug)}" aria-pressed="${c.following}" aria-label="${c.following ? "Unfollow" : "Follow"} ${esc(c.title)}" title="${c.following ? "Following. Click to unfollow." : "Follow this"}">${STAR}</button><button type="button" class="link arch" data-arch="archive" data-slug="${esc(c.slug)}" title="Archive it out of your lists">Archive</button>`;
-    return `<div class="frow rise" style="--i:${Math.min(n++, 10)}" role="link" tabindex="0" data-f="${esc(c.title)}" data-slug="${esc(c.slug)}" data-kind="${c.kind}"><span class="fn" ${ST.lastF === c.title ? 'style="view-transition-name:ftitle"' : ""}>${esc(c.title)}</span><span class="fneeds ${bits ? "" : "none"}">${bits || "Nothing waiting on you"}</span>${stage}<span class="mono fsrc">${c.sources}</span><span class="fact">${act}</span></div>`;
+    return `<div class="frow rise" style="--i:${Math.min(n++, 10)}" role="link" tabindex="0" data-f="${esc(c.title)}" data-slug="${esc(c.slug)}" data-kind="${c.kind}"><span class="fn" ${ST.lastF === c.title ? 'style="view-transition-name:ftitle"' : ""}>${esc(c.title)}${changed.has(c.slug) ? ` <span class="chip" title="The last pull changed this card. Open it to see what.">Changed in last pull</span>` : ""}</span><span class="fneeds ${bits ? "" : "none"}">${bits || "Nothing waiting on you"}${c.qShared ? `<small title="Questions that reach this card only through a source it shares with other features. They are on its Questions tab, in a labelled section.">+${c.qShared} through shared sources</small>` : ""}</span>${stage}<span class="mono fsrc">${c.sources}</span><span class="fact">${act}</span></div>`;
   };
   const byPrio = (label, list) => (list.length ? `<div class="fgroup cap muted">${label}</div>${list.map(row).join("")}` : "");
   const fl = lists.Following.filter(hit), feats = fl.filter((c) => c.kind === "feature");

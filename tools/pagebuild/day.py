@@ -50,7 +50,7 @@ def attention(work):
         if x["status"] in ("draft", "review") and x["file"] not in FOCUS.get("archived_work", []) and not archived(x["feature"]):
             att.append((x["href"], f'{"Epic" if x["kind"] == "epic" else "Story"} "{x["title"]}" is {WORK[x["status"]][0].lower()}', "Review"))
     for b in CHANGES.get("behind", []):
-        att.append((b["href"], f'{b["kind"]} "{b["title"]}" may be out of date. {b["why"]}.', "Update"))
+        att.append((b["href"], f'{b["kind"]} "{b["title"]}" may need review. {b["why"]}.', "Update"))
     for r in CHANGES.get("refresh", []):
         att.append((r["href"], f'{r["title"]}: {r["why"]}.', "Refresh"))
     hp = M / "knowledge" / "map" / "health.json"

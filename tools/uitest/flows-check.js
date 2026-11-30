@@ -71,7 +71,9 @@ const flows = {
     type(w, d.querySelector("#ctext"), "notes"); click(w, d.querySelector("[data-add]")); await sleep(400);
     check(posted(posts, "api/inbox", (b) => b.text === "notes"), "Sources: Add to inbox sends the text");
     click(w, d.querySelector("[data-pull]")); await sleep(500);
-    check(posted(posts, "api/jobs"), "Sources: Start a pull starts a job");
+    // Pulls are paused for unattended runs: the button then copies "Pull and brief" and starts nothing; with pulls allowed it starts a job
+    { const paused = /chat command/i.test(d.querySelector("[data-pull]").textContent);
+      check(paused ? !posted(posts, "api/jobs") && /Claude Code chat/.test(d.body.textContent) : posted(posts, "api/jobs"), "Sources: the pull button copies the chat words while paused, and starts a job only when pulls are allowed"); }
   },
   async meetingFilter() {
     let { w, d } = await load("meetings");
@@ -178,7 +180,23 @@ const flows = {
   },
   async today() {
     const { w, d, posts } = await load("today");
-    click(w, d.querySelector("[data-pull]")); await sleep(500); check(posted(posts, "api/jobs"), "Today: Start a pull starts a job");
+    click(w, d.querySelector("[data-pull]")); await sleep(500); { const paused = /chat command/i.test(d.querySelector("[data-pull]").textContent);
+      check(paused ? !posted(posts, "api/jobs") && /Claude Code chat/.test(d.body.textContent) : posted(posts, "api/jobs"), "Today: the pull button copies the chat words while paused, and starts a job only when pulls are allowed"); }
+    // the shadow focus ranking (improvement plan, Phase 2 step 6): a card beside the list; corrections only, nothing in the list changes
+    const chip = await waitFor(d, "[data-act=focusrank-correct][data-kind=too_high]");
+    check(!!chip && /Shadow ranking/.test(d.body.textContent) && /not your plan/.test(d.body.textContent), "Today: the Shadow ranking card says it is a trial, not your plan");
+    check(["too_high", "too_low", "wrong_reason"].every((k) => d.querySelector(`[data-act=focusrank-correct][data-kind=${k}]`)), "Today: each ranked task offers Too high, Too low and Wrong reason");
+    check(/is the real list and is unchanged/.test(d.body.textContent) && /not a measure of how likely the rank is to be right/.test(d.body.textContent), "Today: the card says the list is unchanged and what 'inputs known' means");
+    const shown = () => d.querySelectorAll("[data-act=focusrank-correct][data-kind=too_high]").length;
+    const top = shown(), more = d.querySelector("[data-act=focusrank-more]");
+    check(top === 5 && !!more, "Today: the Focus ranking card shows the top 5 and offers the whole list", `${top} shown`);
+    if (more) { click(w, more); await sleep(600); check(shown() > top, "Today: Show all reveals the rest of the ranked tasks, so one that ranks too low can be flagged", `${shown()} shown`); }
+    const target = d.querySelector("[data-act=focusrank-correct][data-kind=too_high]");   // the card was redrawn by Show all: take the control that is on the page now
+    if (target) {
+      const id = target.dataset.id; click(w, target); await sleep(600);
+      check(posted(posts, "api/focus-rank", (b) => b.action === "correct" && b.kind === "too_high" && b.task === id), "Today: Too high sends that correction for that task");
+      check(!posted(posts, "api/tasks") && !posted(posts, "api/deadlines") && !posted(posts, "api/followups") && !posted(posts, "api/schedule"), "Today: a ranking correction changes no task, deadline, follow-up or meeting");
+    }
   },
 };
 (async () => {

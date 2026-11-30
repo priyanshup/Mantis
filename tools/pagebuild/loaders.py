@@ -65,7 +65,7 @@ def library_items(features, work):
     pages = {f["page"]: f for f in features if f["page"]}
     for x in work:
         items.append({"kind": "Epic" if x["kind"] == "epic" else "Story", "title": x["title"], "href": x["href"],
-                      "status": x["status"], "updated": x["updated"], "where": x["feature_title"] or "No feature"})
+                      "status": x["status"], "updated": x["updated"], "where": x["feature_title"] or "", "file": x["file"]})
     for p in sorted((M / "outputs").rglob("*.md")):
         rel = p.relative_to(M).as_posix()
         if rel.startswith(("outputs/epics/", "outputs/user-stories/")):
@@ -82,7 +82,12 @@ def library_items(features, work):
     return items
 
 
-def story_list(stories, epics_by_id, base_href=""):
+def review_tag(file, review):
+    """"May need review" beside an output the card-sync check flags (changes.behind). Says nothing about the others: a newer date does not make an output current."""
+    return '<span class="t-meta warn-text" title="The card changed after this was written">May need review</span>' if file and file in review else ""
+
+
+def story_list(stories, epics_by_id, base_href="", review=()):
     """Stories grouped by epic, for the side panel."""
     groups = {}
     for s in stories:
@@ -91,7 +96,7 @@ def story_list(stories, epics_by_id, base_href=""):
     for key in sorted(groups, key=lambda k: (k == "", epics_by_id[k]["title"] if k else "")):
         name = f'Epic: {epics_by_id[key]["title"]}' if key else "Not in an epic"
         out.append(f'<p class="grp">{esc(name)}</p>')
-        out += [f'<a class="story" href="{base_href}#story-{s["anchor"]}" data-anchor="story-{s["anchor"]}"><span><span class="k-ico k-story">▤</span>{esc(s["title"])}</span>{work_pill(s["status"])}</a>' for s in groups[key]]
+        out += [f'<a class="story" href="{base_href}#story-{s["anchor"]}" data-anchor="story-{s["anchor"]}"><span><span class="k-ico k-story">▤</span>{esc(s["title"])}</span>{work_pill(s["status"])}{review_tag(s.get("file"), review)}</a>' for s in groups[key]]
     return "".join(out)
 
 

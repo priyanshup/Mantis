@@ -7,7 +7,8 @@ Mantis.define("library-chips", ["core"], (m_core) => {
     const show = (v) => {
       $$("button", lib).forEach((x) => x.classList.toggle("on", x.dataset.v === v));
       const sec = v === "diagrams" || v === "decisions";
-      $$(".lib").forEach((r) => (r.hidden = v !== "all" && r.dataset.kind !== v));
+      const rev = v === "review";   // "Needs review" is a freshness filter across every type, not a type
+      $$(".lib").forEach((r) => (r.hidden = v !== "all" && (rev ? r.dataset.fresh !== "review" : r.dataset.kind !== v)));
       $$(".lib-sec").forEach((s) => (s.hidden = v !== "all" && (sec ? s.dataset.libsec !== v : s.dataset.libsec !== "written")));
     };
     lib.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) show(b.dataset.v); });

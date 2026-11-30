@@ -91,6 +91,9 @@ def _lines(node, depth, out):
 
 
 def outline(html_text):
+    # A day heading on What's new carries a dated span only for the last seven days (pagebuild/changes.py day_label), so the markup depends on
+    # today's date, not on the code. Leave that span out, or the check fails whenever the newest change is a week old.
+    html_text = re.sub(r'(<section class="ev-day"[^>]*><h3><span>[^<]*)<span class="muted">[^<]*</span>', r"\1", html_text)
     t = _Tree()
     t.feed(html_text)
     out = []
@@ -98,8 +101,31 @@ def outline(html_text):
     return "\n".join(out) + "\n"
 
 
+def changes_fixture():
+    """The What's new page drawn from fixed events and a fixed date, so its outline does not depend on what happened this week.
+    The events cover each kind of markup the page can produce: a row with a card link and detail, a page update, a folded group (five or more of one routine kind),
+    and a plain row. A change to the page's code changes this outline; new events in the real data do not."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from pagebuild import changes as page, registry
+    ev = lambda d, k, t, **kw: {"date": d, "kind": k, "title": t, "detail": kw.get("detail", ""), "href": f"features/{t}.html", "card": kw.get("card", ""),
+                                "card_href": f"features/{kw.get('card', '')}.html" if kw.get("card") else "", "key": f"{k}:{t}", "what": kw.get("what", "")}
+    events = [ev("2026-01-15", "conflict", "a", card="x", detail="two sources disagree"), ev("2026-01-15", "page", "b", what="Epic"), ev("2026-01-15", "decision", "c")] \
+        + [ev("2026-01-15", "source", f"s{i}") for i in range(5)] + [ev("2026-01-14", "answer", "d")]
+    saved = dict(registry.CHANGES)
+    try:
+        registry.CHANGES.clear()
+        registry.CHANGES.update({"today": "2026-01-15", "events": events, "refresh": [], "behind": []})
+        return page.page_changes("fixture")
+    finally:
+        registry.CHANGES.clear()
+        registry.CHANGES.update(saved)
+
+
 def current():
-    return {k: outline(p.read_text(encoding="utf-8")) for k, p in samples().items()}
+    out = {k: outline(p.read_text(encoding="utf-8")) for k, p in samples().items() if k != "changes"}
+    if "changes" in samples():   # present only when the site has been built; the outline itself comes from the fixture
+        out["changes"] = outline(changes_fixture())
+    return out
 
 
 def check():

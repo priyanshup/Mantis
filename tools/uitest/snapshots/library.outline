@@ -46,12 +46,15 @@ html[data-kind]
         div.chips#
           button.on[data-v]
           button[data-v] *
+      p.muted[data-libsec]
       section.lib-sec.panel-box[data-libsec]
-        a.lib.row[data-kind] *
+        a.lib.row[data-kind][data-fresh] *
           span.row-t
           span.tag
           span.muted
+          span.t-meta
           span.pill.w-jira
+          span.t-meta
       section.lib-sec#[data-libsec] *
         h2.lib-h
         div.toolbar

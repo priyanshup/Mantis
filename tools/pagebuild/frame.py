@@ -54,8 +54,8 @@ def behind_note(rel):
     b = next((x for x in CHANGES.get("behind", []) if x["file"] == rel), None) if rel else None
     if not b:
         return ""
-    return (f'<div class="sync behind-note nocopy"><span class="sync-ico" aria-hidden="true"></span><span><b>May be out of date.</b> '
-            f'{esc(b["why"])}. The next processing run updates it; or ask Mantis to update it now.</span></div>')
+    return (f'<div class="sync behind-note nocopy"><span class="sync-ico" aria-hidden="true"></span><span><b>May need review.</b> '
+            f'{esc(b["why"])}. Nothing was changed for you; update it when you choose.</span></div>')
 
 
 def jira_panel(rel):

@@ -8,21 +8,38 @@ from pagebuild.frame import copy_bar, shell
 from pagebuild.labels import STATUS, work_pill
 from pagebuild.markup import plain, render
 from pagebuild.paths import M
-from pagebuild.registry import ASSETS, GRAPH, OPEN, TOPICS, on_roadmap
+from pagebuild.registry import ASSETS, CHANGES, GRAPH, OPEN, TOPICS, on_roadmap
 from pagebuild.text import ID, esc, n_
 
 
 def page_library(items, built):
-    rows = "".join(f'<a class="row lib" data-kind="{esc(it["kind"])}" href="{it["href"]}"><span class="row-t">{esc(it["title"])}</span>'
-                   f'<span class="tag">{esc(it["kind"])}</span><span class="muted">{esc(it["where"])}</span>{work_pill(it["status"]) if it["status"] else ""}</a>' for it in items)
+    # Freshness is its own column, apart from publication status (the pill). It comes from the card-sync check (changes.behind): an output the check
+    # flags is "May need review"; one with a card that is not flagged is "Not flagged"; one with no card or not checked is "Not assessed". A newer date proves nothing.
+    behind = {b["file"]: b for b in CHANGES.get("behind", [])}
+
+    def fresh(it):
+        if it.get("file") in behind:
+            return "review", "May need review", behind[it["file"]]["why"]
+        if it["kind"] != "Knowledge doc" and it.get("where") and it.get("file"):
+            return "ok", "Not flagged", "The card's text has not changed since this was last updated, as far as the last check could tell."
+        return "none", "Not assessed", "No card is linked to this, or it is not checked against one."
+    for it in items:
+        it["fresh"], it["fresh_label"], it["fresh_why"] = fresh(it)
+    rows = "".join(f'<a class="row lib" data-kind="{esc(it["kind"])}" data-fresh="{it["fresh"]}" href="{it["href"]}"><span class="row-t">{esc(it["title"])}</span>'
+                   f'<span class="tag">{esc(it["kind"])}</span><span class="muted">{esc(it["where"])}</span>'
+                   + (f'<span class="t-meta">{esc(it["updated"])}</span>' if it.get("updated") else "")
+                   + f'{work_pill(it["status"]) if it["status"] else ""}'
+                   + f'<span class="t-meta{" warn-text" if it["fresh"] == "review" else ""}" title="{esc(it["fresh_why"])}">{it["fresh_label"]}</span></a>' for it in items)
+    n_rev = sum(1 for it in items if it["fresh"] == "review")
     kinds = sorted({it["kind"] for it in items})
     # One place for everything reusable (MANTIS-IMP-068): pages, epics and stories, then diagrams and decisions
     n_dia = sum(1 for a in ASSETS if a["status"] != "Superseded")
     n_dec = len(list((M / "knowledge" / "registers" / "decisions").glob("MANTIS-DEC-*.md")))
     chips = ('<button data-v="all" class="on">All</button>' + "".join(f'<button data-v="{esc(k)}">{esc(k[:-1] + "ies" if k.endswith("y") else k + "s")}</button>' for k in kinds)
-             + f'<button data-v="diagrams">Diagrams · {n_dia}</button><button data-v="decisions">Decisions · {n_dec}</button>')
+             + f'<button data-v="review" title="Outputs whose card changed after they were written">Needs review · {n_rev}</button><button data-v="diagrams">Diagrams · {n_dia}</button><button data-v="decisions">Decisions · {n_dec}</button>')
     body = f"""<div class="page-h"><div><h1>Library</h1><p class="lead">Everything Mantis keeps for reuse: pages, epics and stories ready to copy, diagrams from the sources, and the decisions made along the way.</p></div></div>
 <div class="toolbar"><div class="chips" id="f-lib">{chips}</div></div>
+<p class="muted" data-libsec="written">Publication status and freshness are separate. "May need review" means the card changed after the output was written; "Not assessed" means no card check applies. Nothing is changed for you.</p>
 <section class="panel-box lib-sec" data-libsec="written">{rows or '<p class="empty">Nothing written yet.</p>'}</section>
 <section class="lib-sec" data-libsec="diagrams" id="diagrams"><h2 class="lib-h">Diagrams</h2>{page_diagrams(built, embed=True)}</section>
 <section class="lib-sec" data-libsec="decisions" id="decisions"><h2 class="lib-h">Decisions</h2>{page_decisions(built, embed=True)}</section>"""

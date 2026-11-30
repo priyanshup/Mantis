@@ -22,6 +22,12 @@ Mantis.define("jobs", ["core", "busy"], (m_core, m_busy) => {
   function showJobs(st) {
     jState = st;
     const h = hud(), active = st.active || [];
+    const paused = st.paused || [];
+    $$("[data-job]").forEach((b) => {   // a paused job never runs from a button: it says so and copies the chat command, like the app's pull button
+      if (!paused.includes(b.dataset.job)) return;
+      if (!b.dataset.paused) { b.dataset.paused = "1"; b.dataset.was = b.textContent.trim(); b.title = "Paused for unattended runs. This copies the command to paste into Claude Code chat."; }
+      b.textContent = "Copy chat command";
+    });
     $$("[data-job]").forEach((b) => {   // a button whose job is waiting or running is busy
       const busy = active.some((j) => j.type === b.dataset.job && (j.arg || "") === (b.dataset.arg || ""));
       b.disabled = busy; b.classList.toggle("busy", busy);
@@ -72,6 +78,13 @@ Mantis.define("jobs", ["core", "busy"], (m_core, m_busy) => {
     const b = e.target.closest("[data-job]");
     if (!b || b.disabled) return;
     e.preventDefault();
+    if (b.dataset.paused) {   // copy what to say in chat; start nothing
+      const say = b.dataset.job === "pull" ? "Pull and brief" : b.dataset.job === "refresh-card" ? "Refresh the " + (b.dataset.arg || "") + " card" : b.dataset.was;
+      const done = () => toast(`Copied: "${say}". Paste it into Claude Code chat. Nothing runs from this button, and nothing is written until you say apply.`);
+      const old = () => { try { const t = document.createElement("textarea"); t.value = say; document.body.appendChild(t); t.select(); const ok = document.execCommand("copy"); t.remove(); ok ? done() : toast(`Could not copy. Type "${say}" in Claude Code chat.`); } catch (er) { toast(`Could not copy. Type "${say}" in Claude Code chat.`); } };
+      try { navigator.clipboard.writeText(say).then(done, old); } catch (er) { old(); }
+      return;
+    }
     if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
     const src = b.dataset.argFrom ? $(b.dataset.argFrom) : null;
     if (src && !src.value.trim()) { src.focus(); return; }   // nothing typed yet (the Ask box): do not start an empty job

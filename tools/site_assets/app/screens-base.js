@@ -36,12 +36,22 @@ function ringG(gs){ const n=gs.reduce((a,g)=>a+g.items.length,0);
   const gap=gs.length>1?9:0, step=(360-gap*gs.length)/n; let a=gap/2,out="",k=0;
   gs.forEach((g,gi)=>{ g.items.forEach(x=>{ const col=x.p==="high"?"var(--accent)":(x.p==="medium"?"var(--ink)":"var(--fill-2)"); out+=`<g transform="rotate(${a.toFixed(2)} 105 105)"><rect class="tick g${gi}${ST.done.has(x.k)?" done":""}" data-k="${x.k}" data-a="${a.toFixed(2)}" x="102.4" y="5" width="5.2" height="22" rx="2.6" fill="${col}" style="animation-delay:${k*22}ms"/></g>`; a+=step; k++; }); a+=gap; });
   return `<svg viewBox="0 0 210 210" role="img" aria-label="${n} tasks in ${gs.length} groups">${out}</svg>`; }
-function decideHtml(){ const sg=EXTRA.sugg.map((s,i)=>({...s,i})).filter(s=>!ST.gone.has("s"+s.i)), carry=!ST.carryKept&&ST.mode!=="empty"?EXTRA.carried:0;
-  if(!sg.length&&!carry) return "";
-  const bits=[sg.length?sg.length+" suggested":"",carry?carry+" carried over":""].filter(Boolean).join(" · ");
-  return `<div class="decide"><button class="gh" aria-expanded="false"><span class="pulse"></span><span class="nm">Needs a decision</span><span class="cnt">${bits}</span>${CHEV}</button>
-  <div class="acc"><div class="in"><ul class="rows">${sg.map(s=>`<li class="sg"><span class="t"><b>${esc(s.t)}</b><small>${esc(s.why)}</small>${s.say?`<button class="link" data-copy="${esc(s.say)}">Copy the message to send</button>`:""}</span><button class="ibtn ok" data-sa="${s.i}" aria-label="Add to my plan">${CK}</button><button class="ibtn" data-sd="${s.i}" aria-label="Dismiss">${X}</button></li>`).join("")}
-  ${carry?`<li class="cr"><span class="t">${carry} tasks from yesterday are in today's plan<small>Keep them all, or step through them one by one</small></span><button class="pick nochev" data-keep>Keep all</button><button class="pick nochev" data-review>Review</button></li>`:""}</ul></div></div></div>`; }
+/* Possible duplicate tasks, for the owner to look at. Same words once punctuation and case are dropped, or nearly the same. Nothing is merged, hidden or deleted. */
+function dupePairs(){ const tok=s=>new Set(String(s).toLowerCase().replace(/[^a-z0-9 ]+/g," ").split(/\s+/).filter(w=>w.length>2)), seen=[], out=[];
+  allTasks().filter(x=>!ST.done.has(x.k)).forEach(x=>{ const a=tok(x.t); if(a.size<3) return;
+    const m=seen.find(([y,b])=>{ const n=[...a].filter(w=>b.has(w)).length; return n/(a.size+b.size-n)>=.8; });
+    if(m) out.push([m[0],x]); else seen.push([x,a]); });
+  return out; }
+/* Three different things, three different blocks. Suggestions are the only decisions: add to the plan, or dismiss. Carried-over tasks and possible
+   duplicates are for looking at; nothing here merges, deletes or reschedules a task. "Needs a decision" starts open while suggestions wait, and stays
+   as the owner leaves it (ST.decideOpen). */
+function decideHtml(){ const sg=EXTRA.sugg.map((s,i)=>({...s,i})).filter(s=>!ST.gone.has("s"+s.i)), carry=!ST.carryKept&&ST.mode!=="empty"?EXTRA.carried:0, dup=dupePairs();
+  const open=ST.decideOpen!==undefined?ST.decideOpen:sg.length>0;
+  const decide=sg.length?`<div class="decide${open?" open":""}"><button class="gh" aria-expanded="${open}"><span class="pulse"></span><span class="nm">Needs a decision</span><span class="cnt">${sg.length} ${sg.length===1?"suggestion":"suggestions"}</span>${CHEV}</button>
+  <div class="acc"><div class="in"><ul class="rows">${sg.map(s=>`<li class="sg"><span class="t"><b>${esc(s.t)}</b><small>${esc(s.why)}</small>${s.say?`<button class="link" data-copy="${esc(s.say)}">Copy the message to send</button>`:""}</span><button class="ibtn ok" data-sa="${s.i}" aria-label="Add to my plan">${CK}</button><button class="ibtn" data-sd="${s.i}" aria-label="Dismiss">${X}</button></li>`).join("")}</ul></div></div></div>`:"";
+  const look=[carry?`<li class="cr"><span class="t">${carry} ${carry===1?"task":"tasks"} carried over from earlier days<small>They are in today's plan. Keep them all, or look through the list.</small></span><button class="pick nochev" data-keep>Keep all</button><button class="pick nochev" data-review="carried">Review these tasks</button></li>`:"",
+    dup.length?`<li class="cr"><span class="t">${dup.length} possible ${dup.length===1?"duplicate":"duplicates"}<small>Similar wording, so they may be one task. Nothing is merged, deleted or moved.</small></span><button class="pick nochev" data-review="dupes">Review these tasks</button></li>`:""].filter(Boolean);
+  return decide+(look.length?`<div class="decide review"><div class="rvh"><span class="nm">Worth a look</span><span class="cnt">not decisions</span></div><ul class="rows">${look.join("")}</ul></div>`:""); }
 
 /* ---------- today widgets ---------- */
 function dayCounts(i){ const date=EXTRA.week[i].d; return {m:MEET.filter(x=>x.d===WEEK[i]).length,t:REAL.tasks.filter(x=>x.due===date).length}; }

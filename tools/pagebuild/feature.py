@@ -4,10 +4,10 @@ import re
 from pagebuild.day import qkey, scope_of, topic_text, yours
 from pagebuild.frame import _sections, copy_bar, empty, job_btn, shell
 from pagebuild.labels import STATUS, WORK, work_pill
-from pagebuild.loaders import jira_site, story_list
+from pagebuild.loaders import jira_site, review_tag, story_list
 from pagebuild.markup import plain, render
 from pagebuild.paths import M
-from pagebuild.registry import FOCUS, GRAPH, OPEN, READY, archived, on_roadmap
+from pagebuild.registry import CHANGES, FOCUS, GRAPH, OPEN, READY, archived, on_roadmap
 from pagebuild.text import esc, front_matter, n_
 
 
@@ -40,8 +40,9 @@ def wk(c):
 
 
 def nq(c):
-    n = len(feature_questions(c["slug"]))
-    return f'<span class="t-meta f-q">{n_(n, "question")}</span>' if n else '<span class="t-meta f-q"></span>'
+    own, shared = split_questions(c["slug"], c.get("open_gaps", []))
+    n = len(own)
+    return (f'<span class="t-meta f-q" title="{len(shared)} more through shared sources">{n_(n, "question")}</span>' if n else '<span class="t-meta f-q"></span>')
 
 
 def tile(c, feat):
@@ -207,7 +208,7 @@ def page_feature(f, features, epics_by_id, built):
     switcher = lambda here: (f'<div class="epic-switch nocopy" aria-label="Drafts">' + "".join(
         f'<a class="chip{" on" if k == here else ""}" href="#{k}">{esc(label)}</a>' for k, label, _ in drafts) + "</div>") if len(drafts) > 1 else ""
     panels = [("overview", "", overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])])),
-              ("questions", "", questions_html(qs, "../")),
+              ("questions", "", questions_html(qs, "../", f["slug"], f["open_gaps"])),
               ("jira", "", tickets_html(tickets, f.get("jira", ""))),
               ("sources", "", sources_tab(f["card_md"])),
               ("page", (copy_bar("Copy page", f["page"]) if f["page_md"] else ""),
@@ -220,9 +221,10 @@ def page_feature(f, features, epics_by_id, built):
     # Overview and Sources are built as page parts already; the drafts are Markdown documents in an article
     ph = "".join(f'<div class="tab-panel" id="p-{k}" hidden>{bar}{body if k in ("overview", "sources", "questions", "jira") else f"<article class=\"doc\">{body}</article>"}</div>' for k, bar, body in panels)
     done = sum(1 for s in f["stories"] if s["status"] in ("in-jira", "done"))
-    nav = (f'<a class="story" href="#page" data-anchor="page"><span>Confluence page</span>{work_pill(f["page_status"]) if f["page_md"] else "<span class=\"t-meta\">not written</span>"}</a>'
-           + "".join(f'<a class="story" href="#epic-{e["anchor"]}" data-anchor="epic-{e["anchor"]}"><span>{esc(e["title"])}</span>{work_pill(e["status"])}</a>' for e in epics)
-           + story_list(f["stories"], epics_by_id))
+    review = {b["file"] for b in CHANGES.get("behind", [])}
+    nav = (f'<a class="story" href="#page" data-anchor="page"><span>Confluence page</span>{work_pill(f["page_status"]) if f["page_md"] else "<span class=\"t-meta\">not written</span>"}{review_tag(f.get("page"), review)}</a>'
+           + "".join(f'<a class="story" href="#epic-{e["anchor"]}" data-anchor="epic-{e["anchor"]}"><span>{esc(e["title"])}</span>{work_pill(e["status"])}{review_tag(e.get("file"), review)}</a>' for e in epics)
+           + story_list(f["stories"], epics_by_id, review=review))
     drafts = (f'<section class="rail-blk"><h2>Drafts <span class="n">{done}/{len(f["stories"])} in Jira</span></h2>{nav}</section>' if has_drafts
               else f'<section class="rail-blk"><h2>Drafts</h2><a class="ri" href="#page"><span class="ri-s">None yet. Write the page or the epic</span></a></section>')
     work = {"business": "Business", "technical": "Technical", "both": "Business and technical"}.get(f.get("work", ""), "")
@@ -239,23 +241,37 @@ def page_feature(f, features, epics_by_id, built):
     return shell(t, body, base="../", active="features", built=built, kind="feature")
 
 
+def split_questions(slug, own):
+    """(the card's own questions, those linked only through a shared source): own = the card lists it, or it touches no other feature."""
+    qs = feature_questions(slug); mine = [o for o in qs if o["id"] in own or o.get("features") == [slug]]
+    return mine, [o for o in qs if o not in mine]
+
+
 def feature_questions(slug):
     mine = [o for o in yours() if slug in o.get("features", [])]
     return mine + [o for o in OPEN if slug in o.get("features", []) and scope_of(o) == "others"]
 
 
-def questions_html(qs, base):
-    """A feature's open questions, each linking to where it is answered (the Questions page)."""
+def questions_html(qs, base, slug=None, own=None):
+    """A feature's open questions, each linking to the Questions page. With `slug` and `own` those that reach the card only through a shared source are folded apart."""
     if not qs:
         return '<p class="empty">No open questions on this feature.</p>'
     row = lambda o: (f'<a class="row" href="{base}questions.html#k={qkey(o)}"><span class="row-t">{esc(topic_text(o))}</span>'
                      + (f'<span class="t-meta">Ask {esc(o["ask"]["name"].split()[0])}</span>' if scope_of(o) == "others" else
                         '<span class="t-meta flag-info">Likely answer</span>' if o["status"] not in ("Open", "Unconfirmed") else "")
                      + "</a>")
+    if own is not None:
+        mine = [o for o in qs if o["id"] in own or o.get("features") == [slug]]; shared = [o for o in qs if o not in mine]
+        if mine and shared:
+            return (f'<p class="muted">{n_(len(mine), "question")} on this card, {len(shared)} more through shared sources: {len(qs)} in all.</p>'
+                    + questions_html(mine, base)
+                    + f'<details class="shared-q"><summary>Also linked through a shared source ({len(shared)})</summary>'
+                    + '<p class="muted">These came from a document this card shares with other features, so they may belong to another card. Nothing is hidden or removed.</p>'
+                    + questions_html(shared, base) + "</details>")
     you = [o for o in qs if scope_of(o) == "you"]
     oth = [o for o in qs if scope_of(o) == "others"]
-    return ((f'<h3 class="ag-h">For you</h3><div class="rows">' + "".join(row(o) for o in you) + "</div>" if you else "")
-            + (f'<h3 class="ag-h">Waiting on others</h3><div class="rows">' + "".join(row(o) for o in oth) + "</div>" if oth else ""))
+    return ((f'<h3 class="ag-h">For you ({len(you)})</h3><div class="rows">' + "".join(row(o) for o in you) + "</div>" if you else "")
+            + (f'<h3 class="ag-h">Waiting on others ({len(oth)})</h3><div class="rows">' + "".join(row(o) for o in oth) + "</div>" if oth else ""))
 
 
 def jira_tickets(slug):

@@ -115,7 +115,7 @@ Object.assign(UI, (() => {
 
 /* ---- Live: re-read data after a save ---- */
 const Live = (() => {
-  const ENDPOINTS = { extra: "api/extra", growth: "api/growth", filters: "api/filters", tasks: "api/tasks", brief: "api/pull-brief", pending: "api/answers/pending" };
+  const ENDPOINTS = { extra: "api/extra", growth: "api/growth", filters: "api/filters", tasks: "api/tasks", brief: "api/pull-brief", jobs: "api/jobs", pullstatus: "api/pull-status", stat: "assets/app/static.json", pending: "api/answers/pending" };
   const hooks = [];
   const onRefresh = (fn) => hooks.push(fn);
   const refresh = async (parts = ["extra"], known = {}, { redraw = true } = {}) => {

@@ -55,17 +55,37 @@ html[data-kind]
         section.ev-day[data-date] *
           h3
             span
-              span.muted
             span.ev-n.muted
           ol.ev-list
             li.ev[data-kind][data-group][data-date] *
-              span.ev-a.ev-k
+              span.ev-c.ev-k
                 span.ev-ico
               span.ev-main
                 span.ev-t
                   a
                 span.ev-d.muted.small
               a.ev-card.muted.small
+            li.ev.ev-fold[data-kind][data-group][data-date][data-n]
+              details
+                summary
+                  span.ev-k.ev-src
+                    span.ev-ico
+                  span.ev-main
+                    span.ev-t
+                    span.ev-d.muted.small
+                ol.ev-sub
+                  li.ev[data-kind][data-group][data-date] *
+                    span.ev-k.ev-src
+                      span.ev-ico
+                    span.ev-main
+                      span.ev-t
+                        a
+            li.ev[data-kind][data-group][data-date]
+              span.ev-k.ev-w
+                span.ev-ico
+              span.ev-main
+                span.ev-t
+                  a
       p.empty#
     footer.foot.wrap
       span *

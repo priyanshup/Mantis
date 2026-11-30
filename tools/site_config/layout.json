@@ -37,13 +37,14 @@
    "stagger_start": 1,
    "cols": [
     [
+     "today.next",
      "today.plan",
      "today.changes"
     ],
     [
-     "today.next",
      "today.week",
-     "today.waiting"
+     "today.waiting",
+     "today.focusrank"
     ]
    ],
    "hidden": []
@@ -53,10 +54,12 @@
    "cols": [
     [
      "sources.compose",
+     "sources.health",
      "sources.recent",
-     "sources.health"
+     "sources.thinking"
     ],
     [
+     "sources.status",
      "sources.pull"
     ]
    ],
@@ -175,6 +178,9 @@
   "sources.health": {
    "raw": true
   },
+  "sources.thinking": {
+   "raw": true
+  },
   "sources.pull": {},
   "growth.proposals": {},
   "growth.add": {},
@@ -222,6 +228,10 @@
   "feature.pagelist": {},
   "feature.pagebody": {
    "variant": "reader"
-  }
+  },
+  "today.focusrank": {
+   "variant": "shadow"
+  },
+  "sources.status": {}
  }
 }
