@@ -367,8 +367,10 @@ def check(conf, log=print):
             c = atl_client.connect(typ)
             got[typ] = fn(c, conf, active[typ], s, log)
             s[typ]["last_fetch"], s[typ]["calls"] = start, c.calls
+            s[typ].pop("last_error", None)
         except atl_client.AtlassianError as exc:
             log(f"{typ.title()} skipped: {exc}")
+            s[typ]["last_error"] = {"at": start, "message": str(exc)[:300]}   # the site tells a failed or partial fetch from a finished pull
             continue
         for k, row in got[typ]:
             if typ == "jira" or row["kind"] == "changed" or row.get("related"):

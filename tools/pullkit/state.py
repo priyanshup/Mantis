@@ -58,10 +58,28 @@ def cards():
     return dict(sorted(out.items(), key=lambda kv: (rank.get(kv[0], 999), kv[0])))
 
 
-def inbox_files():
+def _inbox_names():
     if not INBOX.exists():
         return []
     return sorted(p.name for p in INBOX.iterdir() if p.is_file() and not p.name.startswith(("answers-", "edit-", ".")))
+
+
+def deferred_names():
+    """File names the owner set aside on purpose ("deferred_inbox" in mantis/config/settings.json). A pull does not read them until the owner lifts the setting."""
+    import local_config
+    v = local_config.load().get("deferred_inbox", [])
+    return {str(x) for x in v} if isinstance(v, list) else set()
+
+
+def inbox_files():
+    """Files a pull will read: the inbox without the ones deferred on purpose."""
+    d = deferred_names()
+    return [n for n in _inbox_names() if n not in d]
+
+
+def deferred_files():
+    d = deferred_names()
+    return [n for n in _inbox_names() if n in d]
 
 
 def cmd_skip(ids):

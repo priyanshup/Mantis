@@ -215,6 +215,12 @@ def build():
 
 def cmd_finish():
     build()
+    try:   # the free evaluation checks after every pull, so a regression shows on Health (calls no model)
+        import subprocess, sys as _sys
+        from pathlib import Path
+        subprocess.run([_sys.executable, str(Path(__file__).resolve().parent.parent / "evaluate.py"), "routine"], capture_output=True, timeout=180)
+    except Exception as e:   # advice only: a pull never fails because the evaluation did
+        print(f"Evaluation routine skipped: {e}")
     s, cs = state(), cards()
     run, b = s["run"], load_brief()
     noise = run["noise"]

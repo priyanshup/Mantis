@@ -104,7 +104,7 @@ class Statuses(unittest.TestCase):
 class Table(unittest.TestCase):
     def test_the_site_can_post_to_exactly_these_routes(self):
         self.assertEqual(sorted(routes.ROUTES), sorted(["/api/answers", "/api/edits", "/api/focus", "/api/tasks", "/api/jobs", "/api/followups", "/api/deadlines", "/api/schedule",
-                                                         "/api/published", "/api/filters", "/api/inbox", "/api/reopen", "/api/mapping", "/api/growth"]))
+                                                         "/api/published", "/api/filters", "/api/inbox", "/api/reopen", "/api/mapping", "/api/growth", "/api/focus-rank"]))
 
     def test_every_route_has_a_size_limit_and_a_larger_refusal_never_exceeds_it(self):
         for path, r in routes.ROUTES.items():

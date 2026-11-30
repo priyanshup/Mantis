@@ -5,7 +5,7 @@ import json
 import re
 from datetime import datetime
 from pullkit.grouping import unmapped
-from pullkit.state import BRIEF, K, inbox_files, say
+from pullkit.state import BRIEF, K, deferred_files, inbox_files, say, state
 
 
 def auto_closed(since_day):
@@ -32,6 +32,39 @@ def pending_counts():
     loose = sum(len(e["keys"]) for e in unmapped())   # tickets no card owns wait for the owner, not for a pull
     return {"jira": len(s["pending"]["jira"]) - loose, "confluence": len(s["pending"]["confluence"]), "files": len(inbox_files()),
             "last_fetch": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", ""))}
+
+
+def status():
+    """The one pull status the site shows on Today and Sources. Read only: it writes nothing and calls nothing outside this machine.
+
+    phase: never (no pull yet) | fetch_failed | fetch_partial | in_progress (a pull is open in chat: nothing is written until the owner says apply) |
+           fetched (waiting items, no pull open: preview next) | attention (the last pull is applied; items need the owner) | applied (applied, nothing left).
+    An unmapped-ticket count is attention, never a failed fetch: only a recorded fetch error makes a fetch failed."""
+    s, b = state(), load_brief()
+    last = b.get("last") or {}
+    errs = {t: s[t].get("last_error") for t in ("jira", "confluence") if s.get(t, {}).get("last_error")}
+    loose = sum(len(e["keys"]) for e in unmapped())
+    pend = {"jira": len(s["pending"]["jira"]) - loose, "confluence": len(s["pending"]["confluence"])}
+    run = s.get("run") or {}
+    in_progress = bool(run.get("started") or run.get("headlines") or run.get("done") or run.get("needs"))
+    needs = list(last.get("needs") or [])
+    if len(errs) == 2:
+        phase = "fetch_failed"
+    elif errs:
+        phase = "fetch_partial"
+    elif in_progress:
+        phase = "in_progress"
+    elif pend["jira"] + pend["confluence"] > 0 and (not last or max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", "")) > last.get("at", "")):
+        phase = "fetched"
+    elif not last:
+        phase = "never"
+    elif needs or last.get("waiting") or loose:
+        phase = "attention"
+    else:
+        phase = "applied"
+    return {"phase": phase, "last": {"at": last.get("at", ""), "since": last.get("since", ""), "waiting": last.get("waiting", 0), "cards": len(last.get("cards", []))},
+            "errors": errs, "fetched": {"at": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", "")), "jira": pend["jira"], "confluence": pend["confluence"]},
+            "unmapped": loose, "needs": needs, "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress}
 
 
 def when(stamp):

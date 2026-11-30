@@ -28,14 +28,14 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import atl_client
-from pullkit.brief import load_brief, pending_counts, print_brief
+from pullkit.brief import load_brief, pending_counts, print_brief, status as pull_status
 from pullkit.commands import cmd_done, cmd_fetch, cmd_finish, cmd_headline, cmd_needs, cmd_packet, cmd_plan, comments_tail
 from pullkit.filters import cmd_filter, cmd_filters, list_filters, set_filter, test_filter
 from pullkit.grouping import map_ticket, unmapped
 from pullkit.state import cards, cmd_skip
 
 # Other tools and the site use these names from pull (pull.cards, pull.set_filter, ...); they now live in pullkit/.
-__all__ = ["cards", "comments_tail", "list_filters", "load_brief", "map_ticket", "pending_counts", "set_filter", "test_filter", "unmapped"]
+__all__ = ["cards", "comments_tail", "list_filters", "load_brief", "map_ticket", "pending_counts", "pull_status", "set_filter", "test_filter", "unmapped"]
 
 
 def main(a):

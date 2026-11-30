@@ -27,7 +27,10 @@ except Exception as e:   # the hook must never fail
 try:   # what waits is processed by the next pull, which only the owner starts (MANTIS-IMP-094): mention it, do not start it
     answers = sorted(INBOX.glob("answers-*.md"))
     edits = sorted(INBOX.glob("edit-*.md"))
-    other = [p.name for p in INBOX.iterdir() if p.is_file() and not p.name.startswith(("answers-", "edit-", "."))] if INBOX.exists() else []
+    import local_config
+    _d = local_config.load().get("deferred_inbox", [])
+    deferred = {str(x) for x in _d} if isinstance(_d, list) else set()   # deferred on purpose by the owner: not counted as waiting
+    other = [p.name for p in INBOX.iterdir() if p.is_file() and not p.name.startswith(("answers-", "edit-", ".")) and p.name not in deferred] if INBOX.exists() else []
     n = sum(len(re.findall(r"(?m)^## MANTIS-", p.read_text(encoding="utf-8"))) for p in answers)
     waiting = [f"{n} answer(s) to open questions" if answers else "", f"{len(edits)} page edit(s)" if edits else "",
                f"{len(other)} file(s)" if other else ""]
@@ -36,6 +39,15 @@ try:   # what waits is processed by the next pull, which only the owner starts (
                      "next pull processes them (docs/rules/workflow/pull.md); start it only if the owner asks.")
 except Exception as e:
     notes.append(f"Inbox check failed: {e}")
+
+try:   # core documents whose dependencies changed since they were reviewed (tools/corefresh.py): a flag means look, not wrong
+    import corefresh
+    _open = corefresh.check()["open"]
+    if _open:
+        notes.append(f"{len(_open)} core file(s) need review ({', '.join(sorted(_open))}). Tell the owner in one line; "
+                     "python tools/corefresh.py status shows why. Change nothing without showing the diff first.")
+except Exception as e:
+    notes.append(f"Core-file check failed: {e}")
 
 try:   # every skill goes through SkillSpector before it is trusted (owner rule, 2026-11-12); this only reads the record, it scans nothing
     sys.path.insert(0, str(ROOT / "tools"))

@@ -62,6 +62,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 return self.reply(200, growth.payload())
             except (OSError, ValueError) as e:
                 return self.reply(500, {"error": str(e)})
+        if self.path.split("?")[0] == "/api/pull-status":   # one status for Today and Sources (read only)
+            try:
+                return self.reply(200, pull.pull_status())
+            except (OSError, ValueError, KeyError) as e:
+                return self.reply(500, {"error": str(e)})
         if self.path.split("?")[0] == "/api/pull-brief":
             return self.reply(200, {**pull.load_brief(), "pending": pull.pending_counts()})
         if self.path.startswith("/api/brief?id="):

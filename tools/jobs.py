@@ -196,7 +196,10 @@ def paused_jobs():
 def inbox_counts():
     if not INBOX.exists():
         return {"answers": 0, "edits": 0, "files": 0}
-    files = [p for p in INBOX.iterdir() if p.is_file()]
+    import local_config
+    _d = local_config.load().get("deferred_inbox", [])
+    skip = {str(x) for x in _d} if isinstance(_d, list) else set()   # deferred on purpose: not counted as waiting for a pull
+    files = [p for p in INBOX.iterdir() if p.is_file() and p.name not in skip]
     a = sum(1 for p in files if p.name.startswith("answers-"))
     e = sum(1 for p in files if p.name.startswith("edit-"))
     return {"answers": a, "edits": e, "files": len(files) - a - e}
@@ -218,6 +221,10 @@ def submit(jtype, arg=""):
     if jtype in paused_jobs():
         raise ValueError(f"{spec['label']} is paused by your decision of 20 Nov 2026, until changes to knowledge are shown as a diff "
                          "and applied only with your approval. Run it in chat instead, where the changes are shown first.")
+    if jtype in ("pull", "refresh-card"):   # a pull already open in chat, or running here: a second one would write over the first
+        import pull
+        if pull.pull_status().get("run_open"):
+            raise ValueError("A pull is already open (started in chat or here). Finish it, or say apply or stop in chat, before starting another.")
     if jtype in ("ask", "ask-deep"):   # a question keeps its punctuation and length; double quotes stay out (it sits inside the prompt)
         arg = re.sub(r"[^\w .,'&()?:;%/+-]", "", str(arg or ""))[:300].strip()
     else:
@@ -326,6 +333,8 @@ def _run_agent(job):
         import jobguard as guard_mod
         try:
             guard = guard_mod.take()
+        except guard_mod.Unguardable as e:   # already says why and that the job did not start
+            raise RuntimeError(f"The tripwire stopped this job before it started: {e}.")
         except Exception as e:
             raise RuntimeError(f"the tripwire could not take its snapshot ({e}), so the job did not start")
     try:

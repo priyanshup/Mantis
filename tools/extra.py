@@ -63,6 +63,11 @@ def owners(meetings, open_items):
     return out
 
 
+def scope(m):
+    """one_to_one: a single attendee besides the owner. group: more than one."""
+    return "one_to_one" if len(_who(m)) <= 1 else "group"
+
+
 def agenda(m, fus, open_items, titles, brief_cards):
     """A regular meeting's agenda, built from what is open (MANTIS-IMP-094): decide, ask, chase, update.
     Each section lists links, never restated text, so one fact has one home (the question, the follow-up).
@@ -80,7 +85,9 @@ def agenda(m, fus, open_items, titles, brief_cards):
     ask.sort(key=lambda o: o["ask"]["how"] != "named")
     q = lambda o: {"text": o["topic"].split(" (MANTIS-")[0][:200], "href": f"questions.html#k={_qkey(o['id'])}", "note": card(o)}
     f = lambda x: {"text": x["topic"], "fu": x["id"], "note": x["person"].split()[0] + (f", chase {x['chase']}" if x.get("chase") else "")}
-    mine = [x for p in who for x in fus.get(p, {}).get("items", []) if "people" in dr or on_subj([x.get("card")])]
+    # A personal follow-up (something to raise with, or chase from, one person) belongs on a 1:1 with that person. A group meeting lists it only when the follow-up is
+    # tied to the meeting's subjects, so one attendee's private item does not appear in front of the rest.
+    mine = [x for p in who for x in fus.get(p, {}).get("items", []) if ("people" in dr and not scope(m) == "group") or on_subj([x.get("card")])]
     secs = [("Decide", [q(o) for o in decide]),
             ("Ask", [f(x) for x in mine if x["kind"] == "raise"] + [q(o) for o in ask]),
             ("Chase", [f(x) for x in mine if x["kind"] == "wait"]),
@@ -130,6 +137,7 @@ def payload():
     for m in ms:   # a change goes to the most specific meeting that covers its card, like a question
         mine_ = lambda slug: min((x for x in takes if slug in x.get("cards", [])), key=lambda x: (len(x.get("cards", [])), x["next"] or "9999"))["id"] == m["id"]
         news = [c for c in last.get("cards", []) if c["slug"] in m.get("cards", []) and mine_(c["slug"])] if "subjects" in m["draws"] else []
+        m["scope"] = scope(m)
         m["agenda"] = agenda(m, fus, [o for o in open_items if owner.get(o["id"]) == m["id"]], titles, news)
         m["last"] = last_time(m)
     away = schedule.next_away(today)
@@ -152,7 +160,16 @@ def payload():
             "meetings": ms,
             "subjects": sorted(({"slug": s, "title": t} for s, t in titles.items()), key=lambda x: x["title"].lower()),
             "away": away, "away_periods": schedule.periods(), "before_away": before,
-            "briefs": briefs_index()}
+            "briefs": briefs_index(), "focus_rank": _focus_rank()}
+
+
+def _focus_rank():
+    """The shadow focus ranking for the Today screen (tools/focus_rank.py). Advice only: if it cannot be read the rest of the page still loads."""
+    try:
+        import focus_rank
+        return focus_rank.payload()
+    except Exception as e:
+        return {"error": str(e)[:200], "rows": [], "trial": {"running": False}}
 
 
 def act_followup(b):

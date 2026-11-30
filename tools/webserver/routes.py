@@ -36,6 +36,17 @@ def growth_act(b):   # {"action", "id", ...}: one change on the Growth tab
     return 200, {"result": growth.act(b), **growth.payload()}
 
 
+def focus_rank_act(b):   # {"action": "correct", "task", "kind", "note"} or {"action": "undo", "id"}: the shadow focus ranking's corrections (tools/focus_rank.py)
+    import focus_rank
+    a = str(b.get("action", ""))
+    if a == "correct":
+        entry = focus_rank.correct(str(b.get("task", "")), str(b.get("kind", "")), str(b.get("note", ""))[:300])
+        return 200, {"ok": True, "entry": {"id": entry["id"], "kind": entry["kind"], "task": entry["task"]}, "focus_rank": focus_rank.payload()}
+    if a == "undo":
+        return 200, {"ok": True, **focus_rank.undo(str(b.get("id", ""))), "focus_rank": focus_rank.payload()}
+    raise ValueError("unknown action")
+
+
 def mapping(b):   # {"root": "<Jira key>", "card": "<slug>" or "skip"}
     return 200, {"items": pull.map_ticket(str(b.get("root", "")), str(b.get("card", "")))}
 
@@ -129,6 +140,7 @@ class Route:
 _VK = (ValueError, OSError, TypeError, KeyError)
 ROUTES = {
     "/api/growth": Route(growth_act, 50_000, errors=[(_VK, 400, _short)]),
+    "/api/focus-rank": Route(focus_rank_act, 5_000, errors=[((ValueError, LookupError, OSError, TypeError), 400, _plain)]),
     "/api/mapping": Route(mapping, 5_000, errors=[((ValueError, OSError, TypeError), 400, _short)]),
     "/api/inbox": Route(inbox, 21_000_000, too_large=(21_000_000, 413, "too large: 15 MB at most"), errors=[((ValueError, OSError, TypeError), 400, _short)]),
     "/api/reopen": Route(reopen_route, 21_000_000, too_large=(21_000_000, 413, "too large: 15 MB at most"), errors=[((ValueError, OSError, TypeError), 400, _short)]),
