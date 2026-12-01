@@ -42,9 +42,9 @@
      "today.changes"
     ],
     [
-     "today.week",
      "today.waiting",
      "today.blocked",
+     "today.week",
      "today.focusrank"
     ]
    ],
@@ -54,15 +54,15 @@
    "stagger_start": 0,
    "cols": [
     [
-     "sources.compose",
-     "sources.health",
-     "sources.recent",
-     "sources.thinking"
-    ],
-    [
      "sources.status",
      "sources.preview",
-     "sources.pull"
+     "sources.compose",
+     "sources.recent"
+    ],
+    [
+     "sources.pull",
+     "sources.health",
+     "sources.thinking"
     ]
    ],
    "hidden": []

@@ -18,8 +18,9 @@
 
   Live.onRefresh(() => ST.gsel.clear());
 
+  UI.action("growth-show-all", () => { ST.gAll = !ST.gAll; $("#glist").innerHTML = gListHtml(); });
   UI.action("growth-select-all", (el) => {
-    const L = gLists(), list = (gGroups(L).find(([k]) => k === el.dataset.group) || [, []])[1];
+    const L = gLists(), full = (gGroups(L).find(([k]) => k === el.dataset.group) || [, []])[1], list = ST.gAll ? full : full.slice(0, GPREV);   // in the preview it acts only on the proposals shown
     const every = list.every((x) => ST.gsel.has(x.i)); list.forEach((x) => (every ? ST.gsel.delete(x.i) : ST.gsel.add(x.i)));
     $("#glist").innerHTML = gListHtml();
   });

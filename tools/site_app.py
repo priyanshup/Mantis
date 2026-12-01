@@ -59,7 +59,7 @@ def features_json(features):
         epics = [{"key": e.get("jira") or "", "title": e["title"], **_story(e.get("md", ""))} for e in f.get("epics", [])]
         out.append({"slug": f["slug"], "title": f["title"], "stage": STAGE.get(f.get("status", ""), 0), "status": f.get("status", ""), "priority": f.get("priority", "") if f.get("priority") in ("P1", "P2", "P3") else "",
                     "sources": len(f.get("docs", [])), "summary": _plain(f.get("summary", ""), 600), "jira": f.get("jira") or "", "estimate": f.get("estimate") or "",
-                    "q_own": len(_own_q(f)[0]), "q_shared": len(_own_q(f)[1]),
+                    "q_own": len(_own_q(f)[0]), "q_shared": len(_own_q(f)[1]), "new_docs": len(f.get("new_docs", [])),
                     "following": f["slug"] in follow, "archived": bool(archived(f["slug"])), "stories": stories, "epics": epics, "page": (f.get("page_md") or "")[:9000],
                     "preps": [{"title": p["title"], "updated": p["updated"], "md": p["md"][:9000]} for p in f.get("preps", [])]})
     out.sort(key=lambda x: (not x["following"], x["priority"] or "P9", x["title"].lower()))

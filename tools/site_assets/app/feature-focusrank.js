@@ -2,6 +2,7 @@
    three corrections per task: Too high, Too low, Wrong reason. It changes nothing in the Today list: no task, no deadline, no order. The server holds the
    corrections (POST api/focus-rank); this file only asks it to change and redraws. Pressing a correction again takes it back, and each one has an Undo. */
 const FR_KIND = { too_high: "Too high", too_low: "Too low", wrong_reason: "Wrong reason" };
+let FR_OPEN = false;   // the trial list starts folded; kept here so a correction or a refresh does not fold it shut
 let FR_ALL = false;   // whether the whole ranked list is open; kept here so a correction does not fold it shut
 const FR_TOP = 5;
 const FR_HELP = { too_high: "This should rank lower", too_low: "This should rank higher", wrong_reason: "The rank is fine; the reason shown is not" };
@@ -20,9 +21,10 @@ function focusRankInner() {
   const list = rows.map((r) => `<li><span class="t"><b>${r.rank}.</b> ${esc(r.title)}<small>${esc(r.reason)} · ${esc(r.label)} · on your list: ${r.today_position}</small>
     <span class="pills u-mt8">${(F.kinds || []).map((k) => { const on = r.corrections.some((c) => c.kind === k);
       return `<button class="chip sel ${on ? "on" : ""}" type="button" data-act="focusrank-correct" data-id="${esc(r.id)}" data-kind="${esc(k)}" aria-pressed="${on}" title="${esc(FR_HELP[k] || "")}">${esc(FR_KIND[k] || k)}</button>`; }).join("")}</span></span></li>`).join("");
-  return head + note + `<ul class="rows">${list}</ul><p class="muted u-mt12">${more}${F.corrections || 0} correction${F.corrections === 1 ? "" : "s"} so far · <a class="lnk" href="pages/focus-shadow.html">As a page</a></p>`;
+  return head + `<details class="hdet" data-frd${FR_OPEN ? " open" : ""}><summary>Show what the trial would put first (${all.length} ranked)</summary>` + note + `<ul class="rows">${list}</ul><p class="muted u-mt12">${more}${F.corrections || 0} correction${F.corrections === 1 ? "" : "s"} so far · <a class="lnk" href="pages/focus-shadow.html">As a page</a></p></details>`;
 }
 
+document.addEventListener("toggle", (e) => { if (e.target && e.target.matches && e.target.matches("[data-frd]")) FR_OPEN = e.target.open; }, true);
 (() => {
   const post = (body) => Api.post("api/focus-rank", body);
   const redraw = () => Live.refresh(["extra"]);

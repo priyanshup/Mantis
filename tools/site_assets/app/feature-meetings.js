@@ -38,6 +38,7 @@
     const chips = $("#mchips"); if (chips) chips.innerHTML = meetChips();
   };
   UI.action("meeting-day", (el) => { ST.mday = ST.mday === el.dataset.day ? "All" : el.dataset.day; redrawList(); });   // the chosen day toggles off when pressed again
+  UI.action("questions-own", (el) => { ST.qOwn = el.dataset.own; document.querySelectorAll("[data-own]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.own === ST.qOwn))); const ql = $("#ql"); if (ql) ql.innerHTML = qList(); });   // a view over who the question is for; no classification changes
   UI.action("questions-view", (el) => { ST.qView = el.dataset.view; const ql = $("#ql"); if (ql) ql.innerHTML = qList(); });   // Most relevant or all; the list itself is never cut
   UI.action("meeting-clear-filter", () => { ST.mday = "All"; ST.mq = ""; const q = $("#mq"); if (q) q.value = ""; redrawList(); });
   document.addEventListener("input", (e) => { if (e.target.id === "mq") { ST.mq = e.target.value; redrawList(); } });

@@ -28,3 +28,8 @@
 /* a card's questions that came through a shared source */
 .shared-q { margin-top: 18px; }
 .shared-q > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
+.glance { display: grid; gap: 10px; margin: 0 0 22px; padding: 14px 16px; background: var(--surface); box-shadow: var(--clay-raise); border-radius: var(--r); }
+.glance > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.glance dt { color: var(--muted); font-size: 13px; }
+.glance dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 560px) { .glance > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }

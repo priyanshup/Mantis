@@ -48,11 +48,14 @@ Mantis.define("drawer", ["core", "jobs", "people-data", "drafts"], (m_core, m_jo
     const field = (label, v, key) => v ? `<div class="pp-f"><span class="muted small">${label}</span><span>${(p.proposed || []).includes(key) ? '<span class="tag">Proposed</span> ' : ""}${esc(v)}</span></div>` : "";
     const g = ((X.d || {}).followups || {})[p.name] || { items: [], steps: [] };
     const meets = ((X.d || {}).meetings || []).filter((m) => (m.attendees || []).some((a) => a === p.name || a === p.name.split(" ")[0]));
+    const feats = [...new Map((g.steps || []).filter((s) => s.card).map((s) => [s.card, s.card_title])).entries()];
     $(".dr-b", dr).innerHTML = `<button type="button" class="linkish small dr-back" data-dv-back>← All people</button><h2 class="dr-name">${esc(p.name)}</h2>` +
-      field("Role", p.role, "role") + field("Team", p.team, "team") + field("Channel", p.channel, "channel") + field("How to brief them", p.briefing, "briefing") + field("Notes", p.notes, "notes") +
+      field("Role", p.role, "role") +
+      (g.items.length + g.steps.length ? `<p class="lt-h">Open with them</p><ul class="fu-list">${g.items.map(fuRow).join("")}${g.steps.map(stepRow).join("")}</ul>` : `<p class="muted small">Nothing open with them.</p>`) +
       (meets.length ? `<p class="lt-h">Meets you</p><ul class="dr-ul">${meets.map((m) => `<li><a href="${jBase}meetings.html#m-${esc(m.key)}">${esc(m.name)}</a> <span class="muted small">${esc(m.day)}${m.next ? ", next " + dShort(m.next) : ""}</span></li>`).join("")}</ul>` : "") +
+      (feats.length ? `<p class="lt-h">Features</p><ul class="dr-ul">${feats.map(([slug, title]) => `<li><a href="${jBase}features/${esc(slug)}.html">${esc(title)}</a></li>`).join("")}</ul>` : "") +
       (p.can.length ? `<p class="lt-h">Can answer</p><ul class="dr-ul">${p.can.map((c) => `<li><a href="${jBase}questions.html#k=${c.k}">${esc(c.q)}</a>${c.named ? "" : ' <span class="muted small">(maybe)</span>'}</li>`).join("")}</ul>` : "") +
-      (g.items.length + g.steps.length ? `<p class="lt-h">Open with them</p><ul class="fu-list">${g.items.map(fuRow).join("")}${g.steps.map(stepRow).join("")}</ul>` : "") +
+      ((p.team || p.channel || p.briefing || p.notes) ? `<p class="lt-h">Profile</p>` + field("Team", p.team, "team") + field("Channel", p.channel, "channel") + field("How to brief them", p.briefing, "briefing") + field("Notes", p.notes, "notes") : "") +
       (X.d && briefLinks(p.name) ? `<div class="chips sc-chips">${briefLinks(p.name)}</div>` : "") +
       `<div class="tile-acts nocopy">${`<button type="button" class="act job ai" data-job="meeting-brief" data-arg="${esc(p.name)}" title="Uses Claude, on your normal quota">Brief me</button>`}` +
       (p.draft ? `<button type="button" class="act" data-draft="${esc(p.name)}">Draft a message</button>` : "") + `<button type="button" class="act pp-add" data-person="${esc(p.name)}">+ Follow-up</button></div>`;

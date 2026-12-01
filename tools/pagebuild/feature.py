@@ -3,6 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pagebuild.day import qkey, scope_of, topic_text, yours
 from pagebuild.frame import _sections, copy_bar, empty, job_btn, shell
+from pagebuild.glance import glance
 from pagebuild.labels import STATUS, WORK, work_pill
 from pagebuild.loaders import jira_site, review_tag, story_list
 from pagebuild.markup import plain, render
@@ -207,7 +208,7 @@ def page_feature(f, features, epics_by_id, built):
     drafts = [("page", "Confluence page", f["page_status"])] + [(f"epic-{e['anchor']}", f"Epic: {e['title']}", e["status"]) for e in epics]
     switcher = lambda here: (f'<div class="epic-switch nocopy" aria-label="Drafts">' + "".join(
         f'<a class="chip{" on" if k == here else ""}" href="#{k}">{esc(label)}</a>' for k, label, _ in drafts) + "</div>") if len(drafts) > 1 else ""
-    panels = [("overview", "", overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])])),
+    panels = [("overview", "", glance(f, label, qs) + overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])])),
               ("questions", "", questions_html(qs, "../", f["slug"], f["open_gaps"])),
               ("jira", "", tickets_html(tickets, f.get("jira", ""))),
               ("sources", "", sources_tab(f["card_md"])),
