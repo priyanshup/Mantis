@@ -11,17 +11,24 @@
   "--mono": "\"IBM Plex Mono\",ui-monospace,Consolas,monospace"
  },
  "shape_motion_layout": {
-  "--r": "14px",
-  "--r-sm": "10px",
-  "--r-xl": "16px",
-  "--radius": "14px",
-  "--radius-sm": "10px",
+  "--r": "18px",
+  "--r-sm": "12px",
+  "--r-xl": "22px",
+  "--radius": "18px",
+  "--radius-sm": "12px",
   "--top": "64px",
   "--ease": "cubic-bezier(.23,1,.32,1)",
   "--ease-out": "cubic-bezier(.23,1,.32,1)",
   "--glide": "cubic-bezier(.32,.72,0,1)",
   "--spring": "linear(0,.18 4%,.52 10%,.8 18%,.96 28%,1.025 38%,1.03 46%,1.012 58%,1.002 72%,1)",
-  "--tap": "cubic-bezier(.3,1.6,.5,1)"
+  "--tap": "cubic-bezier(.3,1.6,.5,1)",
+  "--r-xs": "8px",
+  "--r-tag": "6px",
+  "--sp-1": "4px",
+  "--sp-2": "8px",
+  "--sp-3": "12px",
+  "--sp-4": "16px",
+  "--sp-5": "24px"
  },
  "colours_both_modes": {
   "--accent": "#fa5b01",
@@ -119,7 +126,13 @@
   "--t-concept": "#6e6e73",
   "--t-unknown": "#aeaeb2",
   "--hair": "rgba(10,10,10,.07)",
-  "--night": "#0a0a0a"
+  "--night": "#0a0a0a",
+  "--clay-raise": "5px 6px 14px rgba(78,66,44,.15),-4px -4px 10px rgba(255,255,255,.75),inset 1px 1px 1px rgba(255,255,255,.85),inset -1px -1px 2px rgba(78,66,44,.06)",
+  "--clay-raise-sm": "3px 3px 7px rgba(78,66,44,.15),-2px -2px 6px rgba(255,255,255,.75),inset 1px 1px 1px rgba(255,255,255,.8)",
+  "--clay-pop": "12px 16px 34px rgba(78,66,44,.26),-6px -6px 16px rgba(255,255,255,.6),inset 1px 1px 1px rgba(255,255,255,.9)",
+  "--clay-press": "inset 2px 2px 5px rgba(78,66,44,.2),inset -2px -2px 5px rgba(255,255,255,.7)",
+  "--clay-accent": "3px 4px 9px rgba(179,61,0,.38),-2px -2px 6px rgba(255,255,255,.55),inset 1px 1px 1px rgba(255,255,255,.35),inset -1px -2px 3px rgba(120,30,0,.25)",
+  "--focus-ring": "0 0 0 2px var(--surface),0 0 0 4px var(--accent)"
  },
  "dark": {
   "--bg": "#0b0b0c",
@@ -180,7 +193,13 @@
   "--t-concept": "#a1a1a6",
   "--t-unknown": "#636366",
   "--hair": "rgba(255,255,255,.07)",
-  "--night": "#262629"
+  "--night": "#262629",
+  "--clay-raise": "6px 8px 16px rgba(0,0,0,.55),-3px -3px 9px rgba(255,255,255,.035),inset 1px 1px 1px rgba(255,255,255,.07),inset -1px -1px 2px rgba(0,0,0,.3)",
+  "--clay-raise-sm": "3px 4px 8px rgba(0,0,0,.5),-2px -2px 5px rgba(255,255,255,.03),inset 1px 1px 1px rgba(255,255,255,.07)",
+  "--clay-pop": "14px 18px 38px rgba(0,0,0,.7),-4px -4px 12px rgba(255,255,255,.04),inset 1px 1px 1px rgba(255,255,255,.09)",
+  "--clay-press": "inset 3px 3px 6px rgba(0,0,0,.55),inset -2px -2px 5px rgba(255,255,255,.04)",
+  "--clay-accent": "3px 4px 10px rgba(0,0,0,.55),-2px -2px 6px rgba(255,255,255,.04),inset 1px 1px 1px rgba(255,255,255,.3),inset -1px -2px 3px rgba(120,30,0,.35)",
+  "--focus-ring": "0 0 0 2px var(--surface),0 0 0 4px var(--accent)"
  },
  "aliases": {
   "--font-display": "var(--display)",

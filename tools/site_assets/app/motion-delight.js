@@ -1,5 +1,5 @@
 /* v12 craft and delight. Everything here is transform or opacity, under half a second, and off for reduced motion. */
-let segRaf, idleT, mainT;
+let segRaf, mainT;
 /* 1. one sliding underline for every tab group */
 const initSegs=()=>$$(".seg").forEach(placeSeg);
 /* 2. a fresh screen: rows arrive one after another */
@@ -27,6 +27,3 @@ setInterval(()=>updCd(),30000);
 document.addEventListener("click",e=>{ const b=e.target.closest&&e.target.closest(".frow[data-f]"); if(b){ ST.lastF=b.dataset.f; const n=b.querySelector(".fn"); if(n) n.style.viewTransitionName="ftitle"; } },true);
 /* 7. small things */
 { let s=false; addEventListener("scroll",()=>{ const n=s?scrollY>6:scrollY>28; if(n!==s){ s=n; $(".top").classList.toggle("scrolled",s); } },{passive:true}); }
-const brandImg=()=>$(".brand img"); const twitch=()=>{ const i=brandImg(); if(!i||REDUCED) return; i.classList.remove("twitch"); void i.offsetWidth; i.classList.add("twitch"); };
-const idleReset=()=>{ clearTimeout(idleT); idleT=setTimeout(function again(){ twitch(); idleT=setTimeout(again,45000); },45000); };
-["mousemove","keydown","click"].forEach(ev=>document.addEventListener(ev,idleReset,{passive:true})); idleReset();

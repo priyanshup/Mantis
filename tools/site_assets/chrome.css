@@ -25,6 +25,135 @@
 .th .moon-c { stop-color:var(--moon-c); } .th .moon-d { stop-color:var(--moon-d); } .th .moon-star { fill:var(--moon-star); }
 
 /* the tooltip (tooltips.js): one copy for the app and the content pages */
-#mn-tip { position: fixed; z-index: 99999; pointer-events: none; max-width: 260px; padding: 6px 10px; border-radius: 8px; background: var(--ink, var(--fixed-ink)); color: var(--bg, var(--white)); font: 500 12.5px/1.35 inherit; font-family: inherit; box-shadow: 0 6px 18px color-mix(in srgb, var(--black) 22%, transparent); opacity: 0; transform: translateY(4px) scale(.96); transition: opacity .14s ease, transform .28s cubic-bezier(.32,.72,0,1); }
+#mn-tip { position: fixed; z-index: 99999; pointer-events: none; max-width: 260px; padding: 6px 10px; border-radius: var(--r-xs); background: var(--ink, var(--fixed-ink)); color: var(--bg, var(--white)); font: 500 12.5px/1.35 inherit; font-family: inherit; box-shadow: var(--clay-raise-sm); opacity: 0; transform: translateY(4px) scale(.96); transition: opacity .14s ease, transform .28s cubic-bezier(.32,.72,0,1); }
 #mn-tip[data-pos="below"] { transform: translateY(-4px) scale(.96); } #mn-tip.on { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { #mn-tip { transition: opacity .1s; transform: none !important; } }
+
+/* ===== Restrained clay layer (shared by the app and every content page; loaded last) =====
+   Surfaces are gently raised, inputs and pressed states are inset. All values are tokens from theme.json (--clay-*, --r-*, --sp-*).
+   Tiers: raise-sm = controls, raise = top-level cards, pop = dialogs, panels, menus. A card never sits inside a card. */
+.wall, .wall svg { display: none !important; }
+h1 { font-size: clamp(24px, 3.4vw, 28px); letter-spacing: -.015em; }
+main { padding-top: 14px; }
+.head { margin: 6px 0 14px; }
+
+/* surfaces */
+.card, .panel-box, .tile, .fcard, .brief, .t-add { background: var(--surface); border: 0; box-shadow: var(--clay-raise); border-radius: var(--r); }
+.card.night { background: var(--night); background-image: none; box-shadow: var(--clay-raise); color: var(--night-ink); }
+.card.clear { box-shadow: var(--clay-raise), inset 0 0 0 1px var(--leaf); }
+.card.shadow { box-shadow: none; }
+.card .card, .card .panel-box, .card .tile, .panel-box .tile, .panel-box .panel-box, .fcard .tile { box-shadow: none; background: transparent; }
+.tile[class*="st-"] { box-shadow: inset 3px 0 0 var(--c), var(--clay-raise); }
+.fcard:hover, a.tile:hover { background: var(--raised); }
+.sheet, .dlg, .drawer, .pop, .peek, .cpop, .calpop, .gpop { box-shadow: var(--clay-pop); border: 0; background: var(--surface); }
+.sheet, .dlg { border-radius: var(--r-xl); }
+.pop button:hover, .cpop button:hover { background: var(--fill); box-shadow: var(--clay-press); }
+.card-h, .page-h { margin-bottom: var(--sp-3); }
+
+/* inputs */
+.field, .sel, select.field, select[data-f], .crumbs select, input[type="search"], input[type="text"], input[type="date"], textarea {
+  background: var(--surface-2); border: 0; border-radius: var(--r-sm); box-shadow: var(--clay-press); color: var(--ink); }
+.field, .sel, select.field { min-height: 40px; padding: 9px 12px; }
+.field:focus, .sel:focus, input:focus, textarea:focus, select:focus { outline: 0; box-shadow: var(--clay-press), 0 0 0 2px var(--accent); }
+.field:disabled, .sel:disabled, input:disabled, textarea:disabled, select:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+.srch input { box-shadow: none; }
+
+/* buttons: primary (accent), secondary (raised), destructive (red text, outlined) */
+.btn { background: var(--accent); color: var(--accent-ink); border-radius: var(--r-sm); box-shadow: var(--clay-accent); height: 42px; }
+.btn:hover { background: var(--accent-hover); }
+.btn:active { box-shadow: var(--clay-press); transform: translate(var(--tx,0px),var(--ty,0px)) scale(.98); }
+.btn2, .btn-line, .mini, .act, .pick, .ibtn, .btnl, .theme-btn, .chipf, .chip.sel, .chips button, .chipset button {
+  background: var(--surface); color: var(--ink-2); border: 0; border-radius: var(--r-sm); box-shadow: var(--clay-raise-sm); }
+.btn2 { height: 40px; }
+.btn2:hover, .btn-line:hover, .mini:hover:not(:disabled), .act:hover, .pick:hover, .ibtn:hover, .btnl:hover, .chipf:hover, .chip.sel:hover, .chips button:hover, .chipset button:hover { background: var(--raised); color: var(--ink); }
+.btn2:active, .btn-line:active, .mini:active, .act:active, .pick:active, .ibtn:active, .btnl:active, .chipf:active, .chips button:active { box-shadow: var(--clay-press); transform: none; }
+.danger, .btnl.danger, .gbar .link.danger, .btn.danger, .btn2.danger, .mini.danger { color: var(--p1); }
+.btn.danger, .btn2.danger, .mini.danger { background: var(--surface); box-shadow: var(--clay-raise-sm), inset 0 0 0 1px var(--p1); }
+.btn:disabled, .btn2:disabled, .mini:disabled, .btn-line:disabled, .act:disabled, button[aria-disabled="true"], .btn.busy, .btn2.busy { opacity: .5; box-shadow: none; cursor: not-allowed; }
+/* selected = pressed in plus a heavier weight, so it is never colour alone */
+.chips button.on, .chipset button.on, .chip.on, .chipf[aria-pressed="true"], .chip.sel.on, .mini.on, .act.on {
+  background: var(--surface-2); color: var(--ink); font-weight: 600; box-shadow: var(--clay-press); }
+:focus-visible, .btn:focus-visible, .btn2:focus-visible, .pick:focus-visible, .chipf:focus-visible, .chips button:focus-visible { outline: 0; box-shadow: var(--focus-ring); border-radius: var(--r-sm); }
+.field:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { box-shadow: var(--clay-press), 0 0 0 2px var(--accent); }
+a:focus-visible, summary:focus-visible, .frow:focus-visible, .mrow:focus-visible, .pr-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+
+/* tabs stay underlined */
+.seg, .tabs { background: none; box-shadow: none; }
+.seg button[aria-pressed="true"], .tabs a.on, .tabs button.on { color: var(--ink); font-weight: 600; }
+
+/* labels: small 6px rectangles; weight carries meaning as well as colour */
+.chip, .tag, .stk, .pill, .gchip, .shadow-tag { border-radius: var(--r-tag); }
+.chip { box-shadow: inset 0 0 0 1px var(--line); background: transparent; }
+.chip.hot, .chip.ok, .chip.warn { font-weight: 600; }
+.stk.hot { box-shadow: none; }
+
+/* switch and checkbox */
+.sw i { box-shadow: var(--clay-press); background: var(--surface-2); }
+.sw i::after { box-shadow: var(--clay-raise-sm); background: var(--raised); }
+.sw[aria-checked="true"] i { background: var(--accent); box-shadow: inset 2px 2px 4px color-mix(in srgb, var(--black) 35%, transparent); }
+.sw:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.ck { border: 0; background: var(--surface-2); box-shadow: var(--clay-press); }
+.ck:hover { background: var(--fill-2); }
+.ck.hi { box-shadow: var(--clay-press), inset 0 0 0 1.5px var(--accent); }
+.ck[aria-pressed="true"] { background: var(--leaf); box-shadow: var(--clay-raise-sm); }
+.ck:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+
+/* rows and expandable rows: space and hairlines inside a card; the selected row presses in */
+.mrow:hover, .mrow[aria-pressed="true"], .frow[data-f]:hover, .pr-head:hover, details.bl summary:hover, .srch .rows > li.sel, .srch .rows > li:hover { background: var(--fill); }
+.mrow[aria-pressed="true"] { box-shadow: var(--clay-press); font-weight: 600; }
+.mrow, .frow { border-radius: var(--r-sm); }
+summary { min-height: 48px; padding: 10px 4px; }
+summary:hover b { color: var(--accent-text); }
+.rows .t, .qrh .t, .trow .t, .grh .t, .frow .fn, .mrow .nm, .mi .t, .pvrow .t, .row-t { overflow-wrap: break-word; }
+.rows .t, .trow .t, .qrh .t, .grh .t, .mi .t, .frow .fn { white-space: normal; overflow: visible; text-overflow: clip; }
+.stage i, .area .tr, .tr { box-shadow: var(--clay-press); }
+.stage i { height: 5px; }
+
+/* library rows: stacked at medium and narrow widths instead of squeezed columns */
+.row.lib { flex-wrap: wrap; row-gap: 4px; }
+.row.lib .row-t { white-space: normal; overflow: visible; text-overflow: clip; flex: 1 1 260px; }
+.row.lib .muted, .row.lib .t-meta { white-space: normal; }
+@media (max-width: 900px) {
+  .row.lib { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: baseline; padding: 12px 10px; }
+  .row.lib .row-t { grid-column: 1 / -1; flex: none; }
+  .row.lib .muted { display: block !important; grid-column: 1 / -1; }
+  .row.lib .t-meta { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { .btn, .btn2, .pick, .ck, .sw i, .sw i::after, .chipf, .mrow, .frow { transition: none !important; } .btn:active, .btn2:active { transform: none !important; } }
+
+.pick.set { color: var(--accent-text); box-shadow: var(--clay-press); }
+
+/* long titles wrap instead of being clipped */
+.trow .t.clamp, .clamp { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.gh .nm, .g-t, .fr-t, .f-sum { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word; }
+.fr-t { flex: 0 1 210px; min-width: 0; }
+.pr-sub { white-space: normal; }
+
+/* feature list: one raised card, hairlines between rows */
+.fl { background: var(--surface); box-shadow: var(--clay-raise); border-radius: var(--r); padding: 4px 16px; margin-top: var(--sp-3); }
+.fl .frow { border-radius: 0; margin: 0; width: 100%; padding: 14px 4px; }
+.fl .frow:first-child { border-top: 0; }
+
+/* questions: the question text comes first; the meeting or person drops under it at narrow widths */
+.qrh .t { flex: 1 1 18ch; }
+.qrh .when { flex: 0 1 auto; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 760px) {
+  .qrh { flex-wrap: wrap; row-gap: 2px; }
+  .qrh .when { order: 5; flex: 1 0 100%; padding-left: 21px; }
+}
+
+/* card headers and task rows wrap instead of squeezing */
+.card-h { flex-wrap: wrap; row-gap: var(--sp-2); }
+@media (max-width: 560px) {
+  .trow, .trow.drag { grid-template-columns: 24px minmax(0, 1fr); row-gap: 4px; }
+  .trow .rhs { grid-column: 2; justify-self: start; }
+}
+
+/* very narrow screens: bars and meta lines wrap rather than push the page wide */
+.when, .gr .when { white-space: normal; overflow-wrap: break-word; min-width: 0; }
+.gbar, .sbar, .rows li.attn, .gr.held, .pvrow { flex-wrap: wrap; row-gap: var(--sp-2); }
+.gbar .link, .sbar .link { white-space: normal; }
+.chip { white-space: normal; height: auto; min-height: 24px; max-width: 100%; padding-top: 2px; padding-bottom: 2px; }
+.gh { flex-wrap: wrap; row-gap: var(--sp-1); }
+.gh .nm { flex: 1 1 12ch; }
+.pick { white-space: nowrap; }

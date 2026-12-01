@@ -68,7 +68,7 @@ const qFilter=()=>QALL.filter(q=>(QF.who==="Anyone"||q.who===QF.who)&&(QF.feat==
 
 /* ---------- sources ---------- */
 function composeHtml(){ if(ST.pulled) return `<p class="u-p-8-0-14">In the inbox. Read on the next pull.</p><button class="pick nochev" data-again>Add another</button>`;
-  return `<div class="card-h"><h2>Add notes or a file</h2><span class="hint">Minutes, a message, a document</span></div><input class="field" id="ctitle" aria-label="Name" placeholder="Name it, for example Weekly sync, 12 Nov"><textarea class="u-mt8 u-minh-240 field" id="ctext" aria-label="Text" placeholder="Paste or type here"></textarea>
+  return `<div class="card-h"><h2>Add notes or a file</h2><span class="hint">Minutes, a message, a document</span></div><input class="field" id="ctitle" aria-label="Name" placeholder="Name it, for example Weekly sync, 12 Nov"><textarea class="u-mt8 u-minh-110 field" id="ctext" aria-label="Text" placeholder="Paste or type here"></textarea>
   <div class="drop" id="drop"><span>Or drop a file here</span><button class="link" type="button" data-act="inbox-choose">Choose a file</button><input type="file" id="cfile" multiple hidden accept=".md,.txt,.vtt,.srt,.docx,.pdf,.html,.htm,.xlsx,.pptx"></div><div class="u-mt0 acts"><button class="btn2" data-add>Add to inbox</button></div>`; }
 
 /* ---------- growth ---------- */

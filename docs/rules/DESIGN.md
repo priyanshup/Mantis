@@ -55,6 +55,7 @@ at first, and make sure only one thing answers.
 19. **Panels hold the page still.** While the search or any panel is open, the page behind does not scroll. A long page
     offers a back-to-top button with a ring that shows how far down you are.
 20. **Every shortcut is on the sheet.** Press ? for the list. A new shortcut is added there in the same change.
+21. **Restrained clay (2026-12-01).** Surfaces are gently raised (`--clay-raise`), controls lighter (`--clay-raise-sm`), inputs and selected or pressed states inset (`--clay-press`), dialogs, panels and menus the strongest (`--clay-pop`). The tokens are in `theme.json`; the one layer that applies them is the bottom of `assets/chrome.css`. Primary is the accent button, secondary is raised, destructive is red text with an outline. Selected is pressed in and heavier, never colour alone. Long titles wrap; nothing is clipped. Still no card inside a card.
 
 ## Working on a screen
 
