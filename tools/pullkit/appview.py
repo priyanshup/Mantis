@@ -3,7 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import contextlib, io, json, os, threading, time
 from datetime import datetime
 
-import atl_updates
+from atlassian import atl_updates
 from pullkit import apply as core
 from pullkit.apply import LOCK_STALE_S, M, _FETCH, _check_card, _load, _seal, _state, _t, _write, sha
 

@@ -43,7 +43,7 @@ def scan(today=None, quiet=False):
     within, before = [], []
     st = tasks_store.load()
     for t in st["tasks"]:
-        if t["status"] not in ("todo", "blocked"):
+        if t["status"] not in tasks_store.OPEN:
             continue
         if inside(t["due"]) or inside(t["remind_on"]) or inside(t["day"]):
             within.append(("task", t["due"] or t["remind_on"] or t["day"], t["title"] + (f" (ask {t['contact']})" if t["contact"] else "")))

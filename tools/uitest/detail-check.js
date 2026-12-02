@@ -25,7 +25,7 @@ const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent("click", { bubb
   // pages on the new shell: the header, the search box, the theme switch and a loaded module set (pass page paths as extra arguments)
   for (const path of process.argv.slice(3)) {
     w = await open(path); d = w.document;
-    const links = d.querySelectorAll(".top nav a").length;
+    const links = d.querySelectorAll("#nav a").length;
     click(w, d.querySelector("#kbar")); await sleep(300); const palOpen = d.getElementById("palette") && !d.getElementById("palette").hidden;
     const before = d.documentElement.dataset.theme; click(w, d.querySelector("#theme")); await sleep(200); const themed = d.documentElement.dataset.theme !== before;
     res.push([`new shell ${path}: header, search box and theme switch work`, links >= 6 && !!palOpen && themed, `nav links ${links}, palette ${palOpen ? "opens" : "stays shut"}, theme ${themed ? "switches" : "does not switch"}`]);

@@ -36,6 +36,11 @@ from webserver.lifecycle import stop
 from webserver.watching import rebuild, watch
 
 
+class Server(http.server.ThreadingHTTPServer):
+    """The site's server. The standard queue of 5 waiting connections made a browser that opened many at once (a page and its scripts, several tabs) get "connection refused"; 128 waits instead."""
+    request_queue_size = 128
+
+
 if __name__ == "__main__":
     if "--stop" in sys.argv or "--restart" in sys.argv:
         print("Mantis site stopped." if stop() else "No running Mantis site was recorded.")
@@ -61,7 +66,7 @@ if __name__ == "__main__":
     jobs.recover()   # a job left running by a stopped server is marked interrupted
     rebuild()
     threading.Thread(target=watch, daemon=True).start()
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=str(SITE)))
+    server = Server(("127.0.0.1", PORT), functools.partial(Quiet, directory=str(SITE)))
     print(f"Mantis is running at {URL}  (Ctrl+C to stop)", flush=True)
     if "--open" in sys.argv:
         webbrowser.open(URL)

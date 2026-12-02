@@ -7,7 +7,6 @@
   const uid = () => Math.random().toString(36).slice(2, 12);
 
   // ---- header ----
-    $("#b-lib").onclick = () => { location.href = "library.html"; };
   $("#b-theme").onclick = () => {
     const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches, next = dark ? "light" : "dark";
     r.dataset.theme = next; try { localStorage.setItem("mantis-theme", next); } catch (e) {}
@@ -37,33 +36,39 @@
       if (e.n !== undefined) { const old = (t.comments || []).map((c) => c.text).join(" ").slice(0, 420); if (e.n !== old && e.n.trim()) (t.comments = t.comments || []).push({ at: today, text: e.n.trim() }); }
       if (e.snz) { t.day = tmr; t.remind_on = tmr; t.pin = null; }
       if (e.del) { t.was = t.status; t.status = "deleted"; t.deleted_at = today; t.pin = null; }
+      const sk = ST.status[k]; if (sk && sk !== "done" && !e.del) { t.status = sk; t.done_at = ""; }   // the owner's own status; picking one after Done reopens it. The planned day is never touched.
       if (ST.done.has(k) && !e.del) { t.status = "done"; t.done_at = today; t.pin = null; }
     });
+    Object.entries(ST.laterStatus).forEach(([id, s]) => { const t = by[id]; if (t) { t.status = s; if (s !== "done") t.done_at = ""; } });   // reopened while planned for a later day: status only
     const order0 = Math.min(0, ...T.tasks.map((t) => t.order || 0)) - 1; let n = 0;
-    const mk = (title, p, due, gname, ask, src) => ({ id: uid(), title, status: "todo", priority: p === "none" ? "" : (p || ""), estimate: 0, day: today, due: due || "", remind_on: "", contact: ask || "", created: today, done_at: "", order: order0 - n++, source: src, deleted_at: "", was: "", group: gid(gname), pin: null, comments: [] });
-    ST.newTasks.forEach((x) => { const e = ST.edits[x.k] || {}; if (e.del) return; const f = Object.assign({}, x, e), t = mk(f.t, f.p, f.due, f.g, f.ask, "Added by you"); if (ST.done.has(x.k)) { t.status = "done"; t.done_at = today; } T.tasks.push(t); });
-    ST.added.forEach((a) => { const e = ST.edits[a.k] || {}; if (e.del) return; const f = Object.assign({}, a, e), t = mk(f.t, f.p || "high", "", f.g, "", "Mantis suggestion"); if (ST.done.has(a.k)) { t.status = "done"; t.done_at = today; } T.tasks.push(t); });
+    const mk = (title, p, due, gname, ask, src, st) => ({ id: uid(), title, status: st || "todo", priority: p === "none" ? "" : (p || ""), estimate: 0, day: today, due: due || "", remind_on: "", contact: ask || "", created: today, done_at: "", order: order0 - n++, source: src, deleted_at: "", was: "", group: gid(gname), pin: null, comments: [] });
+    ST.newTasks.forEach((x) => { const e = ST.edits[x.k] || {}; if (e.del) return; const f = Object.assign({}, x, e), t = mk(f.t, f.p, f.due, f.g, f.ask, "Added by you", ST.status[x.k]); if (ST.done.has(x.k)) { t.status = "done"; t.done_at = today; } T.tasks.push(t); });
+    ST.added.forEach((a) => { const e = ST.edits[a.k] || {}; if (e.del) return; const f = Object.assign({}, a, e), t = mk(f.t, f.p || "high", "", f.g, "", "Mantis suggestion", ST.status[a.k]); if (ST.done.has(a.k)) { t.status = "done"; t.done_at = today; } T.tasks.push(t); });
     const dismiss = (s) => { if (s && s.id && !T.dismissed.includes(s.id)) T.dismissed.push(s.id); };
     ST.added.forEach((a) => dismiss(EXTRA.sugg[a.k - 900])); ST.gone.forEach((g) => dismiss(EXTRA.sugg[+String(g).slice(1)]));
     return T;
   }
-  const signature = () => JSON.stringify([[...ST.done], ST.edits, ST.newTasks, ST.added, [...ST.gone], ST.carryKept]);
+  const signature = () => JSON.stringify([[...ST.done], ST.edits, ST.newTasks, ST.added, [...ST.gone], ST.carryKept, ST.status, ST.laterStatus]);
   let sig = signature();
   // The list changed under the page (a pull, a task added from the command line, another tab): the server refuses the save
   // and sends its current list. Take that list as the base and apply your changes on top of it, once, so nothing you did is lost.
   async function save(retry = true) {
     const T = desired();
-    try { const j = await jsonPost("api/tasks", { rev: LV.rev, tasks: T.tasks, groups: T.groups, dismissed: T.dismissed }); LV.rev = j.rev; }
+    try { const j = await jsonPost("api/tasks", { rev: LV.rev, tasks: T.tasks, groups: T.groups, dismissed: T.dismissed }); LV.rev = j.rev; LV.saveError = ""; return true; }
     catch (e) {
       const b = e.body || {};
       if (e.status === 409 && retry && Array.isArray(b.tasks) && b.rev !== undefined) {
         LV.base = Object.assign({}, LV.base, { tasks: b.tasks, groups: b.groups || [], dismissed: b.dismissed || [] }); LV.rev = b.rev;
         return save(false);
       }
-      toast("Could not save your tasks. " + e.message);
+      LV.saveError = e.message || "That did not work."; toast("Could not save your tasks. " + LV.saveError); return false;
     }
   }
-  if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { sig = s; save(); } }, 1200);
+  /* One save at a time, in order. saveNow() is for a change that says "saved" only when it was: it resolves true or false. */
+  let chain = Promise.resolve(true);
+  const flush = () => (chain = chain.then(() => save(), () => save()));
+  LV.saveNow = () => { if (!L.served) { LV.saveError = "Open Mantis at http://localhost:8000 to save."; toast("Not saved. " + LV.saveError); return Promise.resolve(false); } sig = signature(); return flush(); };
+  if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { sig = s; flush(); } }, 1200);
 
   // ---- the pull, the inbox, takeaways, filters, answers, Growth ----
   const livePull = () => UI.invoke("pull-fetch");   // fetch and preview (feature-pullpreview.js); the full AI pull is run in chat
@@ -76,7 +81,7 @@
     }
     if (b = t.closest("[data-savetake]")) {
       const box = b.closest("#take"), text = (box.querySelector("textarea") || {}).value || "", name = (box.querySelector("input") || {}).value || "notes", meet = (($("#mdet h2") || {}).textContent || "");
-      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).then(() => { LV.inboxN++; toast("Saved to the inbox. It is read on the next pull; nothing is digested yet."); }).catch((er) => toast("Not saved: " + er.message)); else toast("Write the takeaways first."); return;
+      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).then(() => { LV.inboxN++; close(); toast("Saved to the inbox. It is processed on the next pull; nothing is digested or published yet."); }).catch((er) => toast("Not saved: " + er.message + " Your text is still here; try again.")); else toast("Write the takeaways first."); return;
     }
     if (b = t.closest(".sw[data-fid]")) { jsonPost("api/filters", { action: "set", id: b.dataset.fid, active: !b.classList.contains("on") }).catch((er) => toast(er.message)); return; }
   }, true);
@@ -91,44 +96,17 @@
 /* ---- People: an overlay with a short card per person; the page is one click further ---- */
 (function () {
   const L = window.__LIVE || {};
-  const capped = (label, items, render, n = 3) => {
-    if (!items.length) return "";
-    const rest = items.slice(n);
-    return `<div class="pc-s"><div class="cap muted">${label} <span class="mono">${items.length}</span></div><ul class="rows">${items.slice(0, n).map(render).join("")}</ul>` +
-      (rest.length ? `<div class="acc more-acc"><div class="in"><ul class="rows">${rest.map(render).join("")}</ul></div></div><button class="more" data-more data-t="${rest.length} more">${rest.length} more</button>` : "") + "</div>";
-  };
-  const peopleList = (q = "") => {
-    const ql = q.trim().toLowerCase(), rows = PEOPLE.filter((p) => !ql || p.name.toLowerCase().includes(ql) || String(p.role).toLowerCase().includes(ql));
-    return rows.slice(0, 40).map((p, i) => `<li data-pp="${esc(p.name)}" class="${i === 0 && ql ? "sel" : ""}"><span class="t">${esc(p.name)}<small>${esc(p.role)}</small></span>${p.waiting ? `<span class="mono muted" title="Things you are waiting on">${p.waiting}</span>` : ""}</li>`).join("") || '<li><span class="t muted">No one found</span></li>';
-  };
-  const peopleBody = () => `<input class="psearch" id="pq" placeholder="Find a person" autocomplete="off" aria-label="Find a person"><ul class="rows plist" id="pl">${peopleList()}</ul><a class="more" href="people.html">Open the People page</a>`;
-  function openPeople() { drawer("People", peopleBody()); setTimeout(() => { const i = $("#pq"); if (i) i.focus(); }, 60); }
-  function showPerson(name) {
-    const P = ((L.extra || {}).people || []).find((p) => p.name === name) || {};
-    const meets = MEET.filter((m) => (m.w || []).includes(name)), wait = (WANT[name] || { items: [] }).items, can = QALL.filter((q) => q.who === name).map((q) => q.q);
-    $("#dbody").innerHTML = `<button class="link back" data-pback>← All people</button><h2 class="u-m-10-0-2">${esc(name)}</h2><p class="muted">${esc([P.role, P.team].filter(Boolean).join(" · "))}</p>` +
-      capped("Meets you", meets, (m) => `<li><span class="u-w-78 when">${m.d} ${m.t}</span><span class="t">${esc(m.n)}</span></li>`) +
-      capped("You are waiting on them for", wait, (t) => `<li><span class="t">${esc(t)}</span></li>`) +
-      capped("Can answer", can, (t) => `<li><span class="t">${esc(t)}</span></li>`) +
-      `<a class="more" href="people.html${P.slug ? "#" + esc(P.slug) : ""}">Open ${esc(name.split(" ")[0])} on the People page</a>`;
-  }
-  $("#b-people").onclick = openPeople;
-  document.addEventListener("input", (e) => { if (e.target.id === "pq") $("#pl").innerHTML = peopleList(e.target.value); });
-  document.addEventListener("keydown", (e) => { if (e.target.id === "pq" && e.key === "Enter") { const f = $("#pl li[data-pp]"); if (f) showPerson(f.dataset.pp); } });
-  document.addEventListener("click", (e) => {
-    const p = e.target.closest("[data-pp]"); if (p) return showPerson(p.dataset.pp);
-    if (e.target.closest("[data-pback]")) { $("#dbody").innerHTML = peopleBody(); const i = $("#pq"); if (i) i.focus(); }
-    const f = e.target.closest("[data-fold]"); if (f) { const fold = f.closest(".card").querySelector(".fold"), open = fold.classList.toggle("open"); f.textContent = open ? "Collapse" : "Expand"; }
-  });
-
   // ---- the menu on small screens ----
   const menu = $("#menu"), burger = $("#b-menu");
-  const items = () => TABS.map((t) => `<a href="#${t[0]}" class="${(location.hash.slice(1) || "today") === t[0] ? "on" : ""}">${t[1]}${t[2] ? `<span class="mono muted">${t[2]}</span>` : ""}</a>`).join("") + '<button type="button" data-m-people>People</button><a href="library.html">Library</a><button type="button" data-m-keys>Keyboard shortcuts</button>';
+  /* the grouped menu is written once by site_chrome.py (the same destinations as the sidebar); here it only opens and closes */
   const closeMenu = () => { menu.hidden = true; burger.setAttribute("aria-expanded", "false"); };
-  burger.onclick = () => { if (menu.hidden) { menu.innerHTML = items(); menu.hidden = false; burger.setAttribute("aria-expanded", "true"); } else closeMenu(); };
-  menu.addEventListener("click", (e) => { if (e.target.closest("[data-m-people]")) { closeMenu(); openPeople(); } else if (e.target.closest("[data-m-keys]")) { closeMenu(); showKeys(); } else if (e.target.closest("a")) closeMenu(); });
+  burger.onclick = () => { if (menu.hidden) { menu.hidden = false; burger.setAttribute("aria-expanded", "true"); const a = menu.querySelector("a[aria-current], a"); if (a) a.focus(); } else closeMenu(); };
+  menu.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
+  document.addEventListener("click", (e) => { const k = e.target.closest("[data-keys]"); if (k) { const u = $("#util"); if (u) u.open = false; showKeys(); } });
+  document.addEventListener("click", (e) => { const u = $("#util"); if (u && u.open && !e.target.closest("#util")) u.open = false; });
+  document.addEventListener("keydown", (e) => { const u = $("#util"); if (e.key === "Escape" && u && u.open) { u.open = false; $("summary", u).focus(); } });
   document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest("#menu,#b-menu")) closeMenu(); });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); }); addEventListener("hashchange", closeMenu);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { closeMenu(); burger.focus(); } }); addEventListener("hashchange", closeMenu);
 
   // ---- the meetings strip keeps the chosen meeting in view on a small screen ----
 

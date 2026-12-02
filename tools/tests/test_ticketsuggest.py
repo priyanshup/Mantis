@@ -2,7 +2,7 @@
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import unittest
 
-import ticketsuggest as ts
+from atlassian import ticketsuggest as ts
 
 CARDS = [{"slug": "pricing", "title": "Distributor price management", "match": ["price-lists", "pricing"]},
          {"slug": "promotions", "title": "Distributor promotions", "match": ["promotions"]},

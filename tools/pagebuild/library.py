@@ -5,51 +5,89 @@ import re
 from pagebuild.decisions import page_decisions
 from pagebuild.diagrams import page_diagrams
 from pagebuild.frame import copy_bar, shell
-from pagebuild.labels import STATUS, work_pill
+from pagebuild.labels import STATUS, WORK, work_pill
 from pagebuild.markup import plain, render
 from pagebuild.paths import M
 from pagebuild.registry import ASSETS, CHANGES, GRAPH, OPEN, TOPICS, on_roadmap
 from pagebuild.text import ID, esc, n_
 
 
-def page_library(items, built):
-    # Freshness is its own column, apart from publication status (the pill). It comes from the card-sync check (changes.behind): an output the check
-    # flags is "May need review"; one with a card that is not flagged is "Not flagged"; one with no card or not checked is "Not assessed". A newer date proves nothing.
-    behind = {b["file"]: b for b in CHANGES.get("behind", [])}
+KIND_LABEL = {"Epic": "Epic", "Story": "Story", "Confluence page": "Confluence page", "Knowledge doc": "Mantis documentation"}
+DELIVERABLE = ("Epic", "Story", "Confluence page")   # reusable, written for the company; the rest is Mantis's own documentation
 
-    def fresh(it):
-        if it.get("file") in behind:
-            return "review", "May need review", behind[it["file"]]["why"]
-        if it["kind"] != "Knowledge doc" and it.get("where") and it.get("file"):
-            return "ok", "Not flagged", "The card's text has not changed since this was last updated, as far as the last check could tell."
-        return "none", "Not assessed", "No card is linked to this, or it is not checked against one."
-    for it in items:
-        it["fresh"], it["fresh_label"], it["fresh_why"] = fresh(it)
-    rows = "".join(f'<a class="row lib" data-kind="{esc(it["kind"])}" data-fresh="{it["fresh"]}" href="{it["href"]}"><span class="row-t">{esc(it["title"])}</span>'
-                   f'<span class="tag">{esc(it["kind"])}</span><span class="muted">{esc(it["where"])}</span>'
-                   + (f'<span class="t-meta">{esc(it["updated"])}</span>' if it.get("updated") else "")
-                   + f'{work_pill(it["status"]) if it["status"] else ""}'
-                   + f'<span class="t-meta{" warn-text" if it["fresh"] == "review" else ""}" title="{esc(it["fresh_why"])}">{it["fresh_label"]}</span></a>' for it in items)
-    n_rev = sum(1 for it in items if it["fresh"] == "review")
-    kinds = sorted({it["kind"] for it in items})
-    # One place for everything reusable (MANTIS-IMP-068): pages, epics and stories, then diagrams and decisions
-    n_dia = sum(1 for a in ASSETS if a["status"] != "Superseded")
-    n_dec = len(list((M / "knowledge" / "registers" / "decisions").glob("MANTIS-DEC-*.md")))
-    chips = ('<button data-v="all" class="on">All</button>' + "".join(f'<button data-v="{esc(k)}">{esc(k[:-1] + "ies" if k.endswith("y") else k + "s")}</button>' for k in kinds)
-             + f'<button data-v="review" title="Outputs whose card changed after they were written">Needs review · {n_rev}</button><button data-v="diagrams">Diagrams · {n_dia}</button><button data-v="decisions">Decisions · {n_dec}</button>')
-    body = f"""<div class="page-h"><div><h1>Library</h1><p class="lead">Everything Mantis keeps for reuse: pages, epics and stories ready to copy, diagrams from the sources, and the decisions made along the way.</p></div></div>
-<div class="toolbar"><div class="chips" id="f-lib">{chips}</div></div>
-<p class="muted" data-libsec="written">Publication status and freshness are separate. "May need review" means the card changed after the output was written; "Not assessed" means no card check applies. Nothing is changed for you.</p>
-<section class="panel-box lib-sec" data-libsec="written">{rows or '<p class="empty">Nothing written yet.</p>'}</section>
-<section class="lib-sec" data-libsec="diagrams" id="diagrams"><h2 class="lib-h">Diagrams</h2>{page_diagrams(built, embed=True)}</section>
-<section class="lib-sec" data-libsec="decisions" id="decisions"><h2 class="lib-h">Decisions</h2>{page_decisions(built, embed=True)}</section>"""
-    return shell("Library", body, built=built, kind="library")
+
+def fresh(it, behind):
+    """Review state is separate from publication state. It comes from the card-sync check (changes.behind): a flag is not proof the content is wrong,
+    and no flag does not prove it is current."""
+    if it.get("file") in behind:
+        return "review", behind[it["file"]]["why"] + ". A flag is not proof the content is wrong; nothing was changed for you."
+    if it["kind"] != "Knowledge doc" and it.get("where") and it.get("file"):
+        return "none", "The card has not changed since this was last updated, as far as the last check could tell. That does not prove it is current."
+    return "none", "Not checked: no card is linked to this."
+
+
+def doc_row(it, behind):
+    it["fresh"], why = fresh(it, behind)
+    flagged = it["fresh"] == "review"
+    kind, ctx = KIND_LABEL[it["kind"]], it.get("where") or ""
+    cat = "deliverable" if it["kind"] in DELIVERABLE else "internal"
+    pub = work_pill(it["status"]) if it["status"] else ""
+    q = f'{it["title"]} {kind} {ctx}'.lower()
+    return (f'<details class="lib-row" data-view="documents" data-cat="{cat}" data-type="{esc(kind)}" data-feat="{esc(ctx)}" data-pub="{esc(it["status"] or "")}" data-rev="{it["fresh"]}" data-q="{esc(q)}">'
+            f'<summary><span class="lib-t">{esc(it["title"])}</span><span class="lib-ctx muted">{esc(kind)}{" · " + esc(ctx) if ctx else ""}</span>'
+            f'<span class="lib-st">{pub}{"<span class=\"warn-text\">May need review</span>" if flagged else ""}</span></summary>'
+            f'<div class="lib-open"><dl class="lib-dl"><div><dt>Review check</dt><dd>{esc(why)}</dd></div>'
+            + (f'<div><dt>Last updated</dt><dd>{esc(it["updated"])}</dd></div>' if it.get("updated") else "")
+            + f'</dl><p class="muted small">Copying a page into Confluence or Jira does not mark it published here.</p>'
+            f'<a class="act" href="{it["href"]}">Open {esc(kind.lower())}</a></div></details>')
+
+
+def chip_group(key, label, values, view, labels=None):
+    if not values:
+        return ""
+    btns = "".join(f'<button type="button" data-f="{key}" data-v="{esc(v)}" aria-pressed="false">{esc((labels or {}).get(v, v))}</button>' for v in values)
+    return f'<div class="lib-fg" data-for="{view}"><span class="lib-fl">{label}</span><div class="chips" role="group" aria-label="{label}">{btns}</div></div>'
+
+
+def page_library(items, built):
+    behind = {b["file"]: b for b in CHANGES.get("behind", [])}
+    deliver = [it for it in items if it["kind"] in DELIVERABLE]
+    internal = [it for it in items if it["kind"] not in DELIVERABLE]
+
+    def grp(cat, head, hint, rows):
+        return (f'<section class="lib-grp" data-cat="{cat}"><h2 class="lib-h">{head}</h2><p class="muted small">{hint}</p>'
+                f'<div class="lib-rows">{"".join(doc_row(it, behind) for it in rows)}</div></section>') if rows else ""
+    docs = (grp("deliverable", "Company deliverables", "Pages, epics and stories written to be reused in Confluence and Jira.", deliver)
+            + grp("internal", "Mantis documentation", "Internal notes kept in Mantis; not company deliverables.", internal)) or '<p class="empty">Nothing written yet.</p>'
+    kinds = [k for k in ("Confluence page", "Epic", "Story", "Knowledge doc") if any(it["kind"] == k for it in items)]
+    types = [KIND_LABEL[k] for k in kinds]
+    pubs = [s for s in WORK if any(it["status"] == s for it in items)]
+    feats = sorted({it["where"] for it in items if it.get("where")}, key=str.lower)
+    dia_types = sorted({a["type"] for a in ASSETS if a["type"] and a["status"] != "Superseded"})
+    feat_sel = ('<label class="lib-fg" data-for="documents"><span class="lib-fl">Feature or topic</span><select data-f="feat" aria-label="Feature or topic"><option value="">Any</option>'
+                + "".join(f'<option value="{esc(f)}">{esc(f)}</option>' for f in feats) + "</select></label>") if feats else ""
+    filt = (chip_group("type", "Type", types, "documents") + feat_sel
+            + chip_group("pub", "Publication", pubs, "documents", {s: WORK[s][0] for s in WORK})
+            + chip_group("rev", "Review", ["review"], "documents", {"review": "May need review"})
+            + chip_group("type", "Type", dia_types, "diagrams", {t: t.replace("-", " ").capitalize() for t in dia_types}))
+    views = (("documents", "Documents"), ("diagrams", "Diagrams"), ("decisions", "Decisions"))
+    switch = "".join(f'<button type="button" data-v="{v}" aria-pressed="{"true" if v == "documents" else "false"}"{" class=\"on\"" if v == "documents" else ""}>{n}</button>' for v, n in views)
+    body = f"""<div class="page-h"><div><h1>Library</h1><p class="lead">Pages, epics and stories to reuse, diagrams from the sources, and the decisions made along the way.</p></div></div>
+<div class="toolbar lib-bar"><div class="chips" id="f-lib" role="group" aria-label="Library view">{switch}</div>
+<input type="search" id="lib-q" placeholder="Search the library…" aria-label="Search the library">
+<details class="lib-filter" id="lib-filter"><summary class="mini">Filter<span class="lib-fn" hidden></span></summary><div class="lib-fbody">{filt}</div></details>
+<button type="button" class="linkish small" id="lib-clear" hidden>Clear search and filters</button></div>
+<section class="lib-view" data-view="documents">{docs}</section>
+<section class="lib-view" data-view="diagrams" id="diagrams" hidden>{page_diagrams(built)}</section>
+<section class="lib-view" data-view="decisions" id="decisions" hidden>{page_decisions(built)}</section>
+<div class="empty lib-empty" id="lib-empty" role="status" hidden><p id="lib-why"></p><button type="button" class="act" id="lib-clear2">Clear search and filters</button></div>"""
+    return shell("Library", body, active="library", built=built, kind="library")
 
 
 def page_single(it, built):
     body = f"""<div class="crumbs"><a href="../library.html">Library</a><span>›</span><span>{esc(it["title"])}</span></div>
 <div class="tab-panel">{copy_bar("Copy page", it.get("file"))}<article class="doc">{render(it["md"])}</article></div>"""
-    return shell(it["title"], body, base="../", built=built, kind="document")
+    return shell(it["title"], body, base="../", active="library", built=built, kind="document")
 
 
 def search_index(features, work, items, entries):

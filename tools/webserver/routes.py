@@ -7,6 +7,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import edit_common
 import extra
 import growth
+import inbox_outcomes
 import jobs
 import json
 import pull
@@ -55,6 +56,13 @@ def inbox(b):   # a note, transcript or file dropped on the site: {"name", "text
     name = save_inbox(b)
     _log(f"Saved mantis/00_inbox/{name}")
     return 200, {"file": name, **jobs.status()}
+
+
+def inbox_outcome(b):   # {"action": "list"|"decide"|"undo"|"rule-add"|"rule-remove"|"stale-days", ...}: what happened to each inbox file (tools/inbox_outcomes.py)
+    out = inbox_outcomes.act(b)
+    if b.get("action") not in (None, "list"):
+        _log(f"Inbox: {b.get('action')} {', '.join(map(str, b.get('names') or [b.get('name') or b.get('pattern') or '']))[:120]}")
+    return 200, out
 
 
 def reopen_route(b):   # Undo of an automatic close: {"id"}
@@ -167,6 +175,7 @@ ROUTES = {
     "/api/focus-rank": Route(focus_rank_act, 5_000, errors=[((ValueError, LookupError, OSError, TypeError), 400, _plain)]),
     "/api/mapping": Route(mapping, 5_000, errors=[((ValueError, OSError, TypeError), 400, _short)]),
     "/api/inbox": Route(inbox, 21_000_000, too_large=(21_000_000, 413, "too large: 15 MB at most"), errors=[((ValueError, OSError, TypeError), 400, _short)]),
+    "/api/inbox-outcome": Route(inbox_outcome, 20_000, errors=[((ValueError, OSError, TypeError, KeyError), 400, _plain)]),
     "/api/reopen": Route(reopen_route, 21_000_000, too_large=(21_000_000, 413, "too large: 15 MB at most"), errors=[((ValueError, OSError, TypeError), 400, _short)]),
     "/api/filters": Route(filters, 20_000, errors=[((ValueError, OSError, TypeError), 400, _plain), ((Exception,), 502, _short)]),   # a Jira error while testing is a 502
     "/api/published": Route(published, 10_000, errors=[((ValueError, OSError), 400, _plain)]),

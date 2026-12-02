@@ -125,6 +125,13 @@ def problems(scope=None):
     return [r for r in status() if not r["state"].startswith("ok") and (scope is None or r["scope"] == scope)]
 
 
+def carried_acceptance(old, fp, verdict):
+    """An earlier written acceptance survives a re-scan only if the skill's files (fingerprint), the verdict and the scanner version are all unchanged; otherwise the owner must accept again."""
+    if old.get("accepted") and old.get("fingerprint") == fp and old.get("recommendation") == verdict and old.get("version") == VERSION:
+        return old["accepted"]
+    return None
+
+
 def run(names=None, everything=False):
     if not installed():
         sys.exit(f"SkillSpector is not installed. Run:\n  uv tool install --python 3.13 \"git+https://github.com/NVIDIA/SkillSpector.git@{PIN}\"")
@@ -136,7 +143,7 @@ def run(names=None, everything=False):
             continue
         res = scan(r["folder"])
         old = state.get(r["name"], {})
-        keep_accept = old.get("accepted") if old.get("fingerprint") == fingerprint(r["folder"]) and old.get("recommendation") == res["recommendation"] else None
+        keep_accept = carried_acceptance(old, fingerprint(r["folder"]), res["recommendation"])
         state[r["name"]] = {**res, "scope": r["scope"], "fingerprint": fingerprint(r["folder"]), "version": VERSION,
                             "scanned_at": datetime.now().isoformat(timespec="seconds"), **({"accepted": keep_accept} if keep_accept else {})}
         save(state)

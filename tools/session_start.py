@@ -30,7 +30,8 @@ try:   # what waits is processed by the next pull, which only the owner starts (
     import local_config
     _d = local_config.load().get("deferred_inbox", [])
     deferred = {str(x) for x in _d} if isinstance(_d, list) else set()   # deferred on purpose by the owner: not counted as waiting
-    other = [p.name for p in INBOX.iterdir() if p.is_file() and not p.name.startswith(("answers-", "edit-", ".")) and p.name not in deferred] if INBOX.exists() else []
+    import inbox_outcomes   # what the next pull reads: not dismissed, used as reference, snoozed or ignored files (read-only here)
+    other = [n for n in inbox_outcomes.waiting_names(write=False) if n not in deferred] if INBOX.exists() else []
     n = sum(len(re.findall(r"(?m)^## MANTIS-", p.read_text(encoding="utf-8"))) for p in answers)
     waiting = [f"{n} answer(s) to open questions" if answers else "", f"{len(edits)} page edit(s)" if edits else "",
                f"{len(other)} file(s)" if other else ""]
@@ -113,7 +114,7 @@ try:  # once a day: Claude prepares the owner's daily brief suggestions for the 
             meeting_today=any(schedule.next_date(m, today) == today for m in schedule.meetings()),
             review_due=any(r["state"] in ("review-overdue", "live-no-review") for r in readiness.scan()),
             away_soon=bool(away and (_d.fromisoformat(away["start"]) - today).days <= 7),
-            open_work=(any(t["status"] in ("todo", "blocked") for t in tasks_store.load()["tasks"])
+            open_work=(any(t["status"] in tasks_store.OPEN for t in tasks_store.load()["tasks"])
                        or any(f["status"] == "open" for g in followups.grouped().values() for f in g["items"])
                        or any(not s["done"] and people.is_owner(s["who"]) for s in steps.load())))
     if first_today and (not sug.exists() or _j.loads(sug.read_text(encoding="utf-8")).get("date") != _d.today().isoformat()) and _something_to_brief():
@@ -134,6 +135,14 @@ try:  # a recurring meeting today (its regular day or a moved one): prepare its 
                          "give the owner the bullets in your first reply. After the meeting, offer to save the takeaways.")
 except Exception as e:   # the hook must never fail
     notes.append(f"Today's meeting-brief check failed ({e}).")
+
+try:   # a drafting skill that fits this moment is suggested, never run: one line each, each at most once a day (tools/skill_suggest.py, docs/rules/workflow/drafting.md)
+    import skill_suggest
+    _s = skill_suggest.due()
+    if _s:
+        notes.append("Skill suggestions: offer each to the owner in one line and wait; do not run them. " + " ".join(f"{x['say']} (dismiss with: python tools/skill_suggest.py dismiss \"{x['key']}\")" for x in _s))
+except Exception as e:   # the hook must never fail
+    notes.append(f"Skill suggestions failed ({e}).")
 
 out ={"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": " ".join(notes)}} if notes else {}
 print(json.dumps(out))

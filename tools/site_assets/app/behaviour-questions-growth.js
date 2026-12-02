@@ -1,9 +1,8 @@
 /* v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader */
-function refreshCounts(){ const P=planData(), left=P.n-ST.done.size, N=$("#ringN");
-  if(N){ N.textContent=left?left:"✓"; N.classList.remove("bump"); void N.offsetWidth; N.classList.add("bump"); $("#ringL").textContent=ST.done.size?(left?"left":"all clear"):"planned"; }
+function refreshCounts(){ const P=planData(), left=P.n-ST.done.size;
   $$("#plan .grp").forEach(g=>{ const gr=P.gs[+g.dataset.g]; if(!gr) return; const live=gr.items.filter(x=>!ST.done.has(x.k)), c=g.querySelector(".cnt"); c.textContent=live.length||"Clear"; c.classList.toggle("ok",!live.length);
     const late=live.filter(x=>x.due&&x.due<REAL.today).length, s=g.querySelector(".gh .stk"); if(s){ if(late) s.lastChild.textContent=late+" late"; else s.remove(); }
-    if(!live.length&&!g.dataset.leaving){ g.dataset.leaving="1"; setTimeout(()=>{ const cur=planData().gs[+g.dataset.g]; if(cur&&cur.items.some(x=>!ST.done.has(x.k))){ delete g.dataset.leaving; return; } collapse(g,()=>{ g.remove(); if(ST.openName===gr.name) ST.openName=null; lightRing(null); autoOpen(); ensureAllDone(); }); },1100); } });
+    if(!live.length&&!g.dataset.leaving){ g.dataset.leaving="1"; setTimeout(()=>{ const cur=planData().gs[+g.dataset.g]; if(cur&&cur.items.some(x=>!ST.done.has(x.k))){ delete g.dataset.leaving; return; } collapse(g,()=>{ g.remove(); if(ST.openName===gr.name) ST.openName=null; autoOpen(); ensureAllDone(); }); },1100); } });
   const plan=$("#plan"); if(plan) plan.classList.toggle("clear",left===0&&P.n>0); }
 
 /* ranking */
@@ -33,7 +32,12 @@ function sheet(title,text,note){ layer.innerHTML=`<div class="scrim"></div><div 
 const NOTE="This is exactly what will be copied. Edit it if you like. Mantis does not send it.";
 
 /* growth */
-const gTabsHtml=()=>{ const L=gLists(); return [["Proposed",L.prop.length],["In progress",L.prog.length],["Done",L.done.length],["Hidden",L.hidden]].map(([n,c])=>`<button data-gv="${n}" aria-pressed="${ST.gv===n}">${n}<span class="m">${c}</span></button>`).join(""); };
+/* Two views: My record (what you accepted: in progress, done) is the default; Suggestions (Mantis's proposals, and the ones set aside) are optional review, with no count to clear. */
+const gInSuggestions=()=>ST.gv==="Proposed"||ST.gv==="Hidden";
+const gTabsHtml=()=>{ const L=gLists(), sug=gInSuggestions(), subs=sug?[["Proposed","Proposed",L.prop.length],["Hidden","Set aside",L.hidden]]:[["In progress","In progress",L.prog.length],["Done","Done",L.done.length]];
+  return `<div class="seg" role="group" aria-label="Growth view"><button type="button" data-act="growth-view" data-v="record" aria-pressed="${!sug}">My record</button><button type="button" data-act="growth-view" data-v="suggestions" aria-pressed="${sug}">Suggestions</button></div><div class="seg gsub" role="group" aria-label="${sug?"Suggestions":"My record"}">${subs.map(([v,n,c])=>`<button type="button" data-gv="${v}" aria-pressed="${ST.gv===v}">${n}<span class="m">${c}</span></button>`).join("")}</div>`; };
+UI.action("growth-view",el=>{ ST.gv=el.dataset.v==="record"?"Done":"Proposed"; refreshG(); });
+UI.action("growth-open-add",()=>{ drawer("Add entry",'<div id="gform">'+gFormHtml()+'</div>'); const t=$("#gtitle"); if(t) t.focus(); });
 function refreshG(){ const t=$("#gtabs"); if(t) t.innerHTML=gTabsHtml(); const gl=$("#glist"); if(gl){ gl.classList.remove("swap"); void gl.offsetWidth; gl.classList.add("swap"); gl.innerHTML=gListHtml(); } const h=$("#ghead"); if(h) h.innerHTML=gHead(); }
 function readForm(){ const t=$("#gtitle"), w=$("#gwhy"); if(t) ST.gform.title=t.value; if(w) ST.gform.why=w.value; }
 function renderForm(){ readForm(); $("#gform").innerHTML=gFormHtml(); if(ST.gform.title) $("#gtitle").value=ST.gform.title; if(ST.gform.why) $("#gwhy").value=ST.gform.why; }
@@ -43,8 +47,8 @@ document.addEventListener("click",e=>{ const t=e.target; let b;
   if(b=t.closest("[data-ps]")){ const o=b.dataset.ps; if(o==="reset"){ ST.manual=null; ST.sort="mantis"; } else ST.sort=o; $$(".pop").forEach(p=>p.remove()); rerenderPlan(); return; }
   if(b=t.closest("[data-showover]")){ const rows=$$("#plan .trow[data-over='1']:not(.done)"); if(!rows.length) return; const g=rows[0].closest(".grp"); if(g&&!g.classList.contains("open")) g.querySelector(".gh").click();
     setTimeout(()=>{ rows[0].scrollIntoView({block:"center",behavior:"smooth"}); rows.forEach(r=>{ r.classList.add("flash"); setTimeout(()=>r.classList.remove("flash"),1900); }); },280); return; }
-  if(b=t.closest("[data-who]")){ QF.who=b.dataset.who; QF.feat="All features"; QF.pri="Any priority"; ST.qGroup="Who"; if(location.hash==="#questions") show("questions"); else location.hash="questions"; return; }
-  if(b=t.closest("[data-qfeat]")){ QF.feat=b.dataset.qfeat; QF.who="Anyone"; QF.pri="Any priority"; ST.qGroup="Who"; location.hash="questions"; return; }
+  if(b=t.closest("[data-who]")){ QF.who=b.dataset.who; QF.feat="All features"; QF.pri="Any priority"; ST.qGroup="Who"; ST.qOwn="all"; ST.qSearch=""; if(location.hash==="#questions") show("questions"); else location.hash="questions"; return; }
+  if(b=t.closest("[data-qfeat]")){ QF.feat=b.dataset.qfeat; QF.who="Anyone"; QF.pri="Any priority"; ST.qGroup="Who"; ST.qOwn="all"; ST.qSearch=""; location.hash="questions"; return; }
   if(b=t.closest("[data-chase]")){ const n=b.dataset.chase; sheet("Chase message for "+n.split(" ")[0],chaseText(n),NOTE); return; }
   if(b=t.closest("[data-qchase]")){ const n=b.dataset.qchase; sheet("Message for "+n.split(" ")[0],`Hi ${n.split(" ")[0]},\n\nA few questions when you have a minute:\n${qFilter().filter(q=>q.who===n).map(q=>"• "+q.q).join("\n")}\n\nThanks,`,NOTE); return; }
   if(b=t.closest("[data-sheetcopy]")){ navigator.clipboard&&navigator.clipboard.writeText($("#stext").value).catch(()=>{}); close(); toast("Message copied"); return; }
@@ -59,6 +63,4 @@ document.addEventListener("click",e=>{ const t=e.target; let b;
   if(b=t.closest("[data-gk]")){ readForm(); ST.gform.kind=b.dataset.gk; $$("[data-gk]").forEach(x=>x.setAttribute("aria-pressed",x===b)); renderForm(); $$("[data-gk]").forEach(x=>x.setAttribute("aria-pressed",x.dataset.gk===ST.gform.kind)); return; }
   if(b=t.closest("[data-garea]")){ const a=b.dataset.garea, on=!ST.gform.areas.has(a); on?ST.gform.areas.add(a):ST.gform.areas.delete(a); b.classList.toggle("on",on); return; }
   if(b=t.closest("[data-gwhen]")){ ST.gform.when=b.dataset.gwhen; $$("[data-gwhen]").forEach(x=>x.classList.toggle("on",x===b)); return; }
-  if(b=t.closest("[data-ft]")){ ST.ft=b.dataset.ft; const fb=$("#fbody"); fb.innerHTML=ftabHtml(); return; }
-  if(b=t.closest("[data-st]")){ ST.st=+b.dataset.st; $$("[data-st]").forEach(x=>x.setAttribute("aria-pressed",x===b)); const r=$("#reader"); r.classList.remove("swap"); void r.offsetWidth; r.classList.add("swap"); r.innerHTML=readerHtml(FITEMS()[ST.st]); return; }
 });

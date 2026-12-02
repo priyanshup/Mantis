@@ -1,63 +1,111 @@
-/* header.css: the page header (brand, tabs, search, icons) shared by the app and the content pages. Colours come from theme.json; layout is the app's.
-   Links in the tab strip are styled like its buttons, so the app can render buttons and a content page can render plain links. */
-.top { position:sticky; top:0; z-index:20; background:var(--bg); transition:background-color .5s; }
-.top::after { content:""; position:absolute; left:0; right:0; bottom:0; height:2px; background:linear-gradient(90deg,transparent,var(--accent),transparent) no-repeat; background-size:30% 100%; animation:sweep 1.4s var(--ease) 1 forwards; }
-.top-in { max-width:1240px; margin:0 auto; padding:0 24px; height:64px; display:flex; align-items:center; }
-.brand { display:flex; align-items:center; gap:10px; font-family:var(--display); font-weight:700; font-size:18px; letter-spacing:-.02em; }
-.brand img { width:30px; height:30px; }
-nav { position:relative; display:flex; gap:4px; overflow-x:auto; scrollbar-width:none; flex:0 1 auto; min-width:0; }
-nav::-webkit-scrollbar { display:none; }
-nav button, nav a { display:inline-flex; align-items:center; text-decoration:none; height:44px; font-family:var(--display); font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); white-space:nowrap; transition:color .15s; }
-nav button:hover, nav a:hover, nav button[aria-current="page"], nav a[aria-current="page"] { color:var(--ink); }
-nav .n { font-family:var(--mono); font-size:12px; color:var(--faint); margin-left:6px; letter-spacing:0; }
-.find { display:flex; align-items:center; gap:10px; height:40px; padding:0 8px 0 14px; border-radius:999px; background:var(--fill); color:var(--muted); transition:background .2s; margin-right:6px; }
-.find:hover { background:var(--fill-2); color:var(--ink); }
-.find svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; }
-.find span { font-size:14px; min-width:92px; text-align:left; }
-.find kbd { font-family:var(--mono); font-size:12px; padding:3px 8px; border-radius:999px; background:var(--surface); color:var(--faint); }
-.ic svg { stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; width:19px; height:19px; }
-@media (max-width:640px) { .top-in { padding:0 12px; gap:8px; height:56px; } }
-@media (max-width:640px) { .brand span, .find span, .find kbd { display:none; } }
-@media (max-width:640px) { .find { padding:0; width:44px; height:44px; justify-content:center; margin:0; } }
-@media (max-width:1240px) { .find span { display:none; min-width:0; } }
-@media (max-width:1240px) { .find { padding:0 8px 0 12px; } }
-@media (max-width:1060px) { .find kbd { display:none; } }
-@media (max-width:1060px) { .find { width:40px; padding:0; justify-content:center; } }
-.top-in { gap:14px; }
-.tools { display:flex; align-items:center; gap:0; flex:none; margin-left:auto; }
-nav.fade { mask-image:linear-gradient(90deg,var(--black) calc(100% - 28px),transparent); -webkit-mask-image:linear-gradient(90deg,var(--black) calc(100% - 28px),transparent); }
-@media (max-width:1180px) { nav button, nav a { padding:0 9px; letter-spacing:.06em; } }
-@media (max-width:1180px) { .brand span { display:none; } }
-.ic { position:relative; }
-.badge { position:absolute; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--accent); color:var(--fixed-ink); font-size:10.5px; font-weight:700; display:grid; place-items:center; animation:stkin .5s var(--spring); top:3px; right:1px; }
-.kn { font-family:var(--mono); font-size:12px; color:var(--faint); padding:2px 8px; border-radius:8px; border:1px solid var(--line); }
-nav button, nav a { padding:0 12px; }
-@media (max-width:1320px) { .brand span { display:none; } }
-@media (max-width:1320px) { nav button, nav a { padding:0 10px; letter-spacing:.06em; } }
-@media (max-width:1060px) { nav button, nav a { padding:0 8px; font-size:11.5px; } }
-@media (max-width:1060px) { nav .n { display:none; } }
-.brand { color:inherit; text-decoration:none; }
-.brand:hover { text-decoration:none; }
-.brand img { transition:transform .35s var(--glide), filter .35s var(--glide); }
-.brand:hover img, .brand:focus-visible img { transform:translateY(-1px) scale(1.05); filter:drop-shadow(0 4px 8px color-mix(in srgb, var(--accent) 45%, transparent)); }
-.find, .kn { border-radius:8px; }
-.top.scrolled { box-shadow:0 1px 0 var(--line); }
-.top.run::after { animation:sweep 1.05s var(--ease) infinite; }
-.top-in { transition:height .35s var(--glide); }
-.top.scrolled .top-in { height:64px; }
-.brand span { transition:opacity .3s,max-width .35s var(--glide); max-width:90px; overflow:hidden; white-space:nowrap; }
-.top.scrolled .brand span { opacity:1; max-width:90px; }
-.ic { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); border: 0; background: none; cursor: pointer; transition: background .15s, color .15s; }
-.ic:hover { background: var(--fill); color: var(--ink); }
-.burger { display: none; }
-.menu { position: fixed; left: 0; right: 0; top: 64px; z-index: 19; background: var(--bg); box-shadow: 0 24px 40px -24px color-mix(in srgb, var(--black) 40%, transparent), 0 1px 0 var(--line); padding: 6px 16px 14px; animation: v3menu .3s var(--glide); }
-.menu a, .menu button { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0 4px; border: 0; border-top: 1px solid var(--line); background: none; font-family: var(--display); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); text-align: left; cursor: pointer; text-decoration: none; }
-.menu > :first-child { border-top: 0; }
-.menu .on { color: var(--accent-text); }
-@media (max-width: 760px) { nav#nav { display: none; } }
-@media (max-width: 760px) { .burger { display: grid; } }
-@media (max-width: 760px) { .tools #b-people, .tools #b-lib { display: none; } }
-@media (max-width: 640px) { .menu { top: 56px; } }
-@keyframes sweep { from { background-position:-40% 0; } to { background-position:140% 0; } }
-@keyframes stkin { from { opacity:0; transform:scale(.6) rotate(-14deg); } }
-@keyframes v3menu { from { opacity: 0; transform: translateY(-8px); } }
+/* header.css: the shared shell of the app and the content pages (tools/site_chrome.py writes the markup). Design 05, 2026-12-02.
+   Wide screens: a labelled navigation column (Work, Reference, Manage) and a white top bar with Search, Capture, Inbox and one utility menu.
+   Narrow screens: the same destinations, grouped the same way, in the menu the burger opens. Colours and sizes are tokens from theme.json; no glass. */
+:root { --appnav-w: 224px; --top-h: 56px; }
+body { min-width: 0; }
+
+/* ---- the top bar ---- */
+.top { position: sticky; top: 0; z-index: 20; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+.top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat; background-size: 30% 100%; background-position: 140% 0; opacity: 0; }
+.top.run::after { opacity: 1; animation: sweep 1.05s ease-in-out infinite; }   /* only while something is loading or running */
+.top-in { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: var(--top-h); display: flex; align-items: center; gap: 12px; }
+.tools { display: flex; align-items: center; gap: 8px; flex: none; margin-left: auto; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -.01em; color: var(--ink); text-decoration: none; }
+.brand img { width: 26px; height: 26px; border-radius: 5px; }
+.brand:hover { text-decoration: none; }
+.brand-top { display: none; }
+
+.find { display: flex; align-items: center; gap: 10px; flex: 0 1 380px; min-width: 0; height: 40px; padding: 0 8px 0 12px; border-radius: var(--r-sm); background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctl-line); color: var(--muted); border: 0; cursor: pointer; text-align: left; transition: background .12s; }
+.find:hover { background: var(--fill); color: var(--ink); }
+.find-i svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; display: block; }
+.find-t { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.find kbd { font-family: var(--font); font-size: 12px; padding: 2px 7px; border-radius: var(--r-tag); background: var(--fill); color: var(--muted); }
+
+.tools .cap { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; text-transform: none; letter-spacing: 0; font-family: var(--font); }
+.tools .cap svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+.ic { position: relative; width: 40px; height: 40px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); border: 0; background: none; cursor: pointer; transition: background .12s, color .12s; list-style: none; }
+.ic::-webkit-details-marker { display: none; }
+.ic:hover, details[open] > .ic { background: var(--fill); color: var(--ink); }
+.ic svg { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; width: 19px; height: 19px; }
+/* Scoped to the header: a content page has its own small ".badge" (pages/css/common.css) that would otherwise turn this one into plain text. */
+.top .badge { position: absolute; min-width: 17px; height: 17px; padding: 0 4px; margin: 0; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: normal; display: grid; place-items: center; top: 3px; right: 1px; }
+.top .badge[hidden] { display: none; }
+.kn { font-family: var(--font); font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: var(--r-xs); border: 1px solid var(--line); }
+
+/* the utility menu: theme, shortcuts and system health, one small place */
+.util { position: relative; }
+.util::details-content { opacity: 0; transition: opacity var(--dur-1) var(--ease-exit), content-visibility var(--dur-1) allow-discrete; }
+.util[open]::details-content { opacity: 1; }   /* the settings menu fades out when it closes (browsers without ::details-content close it at once) */
+.utilmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 6px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--clay-pop); animation: menuin var(--dur-1) var(--ease-std); }
+.urow, .uitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; background: none; border-radius: var(--r-xs); color: var(--ink); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
+.uitem:hover { background: var(--fill); }
+
+/* ---- the navigation column (wide screens) ---- */
+.appnav { display: none; }
+/* Group headings are labels, not options: small, muted, tracked capitals with room above them, never hoverable. Destinations are larger, in full ink, with an icon. */
+.nl { margin: 0; padding: 16px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: default; user-select: none; }
+.ng:first-child .nl, .menu section:first-child .nl { padding-top: 4px; }
+.ng + .ng { margin-top: 10px; border-top: 1px solid var(--line); }
+.ng a, .menu a { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
+.ng a { position: relative; min-height: 38px; padding: 0 10px; margin: 2px 0; border-radius: var(--r-sm); font-size: 14.5px; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
+.ni { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--muted); transition: color var(--dur-1) var(--ease-std); }
+.ni svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.nt { flex: 1; min-width: 0; }
+.ng a:hover, .menu a:hover { background: var(--fill); }
+.ng a:hover .ni, .menu a:hover .ni { color: var(--ink); }
+.ng a:focus-visible, .menu a:focus-visible, .uitem:focus-visible, .urow:focus-visible, .navtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ng a[aria-current="page"], .menu a.on, .menu a[aria-current="page"] { background: var(--selected); color: var(--ink); font-weight: 650; }
+.ng a[aria-current="page"] .ni, .menu a.on .ni, .menu a[aria-current="page"] .ni { color: var(--accent-text); }
+.ng a::before, .menu a::before { content: ""; position: absolute; left: 0; top: 7px; bottom: 7px; width: 3px; border-radius: 3px; background: var(--accent); transform: scaleY(0); transition: transform var(--dur-2) var(--ease-std); }
+.ng a[aria-current="page"]::before, .menu a.on::before, .menu a[aria-current="page"]::before { transform: scaleY(1); }
+.n { font-family: var(--font); font-size: 12px; color: var(--muted); }
+.navtoggle { display: flex; align-items: center; gap: 11px; margin-top: auto; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
+.navtoggle:hover { background: var(--fill); color: var(--ink); }
+.navtoggle .nt { text-align: left; }
+.navtoggle svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.navtoggle svg + svg, .navtoggle[aria-pressed="true"] svg:first-of-type { display: none; }
+.navtoggle[aria-pressed="true"] svg + svg { display: block; }
+
+@media (min-width: 960px) {
+  body { padding-left: var(--appnav-w); }
+  .appnav { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 21; left: 0; top: 0; bottom: 0; width: var(--appnav-w); padding: 14px 12px; overflow-y: auto; background: var(--surface-2); box-shadow: 1px 0 0 var(--line); }
+  .appnav .brand { padding: 4px 8px 12px; }
+  .burger, .menu { display: none !important; }
+  /* collapsed: an icon rail. The labels stay in the page for screen readers and become tooltips. */
+  html[data-nav="collapsed"] { --appnav-w: 68px; }
+  html[data-nav="collapsed"] .appnav { padding: 14px 10px; }
+  html[data-nav="collapsed"] .appnav .nt, html[data-nav="collapsed"] .appnav .nl, html[data-nav="collapsed"] .appnav .brand span { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html[data-nav="collapsed"] .appnav .brand { justify-content: center; padding: 4px 0 12px; }
+  html[data-nav="collapsed"] .appnav .ng a, html[data-nav="collapsed"] .appnav .navtoggle { justify-content: center; padding: 0; }
+  html[data-nav="collapsed"] .appnav .ng + .ng { margin-top: 8px; padding-top: 4px; }
+  html[data-nav="collapsed"] .appnav .n { display: none; }
+}
+@media (max-width: 959px) {
+  .burger { display: grid; }
+  .brand-top { display: flex; }
+  .brand-top span { display: none; }
+  .navtoggle { display: none; }
+}
+
+/* ---- the narrow menu: the same groups, labelled ---- */
+.menu { position: fixed; left: 0; right: 0; top: var(--top-h); z-index: 19; max-height: calc(100dvh - var(--top-h)); overflow-y: auto; overscroll-behavior: contain; background: var(--surface-2); box-shadow: var(--clay-pop); padding: 4px 12px 16px; animation: menuin var(--dur-2) var(--ease-std); transition: opacity var(--dur-1) var(--ease-exit), display var(--dur-1) allow-discrete; }
+.menu[hidden] { display: none; opacity: 0; pointer-events: none; }   /* it fades out before it goes; focus has already moved back to the burger */
+.menu .nl { padding: 16px 10px 4px; }
+.menu a { position: relative; min-height: 44px; padding: 0 10px; border-radius: var(--r-sm); font-size: 16px; transition: background-color var(--dur-1) var(--ease-std); }
+
+@media (max-width: 640px) {
+  .top-in { padding: 0 12px; gap: 8px; }
+  .find { flex: 1 1 auto; }
+  .find kbd, .tools .cap span { display: none; }
+  .tools .cap { width: 40px; padding: 0; justify-content: center; }
+}
+@media (max-width: 420px) { .brand-top { display: none; } .tools { gap: 4px; } }
+@media (prefers-reduced-motion: reduce) { .utilmenu, .menu, .top.run::after { animation: none; } }
+@keyframes sweep { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+@keyframes menuin { from { opacity: 0; transform: translateY(-4px); } }
+
+/* a quiet mark on the settings button, and a count on System health, when something actionable is waiting */
+.uflag { margin-left: 8px; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: var(--r-tag); box-shadow: inset 0 0 0 1px var(--ink-2); }
+.uflag[hidden] { display: none; }
+.util > summary.has-alert::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--p1); box-shadow: 0 0 0 2px var(--surface); }

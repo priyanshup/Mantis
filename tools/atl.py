@@ -20,13 +20,15 @@
     python tools/atl.py summary                       the counts from the last compare and sync-jira
 
 Keys: mantis/config/.env. Filters, saved queries and fields: mantis/config/atlassian.json. Output:
-mantis/mirror/ (see atl_store.py); reports in mantis/mirror/reports/. Nothing here writes to Jira or
+mantis/mirror/ (see atlassian/atl_store.py); reports in mantis/mirror/reports/. Nothing here writes to Jira or
 Confluence. These are the bulk and one-off reads; the everyday "what changed" is tools/pull.py.
 """
 import datetime, json, sys
 import noconsole; noconsole.install()   # no console windows from background work (tools/noconsole.py)
 
-import atl_client, atl_compare, atl_confluence, atl_jira, atl_media, atl_store, atl_updates
+from atlassian import atl_client, atl_store, atl_updates
+from atlassian import atl_compare, atl_confluence, atl_jira
+from atlassian import atl_media
 
 sys.dont_write_bytecode = True
 TODAY = datetime.date.today().isoformat()
@@ -424,7 +426,7 @@ def cmd_backfill_ids(args):
 
 
 def cmd_frontier(_):
-    import atl_crawl
+    from atlassian import atl_crawl
     tried = atl_crawl.load_tried(atl_store)
     todo = atl_crawl.frontier(atl_store.load_index("jira"), atl_store.load_index("confluence"), tried)
     for pid, n in todo[:30]:
@@ -433,7 +435,7 @@ def cmd_frontier(_):
 
 
 def cmd_crawl(args):
-    import atl_crawl
+    from atlassian import atl_crawl
     limit = int(args[args.index("--max") + 1]) if "--max" in args else 10
     todo = atl_crawl.frontier(atl_store.load_index("jira"), atl_store.load_index("confluence"), atl_crawl.load_tried(atl_store))
     if not todo:
@@ -445,7 +447,7 @@ def cmd_crawl(args):
 
 
 def cmd_rules(_):
-    import atl_rules
+    from atlassian import atl_rules
     findings, text = atl_rules.run(atl_store.MIRROR)
     atl_store.write("reports/ticket-rules.md", text)
     for rule in ("no-criteria", "no-parent", "closed-with-open-children"):

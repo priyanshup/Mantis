@@ -5,6 +5,7 @@ import http.server, json, threading, unittest, urllib.error, urllib.request
 from unittest import mock
 
 from webserver import handler, routes
+from webserver.config import PORT   # the site's configured port: the handler accepts an Origin only on it, so the tests take it from the same place
 
 
 def post(path, body):
@@ -104,7 +105,7 @@ class Statuses(unittest.TestCase):
 class Table(unittest.TestCase):
     def test_the_site_can_post_to_exactly_these_routes(self):
         self.assertEqual(sorted(routes.ROUTES), sorted(["/api/answers", "/api/edits", "/api/focus", "/api/tasks", "/api/jobs", "/api/followups", "/api/deadlines", "/api/schedule",
-                                                         "/api/published", "/api/filters", "/api/inbox", "/api/reopen", "/api/mapping", "/api/growth", "/api/focus-rank", "/api/pull-fetch", "/api/pull-apply", "/api/pull-undo"]))
+                                                         "/api/published", "/api/filters", "/api/inbox", "/api/inbox-outcome", "/api/reopen", "/api/mapping", "/api/growth", "/api/focus-rank", "/api/pull-fetch", "/api/pull-apply", "/api/pull-undo"]))
 
     def test_every_route_has_a_size_limit_and_a_larger_refusal_never_exceeds_it(self):
         for path, r in routes.ROUTES.items():
@@ -126,7 +127,7 @@ class Handler(unittest.TestCase):
         cls.server.shutdown()
         cls.server.server_close()
 
-    def send(self, path, body, origin="http://localhost:8000", raw=None):
+    def send(self, path, body, origin=f"http://localhost:{PORT}", raw=None):
         req = urllib.request.Request(self.url + path, data=raw if raw is not None else json.dumps(body).encode("utf-8"), method="POST",
                                      headers={"Content-Type": "application/json", **({"Origin": origin} if origin else {})})
         try:
@@ -142,6 +143,53 @@ class Handler(unittest.TestCase):
         self.assertEqual(self.send("/api/jobs", {"type": "rebuild"}, origin="https://evil.example")[0], 403)
         self.assertEqual(self.send("/api/jobs", {"type": "rebuild"}, origin="")[0], 403)
 
+    def raw_request(self, method, path, host, origin=f"http://localhost:{PORT}"):
+        import http.client
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
+        conn.putrequest(method, path, skip_host=True)
+        if host is not None:
+            conn.putheader("Host", host)
+        if method == "POST":
+            conn.putheader("Origin", origin)
+            conn.putheader("Content-Type", "application/json")
+            conn.putheader("Content-Length", "2")
+        conn.endheaders(b"{}" if method == "POST" else None)
+        r = conn.getresponse()
+        out = (r.status, r.read())
+        conn.close()
+        return out
+
+    def test_a_request_with_a_foreign_or_missing_host_is_refused_before_anything_is_served(self):
+        port = self.server.server_address[1]
+        for host in ("evil.example", f"evil.example:{port}", f"localhost.evil.example:{port}", f"127.0.0.1:{port + 1}", None):
+            for method, path in (("GET", "/api/jobs"), ("GET", "/"), ("HEAD", "/"), ("POST", "/api/jobs")):
+                status, body = self.raw_request(method, path, host)
+                self.assertEqual(status, 403, (host, method, path))
+                if method != "HEAD":
+                    self.assertIn(b"unexpected Host header", body)
+
+    def test_the_local_names_on_the_servers_own_port_are_served(self):
+        port = self.server.server_address[1]
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}", f"LOCALHOST:{port}", f"[::1]:{port}"):
+            self.assertEqual(self.raw_request("GET", "/api/jobs", host)[0], 200, host)
+
+    def test_the_archive_of_done_tasks_is_readable_and_read_only(self):
+        port = self.server.server_address[1]
+        rows = [{"id": "x1", "title": "Old", "done_at": "2026-11-30", "archived": "2026-12-01", "group": "", "comments": [{"text": "private"}]}]
+        with mock.patch.object(routes.tasks_store, "archived", mock.Mock(return_value=rows)):
+            status, body = self.raw_request("GET", "/api/tasks/archive", f"127.0.0.1:{port}")
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["archived"], [{"id": "x1", "title": "Old", "done_at": "2026-11-30", "archived": "2026-12-01", "group": ""}])   # only what the board shows
+            self.assertEqual(self.raw_request("POST", "/api/tasks/archive", f"127.0.0.1:{port}")[0], 403)   # not a write route
+
+    def test_the_origin_check_still_applies_when_the_host_is_right(self):
+        port = self.server.server_address[1]
+        self.assertEqual(self.raw_request("POST", "/api/jobs", f"127.0.0.1:{port}", origin="https://evil.example")[0], 403)
+
+    def test_an_origin_on_any_port_but_the_configured_one_is_refused(self):
+        self.assertEqual(self.send("/api/jobs", {"type": "rebuild"}, origin=f"http://localhost:{PORT + 1}")[0], 403)
+        self.assertEqual(self.send("/api/jobs", {"type": "format-disk"}, origin=f"http://127.0.0.1:{PORT}")[0], 400)   # the other local name on the right port is allowed
+
     def test_a_post_to_a_path_that_is_not_a_route_is_refused(self):
         self.assertEqual(self.send("/api/delete-everything", {})[0], 403)
 
@@ -153,7 +201,7 @@ class Handler(unittest.TestCase):
         import http.client
         conn = http.client.HTTPConnection("127.0.0.1", self.server.server_address[1], timeout=10)
         conn.putrequest("POST", "/api/answers")   # announce 3 MB but send none: the answer must come before any body is read, with no race on a half-sent upload
-        for k, v in (("Origin", "http://localhost:8000"), ("Content-Type", "application/json"), ("Content-Length", "3000000")):
+        for k, v in (("Origin", f"http://localhost:{PORT}"), ("Content-Type", "application/json"), ("Content-Length", "3000000")):
             conn.putheader(k, v)
         conn.endheaders()
         r = conn.getresponse()

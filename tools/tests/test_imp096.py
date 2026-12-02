@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 DOC = "MANTIS" + "-DOC-"   # built from parts so the test text holds no real-looking knowledge id
-import atl_compare as ac
+from atlassian import atl_compare as ac
 import frontmatter
 
 
@@ -133,7 +133,7 @@ class PullQueue(unittest.TestCase):
     HIT = [{"id": "555", "title": "Customer groups", "version": {"number": 3}}]
 
     def run_pull(self, ours, digests=None):
-        import atl_updates as au
+        from atlassian import atl_updates as au
         fetched = []
         def fake_fetch(c, pid):
             fetched.append(pid)

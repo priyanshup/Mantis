@@ -1,7 +1,7 @@
 /* reserve.css: rules for classes no page of the current data writes; kept for data-dependent output (unusedcss.py prunes what is truly dead).
    Every rule starts with /*@n*/, its place in the cascade. The build merges a page type's modules by n, so rules keep the order they had in one file.
    A new rule needs no number: it takes the place after the rule above it. */
-/*@18*/ .warn-text { color: var(--ref); font-weight: 600; }
+/*@18*/ .warn-text { color: var(--ink-2); font-weight: 600; }
 /*@82*/ .s-disc { background: var(--disc-bg); color: var(--disc); }
 /*@83*/ .s-ref { background: var(--ref-bg); color: var(--ref); }
 /*@84*/ .s-build { background: var(--build-bg); color: var(--build); }
@@ -15,7 +15,7 @@
 /*@241*/ .answer-form { display: flex; flex-direction: column; gap: 8px; }
 /*@243*/ .verdict button { font-size: 13px; }
 /*@244*/ .answer-sent { margin: 0; color: var(--leaf); font-weight: 600; }
-/*@245*/ .answer-bar { position: sticky; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 12px; margin: 22px auto 0; width: fit-content; max-width: 100%; padding: 8px 8px 8px 20px; backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); box-shadow: var(--shadow-pop); background: var(--ink); color: var(--bg); border-radius: 12px; }
+/*@245*/ .answer-bar { position: sticky; bottom: 18px; z-index: 30; display: flex; align-items: center; gap: 12px; margin: 22px auto 0; width: fit-content; max-width: 100%; padding: 8px 8px 8px 20px; box-shadow: var(--shadow-pop); background: var(--ink); color: var(--bg); border-radius: 12px; }
 /*@246*/ .answer-bar .btn:disabled { opacity: .5; cursor: default; }
 /*@247*/ .answer-discard { align-self: flex-start; font-size: 13px; padding: 5px 12px; }
 /*@256*/ .sug { border-radius: var(--radius-sm); padding: 8px 12px; margin: 6px 0; background: var(--fill); }
@@ -48,7 +48,7 @@
 /*@583*/ .hist[open] > summary { margin-bottom: 10px; }
 /*@587*/ @media (max-width: 640px) { .f-row { flex-wrap: wrap; row-gap: 6px; } }
 /*@588*/ @media (max-width: 640px) { .f-main { flex-basis: calc(100% - 70px); } }
-/*@615*/ .warn-text { color: var(--ref); font-weight: 500; }
+/*@615*/ .warn-text { color: var(--ink-2); font-weight: 600; }
 /*@689*/ .blk { min-width: 0; }
 /*@723*/ .mi { display: grid; grid-template-columns: 48px 1fr; gap: 2px 14px; padding: 14px; border-radius: 12px; border: 1px solid transparent; color: var(--ink); background: none; text-align: left; width: 100%; }
 /*@724*/ .mi:hover { background: var(--fill); text-decoration: none; }
@@ -61,10 +61,10 @@
 /*@760*/ .st-live::before { background: var(--done); }
 /*@761*/ .f-q { width: 100px; text-align: right; }
 /*@762*/ .f-sum { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/*@775*/ .meta-line a.warn-text { color: var(--ref); }
+/*@775*/ .meta-line a.warn-text { color: var(--ink-2); }
 /*@797*/ .answer .verdict { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; background: none; padding: 0; }
 /*@798*/ .answer .verdict button { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px 12px; font-family: var(--font-display); font-weight: 750; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); box-shadow: none; }
-/*@799*/ .answer .verdict button.on { background: var(--accent); border-color: var(--edge); box-shadow: 0 2px 0 var(--edge); color: var(--fixed-ink); }
+/*@799*/ .answer .verdict button.on { background: var(--accent); border-color: var(--edge); box-shadow: 0 2px 0 var(--edge); color: var(--accent-ink); }
 /*@808*/ .fold { border-top: 1px solid var(--line); }
 /*@809*/ .fold > summary { display: flex; justify-content: space-between; align-items: center; padding: 16px 4px; }
 /*@810*/ .fold > summary h2 { margin: 0; }
@@ -81,10 +81,7 @@
 /*@854*/ .all-row:hover .row-acts, .all-row:focus-within .row-acts { opacity: 1; }
 /*@855*/ .row-acts .act.on { background: none; border-color: var(--ink); color: var(--ink); }
 /*@857*/ .f-q { white-space: nowrap; }
-/*@862*/ .rd-t { font-weight: 600; line-height: 1.35; }
-/*@863*/ .rd-s { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-/*@886*/ @media (max-width: 900px) { }
-/*@887*/ @media (max-width: 900px) { .all-row .st, .all-row .f-q { display: none; } }
+/*@862*/ /*@863*/ /*@886*/ /*@887*/ @media (max-width: 900px) { .all-row .st, .all-row .f-q { display: none; } }
 /*@888*/ @media (max-width: 900px) { .row-acts { opacity: 1; } }
 /*@889*/ @media (max-width: 700px) { .all-row { grid-template-columns: minmax(0, 1fr); } }
 /*@890*/ @media (max-width: 700px) { .row-acts { justify-content: flex-start; } }
@@ -162,6 +159,6 @@
 /*@1085*/ .g-bar { position: sticky; bottom: 12px; z-index: 5; display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 8px 14px 8px 18px; border-radius: 12px; background: var(--ink); color: var(--bg); box-shadow: 0 14px 30px -16px color-mix(in srgb, var(--black) 50%, transparent); animation: v3row .35s var(--glide); }
 /*@1086*/ .g-bar[hidden] { display: none; }
 /*@1087*/ .g-bar span { flex: 1; font-size: 14px; }
-/*@1088*/ .g-bar .mini.on { background: var(--accent); color: var(--fixed-ink); border-color: transparent; }
+/*@1088*/ .g-bar .mini.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 /*@1089*/ .g-bar .mini:not(.on) { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--grey) 50%, transparent); border-color: transparent; }
 /*@1090*/ .g-bar .linkish { color: var(--accent); }

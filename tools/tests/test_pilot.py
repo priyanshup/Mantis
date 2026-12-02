@@ -40,8 +40,25 @@ class Fixture(unittest.TestCase):
 
 
 class Questions(unittest.TestCase):
+    """Built from a small fixture set, so it runs on a clean clone that has no mantis/eval/cases.json."""
+    CASES = [{"id": "R1", "group": "recall", "question": "What did we decide about the release?"},
+             {"id": "R2", "group": "recall", "question": "What did we decide about the release"},   # the same question again: counted once
+             {"id": "Q1", "group": "qa", "question": "Who owns promotions?"},
+             {"id": "A1", "group": "answer", "question": "Is the fix shipped?"}]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / "eval").mkdir()
+        (Path(tmp.name) / "eval" / "cases.json").write_text(json.dumps({"cases": self.CASES}), encoding="utf-8")
+        patch = mock.patch.object(pilot, "M", Path(tmp.name))
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_each_distinct_question_once_with_the_genuine_ones_counted(self):
         qs = pilot.questions()
+        self.assertEqual(len(qs), 3)
+        self.assertEqual(sum(q["genuine"] for q in qs), 1)
         self.assertEqual(len({pilot._norm(q["question"]) for q in qs}), len(qs))
         self.assertTrue(all(q["genuine"] for q in qs if q["origin"].startswith("a question you really")))
         self.assertIn("None is invented", pilot.gap_note(qs))
@@ -235,6 +252,18 @@ class FixedCases(unittest.TestCase):
         self.assertTrue(pilot.fixed_check(case, ok))
         self.assertFalse(pilot.fixed_check(case, {"answer": "It is ten.", "points": []}))   # expected source not cited
         self.assertFalse(pilot.fixed_check(case, {"answer": "ten and five", "points": [{"text": "x", "doc": "D1"}]}))
+
+
+class MissingPrivateCases(Fixture):
+    def test_a_question_that_names_a_fixed_case_is_not_scored_when_the_private_set_is_absent_and_says_so(self):
+        d = json.loads((self.dir / "set.json").read_text(encoding="utf-8")); d["questions"][0]["cases"] = ["A1"]
+        pilot._write(self.dir / "set.json", d)
+        empty = tempfile.TemporaryDirectory(); self.addCleanup(empty.cleanup)
+        pilot.run(BASE, CAND, 5.0, "the owner", price_in=1.0, price_out=2.0, folder=self.dir, caller=fake())
+        with mock.patch.object(pilot, "M", Path(empty.name)):
+            r = pilot.report(self.dir)
+        self.assertEqual(r["decided"], "not decided")
+        self.assertIn("is missing", r["why"][0])
 
 
 class Rule(unittest.TestCase):

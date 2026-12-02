@@ -464,6 +464,8 @@ def stage_health_and_codemap():
         try:
             import codemap   # docs/system/CODEMAP.md: which file does what (MANTIS-IMP-106)
             codemap.main()
+            import archgraph   # docs/system/MODULE_GRAPH.md: the same imports, drawn by layer
+            archgraph.main()
             sitecache.stage_done("codemap", _sig)
         except Exception as e:
             print(f"Code map skipped: {e}")

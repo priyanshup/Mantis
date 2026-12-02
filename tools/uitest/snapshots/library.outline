@@ -4,72 +4,131 @@ html[data-kind]
     link *
     title
   body
+    aside.appnav#
+      a.brand
+        img
+        span
+      nav#
+        div.ng[role=group] *
+          p.nl#
+          a[data-t] *
     header.top
       div.top-in
-        a.brand
+        button.burger.ic#
+          svg
+            path
+        a.brand.brand-top
           img
           span
-        nav#
-          a *
+        button.find#
+          span.find-i
+            svg
+              circle
+              path
+          span.find-t
+          kbd
         div.tools
-          button.ic#
-            svg
-              circle
-              path
-          a.ic *
+          a.btn2.cap#
             svg
               path
-          button.ic.th#[role=switch]
-            svg.th-sun
-              defs
-                radialgradient#
-                  stop.sun-a
-                  stop.sun-b
-              g.sun-rays
-                line *
-              circle
-            svg.th-moon
-              defs
-                lineargradient#
-                  stop.moon-c
-                  stop.moon-d
+            span
+          a.ic#
+            svg
               path
-              path.moon-star
-              circle.moon-star
+            span.badge#
+          details.util#
+            summary.ic
+              svg
+                circle
+                path
+            div.utilmenu
+              div.urow
+                span
+                button.ic.th#[role=switch]
+                  svg.th-sun
+                    defs
+                      radialgradient#
+                        stop.sun-a
+                        stop.sun-b
+                    g.sun-rays
+                      line *
+                    circle
+                  svg.th-moon
+                    defs
+                      lineargradient#
+                        stop.moon-c
+                        stop.moon-d
+                    path
+                    path.moon-star
+                    circle.moon-star
+              button.uitem[data-keys]
+              a.uitem#
+                span.uflag
       div#
+    div.menu#
+      section[role=group] *
+        p.nl#
+        a[data-t] *
     main.wrap
       div.page-h
         div
           h1
           p.lead
-      div.toolbar
-        div.chips#
+      div.lib-bar.toolbar
+        div.chips#[role=group]
           button.on[data-v]
           button[data-v] *
-      p.muted[data-libsec]
-      section.lib-sec.panel-box[data-libsec]
-        a.lib.row[data-kind][data-fresh] *
-          span.row-t
-          span.tag
-          span.muted
-          span.t-meta
-          span.pill.w-jira
-          span.t-meta
-      section.lib-sec#[data-libsec] *
-        h2.lib-h
-        div.toolbar
-          div.chips#
-            button.on[data-v]
-            button[data-v] *
-        div.dia-grid
-          article.dia.tile[data-type] *
+        input#
+        details.lib-filter#
+          summary.mini
+            span.lib-fn
+          div.lib-fbody
+            div.lib-fg[data-for]
+              span.lib-fl
+              div.chips[role=group]
+                button[data-f][data-v] *
+            label.lib-fg[data-for]
+              span.lib-fl
+              select[data-f]
+                option *
+        button.linkish.small#
+      section.lib-view[data-view]
+        section.lib-grp[data-cat] *
+          h2.lib-h
+          p.muted.small
+          div.lib-rows
+            details.lib-row[data-view][data-cat][data-type][data-feat][data-pub][data-rev][data-q] *
+              summary
+                span.lib-t
+                span.lib-ctx.muted
+                span.lib-st
+                  span.pill.w-jira
+              div.lib-open
+                dl.lib-dl
+                  div *
+                    dt
+                    dd
+                p.muted.small
+                a.act
+      section.lib-view#[data-view] *
+        div.dia-grid.lib-rows
+          article.lib-dia[data-view][data-type][data-q] *
             a.dia-img
               img
             div.dia-body
-              span.tag
+              p.muted.small
+                span[data-origin]
               h3
               p
-              p.muted.small
+              details.lib-trail
+                summary
+                p
+                ul
+                  li
+              a.act
+      div.empty.lib-empty#[role=status]
+        p#
+        button.act#
     footer.foot.wrap
       span *
     div.palette#[role=dialog]

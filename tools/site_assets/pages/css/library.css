@@ -1,22 +1,50 @@
 /* library.css: rules used only by: library.
    Every rule starts with /*@n*/, its place in the cascade. The build merges a page type's modules by n, so rules keep the order they had in one file.
    A new rule needs no number: it takes the place after the rule above it. */
-/*@194*/ details.bl { border-bottom: .5px solid var(--line); }
-/*@195*/ details.bl:last-child { border-bottom: 0; }
-/*@196*/ details.bl summary { display: flex; align-items: center; gap: 10px; padding: 12px 10px; cursor: pointer; list-style: none; border-radius: 10px; }
-/*@197*/ details.bl summary::-webkit-details-marker { display: none; }
-/*@198*/ details.bl summary:hover { background: var(--fill); }
-/*@199*/ details.bl .doc { padding: 0 12px 14px 78px; font-size: 14px; }
-/*@267*/ @media (max-width: 900px) { details.bl .doc { padding-left: 12px; } }
-/*@410*/ .dec-list { display: flex; flex-direction: column; gap: 12px; }
-/*@411*/ .dec h3 { font-size: 17px; line-height: 1.35; margin: 2px 0 10px; }
-/*@412*/ .dec .pp-f { grid-template-columns: 110px 1fr; }
-/*@435*/ .dia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 14px; }
-/*@436*/ .dia { display: flex; flex-direction: column; padding: 0; overflow: hidden; margin: 0; }
-/*@437*/ .dia-img { display: block; background: var(--white); border-bottom: 1px solid var(--line, color-mix(in srgb, var(--black) 8%, transparent)); }
-/*@438*/ .dia-img img { display: block; width: 100%; height: 220px; object-fit: contain; padding: 10px; box-sizing: border-box; }
-/*@439*/ .dia-body { padding: 14px 16px 16px; }
-/*@440*/ .dia-body h3 { font-size: 16px; line-height: 1.35; margin: 8px 0 6px; }
-/*@441*/ .dia-body p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
-/*@504*/ .lib-sec + .lib-sec { margin-top: 28px; }
-/*@505*/ .lib-h { font-size: 19px; margin: 0 0 12px 2px; }
+/*@2100*/ .lib-bar { align-items: center; margin-bottom: var(--sp-3); }
+/*@2101*/ .lib-bar #lib-q { flex: 1 1 220px; max-width: 360px; min-height: 40px; }
+/*@2102*/ .lib-filter { position: relative; }
+/*@2103*/ .lib-filter > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--sp-3); }
+/*@2104*/ .lib-filter > summary::-webkit-details-marker { display: none; }
+/*@2105*/ .lib-fbody { display: flex; flex-direction: column; gap: var(--sp-3); margin-top: var(--sp-2); padding: var(--sp-3); background: var(--surface); box-shadow: var(--clay-pop); border-radius: var(--r); min-width: min(360px, calc(100vw - 32px)); position: absolute; left: 0; z-index: 12; }
+/*@2106*/ .lib-fg { display: flex; flex-direction: column; gap: var(--sp-1); }
+/*@2107*/ .lib-fl { font-size: 12px; color: var(--muted); }
+/*@2108*/ .lib-fg select { min-height: 40px; background: var(--fill); border: 0; border-radius: var(--r-sm); box-shadow: var(--clay-press); color: var(--ink); padding: 0 var(--sp-3); font: inherit; }
+/*@2109*/ .lib-fg .chips button { min-height: 40px; }
+/*@2110*/ .lib-grp + .lib-grp { margin-top: var(--sp-5); }
+/*@2111*/ .lib-h { font-size: 18px; margin: 0 0 var(--sp-1) 2px; }
+/*@2112*/ .lib-grp > .muted { margin: 0 0 var(--sp-2) 2px; }
+/*@2113*/ .lib-rows { display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--clay-raise); border-radius: var(--r); padding: 0 var(--sp-3); }
+/*@2114*/ .lib-row { border-bottom: 1px solid var(--line); }
+/*@2115*/ .lib-row:last-child { border-bottom: 0; }
+/*@2116*/ .lib-row > summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--sp-3); align-items: center; padding: var(--sp-3) 0; min-height: 52px; cursor: pointer; list-style: none; }
+/*@2117*/ .lib-row > summary::-webkit-details-marker { display: none; }
+/*@2118*/ .lib-t { grid-column: 1; font-weight: 500; overflow-wrap: anywhere; }
+/*@2119*/ .lib-ctx { grid-column: 1; grid-row: 2; font-size: 13px; overflow-wrap: anywhere; }
+/*@2120*/ .lib-st { grid-column: 2; grid-row: 1 / 3; display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+/*@2121*/ .lib-open { padding: 0 0 var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+/*@2122*/ .lib-open > p { margin: 0; }
+/*@2123*/ .lib-dl { margin: 0; display: grid; gap: var(--sp-2); font-size: 14px; }
+/*@2124*/ .lib-dl > div { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: var(--sp-2); }
+/*@2125*/ .lib-dl dt { color: var(--muted); font-size: 13px; }
+/*@2126*/ .lib-dl dd { margin: 0; }
+/*@2127*/ .lib-full { color: var(--ink-2); font-size: 14px; line-height: 1.5; max-width: 65ch; }
+/*@2128*/ .lib-open .pp-f { grid-template-columns: 112px minmax(0, 1fr); width: 100%; }
+/*@2129*/ .dia-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: var(--sp-4); background: none; box-shadow: none; padding: 0; }
+/*@2130*/ .lib-dia { display: flex; flex-direction: column; background: var(--surface); box-shadow: var(--clay-raise); border-radius: var(--r); overflow: hidden; }
+/*@2131*/ .dia-img { display: block; background: var(--white); border-bottom: 1px solid var(--line); }
+/*@2132*/ .dia-img img { display: block; width: 100%; height: 260px; object-fit: contain; padding: var(--sp-2); box-sizing: border-box; }
+/*@2133*/ .dia-body { padding: var(--sp-3) var(--sp-4) var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); align-items: flex-start; }
+/*@2134*/ .dia-body > * { margin: 0; }
+/*@2135*/ .dia-body h3 { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+/*@2136*/ .dia-body p:not(.muted) { font-size: 14px; line-height: 1.5; }
+/*@2137*/ .lib-trail { font-size: 14px; width: 100%; }
+/*@2138*/ .lib-trail > summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+/*@2139*/ .lib-trail ul { margin: var(--sp-1) 0 0; padding-left: 18px; }
+/*@2140*/ .lib-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-2); margin-top: var(--sp-3); }
+/*@2141*/ .lib-empty p { margin: 0; }
+/*@2142*/ .lib-fn { font-family: var(--mono); }
+/*@2143*/ @media (max-width: 700px) { .lib-row > summary { grid-template-columns: minmax(0, 1fr); } .lib-st { grid-column: 1; grid-row: 3; justify-content: flex-start; } .lib-bar #lib-q { max-width: none; flex-basis: 100%; } .lib-dl > div { grid-template-columns: 1fr; gap: 0; } .lib-open .pp-f { grid-template-columns: 1fr; gap: 0; } .lib-fbody { position: static; } .lib-open .act, .dia-body .act { min-height: 40px; display: inline-flex; align-items: center; } }
+/*@2145*/ .lib-t::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: var(--sp-2); border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: translateY(-2px) rotate(45deg); }
+/*@2146*/ .lib-row[open] .lib-t::after { transform: translateY(1px) rotate(-135deg); }
+/*@2144*/ @media (prefers-reduced-motion: no-preference) { .lib-fbody { animation: lib-in .16s var(--ease-out); } @keyframes lib-in { from { opacity: 0; transform: translateY(-4px); } } }

@@ -8,7 +8,8 @@ import json
 import pull
 import tasks_store
 from webserver import routes
-from webserver.config import PORT
+from webserver.cardlinks import card_redirect
+from webserver.config import PORT, host_allowed
 from webserver.inbox import pending_answers, pending_edits
 
 
@@ -17,7 +18,11 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         pass
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store")
+        # Pages, data and the API are never stored. The fixed assets (styles, scripts, fonts, images) may be kept but must be revalidated every time: the server answers 304
+        # from the file's modification time, so a rebuilt asset is fetched again at once and an unchanged one costs a tiny reply.
+        path = self.path.split("?")[0]
+        asset = path.startswith("/assets/") and path != "/assets/app/static.json"
+        self.send_header("Cache-Control", "no-cache" if asset else "no-store")
         super().end_headers()
 
     def reply(self, code, obj):
@@ -28,9 +33,34 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def host_refused(self):
+        """A request whose Host is not this computer's own name is refused before anything is read or sent (DNS-rebinding guard)."""
+        if host_allowed(self.headers.get("Host", ""), self.server.server_address[1]):
+            return False
+        self.drain()
+        self.reply(403, {"error": "unexpected Host header"})
+        return True
+
+    def do_HEAD(self):
+        if not self.host_refused():
+            super().do_HEAD()
+
     def do_GET(self):
+        if self.host_refused():
+            return
+        fixed =card_redirect(self.path, self.directory)   # a card link in the wrong folder goes to the right one
+        if fixed:
+            self.send_response(302)
+            self.send_header("Location", fixed)
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if self.path.split("?")[0] == "/api/answers/pending":
             return self.reply(200, {"pending": pending_answers()})
+        if self.path.split("?")[0] == "/api/tasks/archive":   # done tasks from earlier days, kept 7 days (read only)
+            try:
+                return self.reply(200, {"archived": [{k: t.get(k, "") for k in ("id", "title", "done_at", "archived", "group")} for t in tasks_store.archived()]})
+            except OSError as e:
+                return self.reply(503, {"error": str(e)})
         if self.path.split("?")[0] == "/api/tasks":
             try:
                 st = tasks_store.load()
@@ -91,6 +121,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
 
     def do_POST(self):
         # Only the site itself may post (blocks other web pages from writing to the inbox).
+        if self.host_refused():
+            return
         origin = self.headers.get("Origin", "")
         if self.path not in routes.ROUTES or origin not in (f"http://localhost:{PORT}", f"http://127.0.0.1:{PORT}"):
             self.drain()

@@ -12,8 +12,8 @@ function parseTask(s){ const l=s.toLowerCase(), r={};
 function allTasks(){ let t=REAL.tasks.map((x,i)=>({...x,k:i}));
   if(ST.mode==="empty") t=[];
   if(ST.mode==="busy"){ const b=t.slice(); t=[]; for(let r=0;r<3;r++) b.forEach((x,i)=>t.push({...x,k:r*100+i,t:x.t+(r?" (second part of a very long task name that goes on and on to test two-line clamping)":"")})); t.forEach((x,i)=>{ if(i%5===0) x.g="A group with a very long name, to test how it wraps and clamps"; }); }
-  return t.concat(ST.added,ST.newTasks).map(x=>ST.edits[x.k]?{...x,...ST.edits[x.k]}:x).filter(x=>!x.del&&(ALLT_RAW||!x.snz)); }
-var rowBody=(x,o)=>{ const over=x.due&&x.due<REAL.today; return `<button class="ck ${x.p==="high"?"hi":""}" data-ck="${x.k}" aria-label="Mark done" aria-pressed="false">${CK}</button><span class="t clamp" data-edit="${x.k}" tabindex="0" role="button" title="Edit this task">${o&&o.chip?gchip(x):""}${esc(x.t)}</span><span class="rhs">${over?stk(daysLate(x),o&&o.chip):`<span class="when">${rel(x.due)}</span>`}<button class="snz" data-snooze="${x.k}" title="Move to tomorrow" aria-label="Move to tomorrow">Tomorrow${ARROW}</button></span>`; };
+  return t.concat(ST.added,ST.newTasks).map(x=>({...x,s:ST.status[x.k]||x.s||"todo"})).map(x=>ST.edits[x.k]?{...x,...ST.edits[x.k]}:x).filter(x=>!x.del&&(ALLT_RAW||!x.snz)); }
+var rowBody=(x,o)=>{ const over=x.due&&x.due<REAL.today; return `<button class="ck ${x.p==="high"?"hi":""}" data-ck="${x.k}" aria-label="Mark done" aria-pressed="false">${CK}</button><span class="t clamp" data-edit="${x.k}" tabindex="0" role="button" title="Edit this task">${o&&o.chip?gchip(x):""}${esc(x.t)}</span><span class="rhs">${over?stk(daysLate(x),o&&o.chip):`<span class="when">${rel(x.due)}</span>`}<button class="snz" data-snooze="${x.k}" title="Move to tomorrow" aria-label="Move to tomorrow">Tomorrow${ARROW}</button></span>${statusTag(x)}`; };
 const groupNames=()=>{ const pd=planData(); return [...new Set(["Other tasks",...(pd.names||pd.gs.map(g=>g.name)),...ST.extraGroups])].filter(n=>n!=="__flat"); };
 
 /* quick add */
@@ -27,6 +27,7 @@ const ESTS=[["15","15m"],["30","30m"],["60","1h"],["120","2h"],["240","½ day"],
 function taskForm(x){ const gs=groupNames(), pr=["high","medium","low"];
   return `<div class="tf" data-k="${x.k}"><textarea class="field big" id="tf-t" rows="1" data-grow aria-label="Task name">${esc(x.t)}</textarea>
   <div class="cap muted tfl">Priority</div><div class="pills" id="tf-p">${pr.map(p=>`<button class="chip sel ${x.p===p?"on":""}" data-tfp="${p}"><i class="pd ${p}"></i>${PN[p]}</button>`).join("")}</div>
+  <div class="cap muted tfl">Status</div><div class="pills" id="tf-s" role="group" aria-label="Status">${TSTATUS.filter(([v])=>v!=="done").map(([v,l])=>`<button class="chip sel ${statusOf(x)===v?"on":""}" data-tfs="${v}" aria-pressed="${statusOf(x)===v}">${l}</button>`).join("")}</div><p class="hint u-mt8">Your own call: Mantis never sets it from a Jira ticket or from how long a task has sat.</p>
   <div class="cap muted tfl">Due</div><div class="row2">${dateHtml("tf-due",x.due,"No date")}<div class="pills">${[["0","Today"],["1","Tomorrow"],["7","Next week"],["x","None"]].map(([v,l])=>`<button class="chip sel" data-tfd="${v}">${l}</button>`).join("")}</div></div>
   <div class="cap muted tfl">Group</div>${comboHtml("tf-g",x.g,"groups","Pick a group or type a new one")}
   <div class="cap muted tfl">Details</div><textarea class="field" id="tf-n" data-grow aria-label="Details" placeholder="Context, links, what done looks like">${esc(x.n||"")}</textarea>
@@ -38,6 +39,7 @@ function taskForm(x){ const gs=groupNames(), pr=["high","medium","low"];
 
 /* inbox */
 const inboxCount=()=>LV.inboxN+ST.inbox.length+Object.keys(ST.ans).length;
-function inboxHtml(){ const rows=[...(LV.inboxN?[{k:"File",t:LV.inboxN+" file"+(LV.inboxN===1?"":"s")+" waiting",s:"Read on the next pull"}]:[]),...ST.inbox.map((x,i)=>({k:"Pasted",t:x.t,s:"Pasted text",rm:"p"+i})),...Object.keys(ST.ans).map(i=>({k:"Answer",t:QALL[i].q,s:ST.ans[i],rm:"a"+i}))];
+function inboxHtml(){ const files=ST.ibxData&&!ST.ibxData.failed; const rows=[...(LV.inboxN&&!files?[{k:"File",t:LV.inboxN+" file"+(LV.inboxN===1?"":"s")+" waiting",s:"Read on the next pull"}]:[]),...ST.inbox.map((x,i)=>({k:"Pasted",t:x.t,s:"Pasted text",rm:"p"+i})),...Object.keys(ST.ans).map(i=>({k:"Answer",t:QALL[i].q,s:ST.ans[i],rm:"a"+i}))];
+  if(files&&!rows.length) return `<div class="acts"><button class="btn2" data-pull>Start a pull</button></div>`;   // the files are listed, with their outcomes, above
   return `<p class="u-mb6 muted">Mantis reads these on the next pull, then digests them into the cards.</p><ul class="rows">${rows.map(r=>`<li><span class="chip">${r.k}</span><span class="t"><span class="clamp">${esc(r.t)}</span><small class="clamp">${esc(r.s)}</small></span>${r.rm?`<button class="ibtn" data-ibx="${r.rm}" aria-label="Remove">${X}</button>`:""}</li>`).join("")}</ul><div class="acts"><button class="btn2" data-pull>Start a pull</button></div>`; }
 var sbarHtml=()=>{ const n=ansCount(); return n?`<div class="sbar show" id="sbar"><span>${n} ${n===1?"answer":"answers"} in the inbox.</span><button class="link" data-inbox>View inbox</button><button class="link" data-pull>Fetch and preview</button></div>`:`<div class="sbar" id="sbar"></div>`; };

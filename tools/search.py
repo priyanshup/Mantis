@@ -266,11 +266,11 @@ def main(argv):
         print(f"{DB}: {n.get('source', 0)} source passages, {n.get('card', 0)} card lines, {n.get('relation', 0)} relations, "
               f"{con.execute('SELECT count(*) FROM files').fetchone()[0]} files; {DB.stat().st_size // 1024} KB")
     elif argv:
-        import ask
+        import queryterms
         con = connect()
         update(con)
         q = " ".join(argv)
-        picked, cards, rels, ents = search(q, ask.expand(q), con=con)
+        picked, cards, rels, ents = search(q, queryterms.expand(q), con=con)
         print(f"Entities named: {', '.join(ents) or 'none'}")
         for slug, line in cards:
             print(f"[card {slug}] {line[:200]}")

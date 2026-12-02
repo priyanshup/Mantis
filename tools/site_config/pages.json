@@ -40,6 +40,7 @@
     "base",
     "common",
     "reserve",
+    "person-panel",
     "document-feature",
     "document-feature-topic",
     "feature",
@@ -56,6 +57,7 @@
     "base",
     "common",
     "reserve",
+    "person-panel",
     "document-feature-topic",
     "feature-topic",
     "topic"
@@ -70,22 +72,21 @@
     "base",
     "common",
     "reserve",
-    "library-people-work",
+    "person-panel",
     "people"
    ]
   },
   "library": {
    "js": [
     "@chrome",
-    "library-chips",
-    "diagram-chips"
+    "library-chips"
    ],
    "css": [
     "base",
     "common",
     "reserve",
-    "library",
-    "library-people-work"
+    "person-panel",
+    "library"
    ]
   },
   "document": {
@@ -98,6 +99,7 @@
     "base",
     "common",
     "reserve",
+    "person-panel",
     "document-feature",
     "document-feature-topic"
    ]
@@ -111,6 +113,7 @@
     "base",
     "common",
     "reserve",
+    "person-panel",
     "changes"
    ]
   },
@@ -123,6 +126,7 @@
     "base",
     "common",
     "reserve",
+    "person-panel",
     "library-people-work",
     "work"
    ]

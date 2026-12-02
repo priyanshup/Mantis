@@ -39,25 +39,13 @@
   };
   UI.action("meeting-day", (el) => { ST.mday = ST.mday === el.dataset.day ? "All" : el.dataset.day; redrawList(); });   // the chosen day toggles off when pressed again
   UI.action("questions-own", (el) => { ST.qOwn = el.dataset.own; document.querySelectorAll("[data-own]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.own === ST.qOwn))); const ql = $("#ql"); if (ql) ql.innerHTML = qList(); });   // a view over who the question is for; no classification changes
+  document.addEventListener("input", (e) => { if (e.target.id !== "qs") return; ST.qSearch = e.target.value; const ql = $("#ql"); if (ql) ql.innerHTML = qList(); });   // one search over the question, its owner and feature
   UI.action("questions-view", (el) => { ST.qView = el.dataset.view; const ql = $("#ql"); if (ql) ql.innerHTML = qList(); });   // Most relevant or all; the list itself is never cut
   UI.action("meeting-clear-filter", () => { ST.mday = "All"; ST.mq = ""; const q = $("#mq"); if (q) q.value = ""; redrawList(); });
   document.addEventListener("input", (e) => { if (e.target.id === "mq") { ST.mq = e.target.value; redrawList(); } });
 
-  /* ---- the strip of meetings scrolls sideways with the wheel on small screens ----
-     A wheel step moves the strip, not the page, until the strip reaches an end; then the page scrolls again. */
-  const strip = (t) => (t.closest ? t.closest(".mt > section:first-of-type") : null);
-  document.addEventListener("wheel", (e) => {
-    const s = strip(e.target);
-    if (!s || !matchMedia("(max-width:1020px)").matches || s.scrollWidth <= s.clientWidth) return;
-    if (!e.deltaY || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;   // a sideways swipe already scrolls the strip; a mouse wheel is vertical
-    const dx = e.deltaY;
-    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? s.clientWidth : 1, max = s.scrollWidth - s.clientWidth, next = Math.max(0, Math.min(max, s.scrollLeft + dx * unit));
-    if (next !== s.scrollLeft) { e.preventDefault(); s.scrollLeft = next; }
-  }, { passive: false });
-
-  /* ---- once, when the screen is drawn: show the chosen meeting inside the strip. Only the strip moves, never the page. ---- */
-  UI.onShow("meetings", () => {
-    const s = $(".mt > section:first-of-type"), r = $(".mt .mrow[aria-pressed='true']");
-    if (s && r && s.scrollWidth > s.clientWidth) s.scrollLeft = Math.max(0, r.offsetLeft - (s.clientWidth - r.offsetWidth) / 2);
-  });
+  /* ---- list and detail: both show side by side on a wide screen; on a narrow one the list comes first, a meeting opens full width, and Back returns to the list ---- */
+  document.addEventListener("click", (e) => { const r = e.target.closest && e.target.closest(".mrow[data-mi]"), mt = $(".mt"); if (r && mt) { mt.dataset.mview = "detail"; scrollTo(0, 0); } });
+  UI.onShow("meetings", () => { if (ST.mopen) { ST.mopen = false; const mt = $(".mt"); if (mt) mt.dataset.mview = "detail"; } });   // Prepare / a meeting on Today or the week opens that meeting, also on a narrow screen
+  UI.action("meeting-back", () => { const mt = $(".mt"); if (mt) mt.dataset.mview = "list"; const r = $(".mt .mrow[aria-pressed='true']"); if (r) r.focus({ preventScroll: false }); });
 })();

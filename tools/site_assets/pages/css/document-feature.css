@@ -2,7 +2,7 @@
    Every rule starts with /*@n*/, its place in the cascade. The build merges a page type's modules by n, so rules keep the order they had in one file.
    A new rule needs no number: it takes the place after the rule above it. */
 /*@156*/ .panel-bar { position: sticky; top: var(--top); z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 -30px 4px; padding: 10px 14px 10px 30px;
-  background: var(--glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: .5px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
+  background: var(--glass); border-bottom: .5px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
 /*@157*/ .panel-bar.editing { background: color-mix(in srgb, var(--accent-soft) 85%, var(--surface)); }
 /*@248*/ .ed-toolbar { position: sticky; top: calc(var(--top) + 52px); z-index: 4; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; margin-bottom: 6px; background: var(--surface); border-bottom: .5px solid var(--line); }
 /*@249*/ .ed-toolbar button { min-width: 34px; height: 32px; padding: 0 9px; border: 0; background: var(--fill); color: var(--ink); border-radius: 8px; font-size: 13px; font-weight: 600; }

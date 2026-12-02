@@ -1,0 +1,388 @@
+{
+ "_note": "Version-controlled list of every skill Mantis relies on. python tools/skills.py install | verify | list. Checksums cover each skill's files (line endings ignored); record a new one with python tools/skills.py checksum NAME after reviewing a change.",
+ "skills": [
+  {
+   "name": "pm-feature-framing",
+   "purpose": "Frame a feature from its problem; MVP scope; RICE",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "identifying a feature, drafting a feature page or brief, deciding MVP scope",
+   "templates": [
+    "feature-card.md",
+    "brief.md"
+   ],
+   "checksum": "0c69623fbca799d2ea8a171147e0e70ad9647ddc9af4b9c5c9e393760e076139",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-jtbd",
+   "purpose": "Jobs to be done for a feature",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "writing the jobs section of a page or epic",
+   "templates": [
+    "feature-page.md"
+   ],
+   "checksum": "b78609f940ec19f3b776656c6c34aa4e1e33f45a0b86bdb0d6a521a79a347f28",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-personas",
+   "purpose": "Define or reuse a persona",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "a page, epic or story names its user",
+   "templates": [
+    "feature-page.md"
+   ],
+   "checksum": "4820774ef3902d35d18bcf5fae1205ac785345bc29d4bfaf7aad3106fc2724bf",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-success-metrics",
+   "purpose": "Metrics with baseline, target and review",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "a card's Measurement or Launch review",
+   "templates": [
+    "feature-card.md"
+   ],
+   "checksum": "b48ec07167c5dbf2adf320ba921491c74f8b4da5b44447bfe65c0617a352e476",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-epics-stories",
+   "purpose": "Epics, stories and acceptance criteria",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "creating or reviewing an epic or story",
+   "templates": [
+    "epic.md",
+    "user-story.md"
+   ],
+   "checksum": "a126437a8e00890068f2d1fceb0e6f79f8b6c1d7b43c656048072579b00efe7f",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-edge-cases",
+   "purpose": "Boundary scenarios for a feature or story",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "writing acceptance criteria, reviewing a story",
+   "templates": [
+    "user-story.md"
+   ],
+   "checksum": "924d2b1baf9a2de8bdebfc8d2945891973fed199b2cd89208359b911409ef1d9",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-plain-writing",
+   "purpose": "Plain, non-repetitive product writing",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none",
+   "trigger": "every page, epic, story, answer or summary, before the humanizer",
+   "templates": [],
+   "checksum": "cea8c5dad123565113b9fc407e92f6ec6444dca9784ba0149d7e4bad181fb30b",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "pm-ramp-up",
+   "purpose": "A first useful result with an unfamiliar tool or dataset",
+   "type": "project",
+   "kind": "",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "user-invocable-only in .claude/settings.json",
+   "trigger": "the owner runs it by name; never starts by itself",
+   "templates": [],
+   "checksum": "044463fa6b2de2c79c7e6b01d3656aa9cf9faff2bbf5c5dbdb92e891d0a6c95a",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "apple-motion",
+   "purpose": "Site motion: springs, gestures, interruptible transitions",
+   "type": "project",
+   "kind": "",
+   "source": "https://github.com/emilkowalski/skills (upstream name apple-design)",
+   "commit": "Content comparison with upstream history, 2026-12-02: SKILL.md matches upstream apple-design at commit 85e8e23 (2026-09-15) with three changes (below); no exact upstream version exists. This shows which upstream content the local file equals, not when or from where it was copied; the original copy commit was not recorded. Upstream main (cdc447a, 2026-11-29) is newer and differs.",
+   "licence": "MIT (Copyright (c) 2026 Emil Kowalski; read from the upstream LICENSE file on 2026-12-02)",
+   "attribution": "docs/system/vendor/emil-skills/NOTICE.md; the licence notice must stay with any copy",
+   "local_changes": "frontmatter name and the heading renamed from apple-design / Apple Design (2026-10-10); disable-model-invocation: true added",
+   "trigger": "building or reviewing gesture-driven UI, spring animation",
+   "templates": [],
+   "checksum": "20fe1b0e1743d69711f7700b05e1eb9179a324108853ed960128f1690b5a8a99",
+   "availability": "required",
+   "notice": "docs/system/vendor/emil-skills/LICENSE"
+  },
+  {
+   "name": "emil-design-eng",
+   "purpose": "Site UI review and animation rules",
+   "type": "project",
+   "kind": "",
+   "source": "https://github.com/emilkowalski/skills",
+   "commit": "Content comparison with upstream history, 2026-12-02: SKILL.md matches upstream commit 85e8e23 (2026-09-15) plus one added line. This shows which upstream content the local file equals, not when or from where it was copied; the original copy commit was not recorded. Upstream main (cdc447a, 2026-11-29) is newer and differs.",
+   "licence": "MIT (Copyright (c) 2026 Emil Kowalski; read from the upstream LICENSE file on 2026-12-02)",
+   "attribution": "docs/system/vendor/emil-skills/NOTICE.md; the licence notice must stay with any copy",
+   "local_changes": "one line added to the frontmatter: disable-model-invocation: true",
+   "trigger": "reviewing site UI polish",
+   "templates": [],
+   "checksum": "b5436eff01251495d678ce158b37db552cdb9b664eaa008763dfde074b5cae00",
+   "availability": "required",
+   "notice": "docs/system/vendor/emil-skills/LICENSE"
+  },
+  {
+   "name": "break-ui",
+   "purpose": "Stress-test site screens with worst-case data",
+   "type": "project",
+   "kind": "",
+   "source": "https://github.com/emilkowalski/skills",
+   "commit": "Content comparison with upstream history, 2026-12-02: SKILL.md and CATALOG.md are identical to upstream commit e8a175d (2026-10-02), the only upstream version with that content. This shows which upstream content the local file equals, not when or from where it was copied; the original copy commit was not recorded. Upstream main (cdc447a, 2026-11-29) is newer and differs.",
+   "licence": "MIT (Copyright (c) 2026 Emil Kowalski; read from the upstream LICENSE file on 2026-12-02)",
+   "attribution": "docs/system/vendor/emil-skills/NOTICE.md; the licence notice must stay with any copy",
+   "local_changes": "none: identical to that upstream version",
+   "trigger": "testing a screen against long names, empty and huge data",
+   "templates": [],
+   "checksum": "7cfa3cc21210099fa7ab9b2e7968b9f8674cac8f0f495240715f2561b0846883",
+   "availability": "required",
+   "notice": "docs/system/vendor/emil-skills/LICENSE"
+  },
+  {
+   "name": "review-animations",
+   "purpose": "Review site motion against a craft bar",
+   "type": "project",
+   "kind": "",
+   "source": "https://github.com/emilkowalski/skills",
+   "commit": "Content comparison with upstream history, 2026-12-02: SKILL.md is identical to upstream commit 85e8e23 (2026-09-15); STANDARDS.md is identical to upstream commit 86cf9f7 (2026-07-21). This shows which upstream content the local file equals, not when or from where it was copied; the original copy commit was not recorded. Upstream main (cdc447a, 2026-11-29) is newer and differs.",
+   "licence": "MIT (Copyright (c) 2026 Emil Kowalski; read from the upstream LICENSE file on 2026-12-02)",
+   "attribution": "docs/system/vendor/emil-skills/NOTICE.md; the licence notice must stay with any copy",
+   "local_changes": "none: identical to those upstream versions",
+   "trigger": "reviewing animation code",
+   "templates": [],
+   "checksum": "50ba5cd273ab0def08d140fd1329319b23b42bd0165c8f67644c590d3b57bbc6",
+   "availability": "required",
+   "notice": "docs/system/vendor/emil-skills/LICENSE"
+  },
+  {
+   "name": "weekly-impact-log",
+   "purpose": "Weekly log of what was done and what it changed",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "what did I achieve or ship; log my week; Friday afternoon suggestion",
+   "templates": [
+    "impact-log.md"
+   ],
+   "checksum": "216664adfd93ed6c146c73c8feea9c386c91af1c3d695fc36dc113d5a5c3ecef",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "decision-record",
+   "purpose": "Draft a decision entry from what a source says was decided",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "log this decision; a meeting note holds a decision",
+   "templates": [
+    "decision-entry.md"
+   ],
+   "checksum": "bb27a5c61e4a654022f3cff3a928ee7e548d267e33ed40cc463a6b09cfd45946",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "stakeholder-update",
+   "purpose": "Short status update for one audience",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "an update for X; before a leadership meeting or 1:1",
+   "templates": [
+    "stakeholder-update.md"
+   ],
+   "checksum": "11670d2e52a06a0d79c819f611da0d8467c371ecd1ad170afbb99ceb3a35c310",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "executive-one-pager",
+   "purpose": "One-page case for a leader's decision",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "write this up for leadership; one pager; I need a decision",
+   "templates": [
+    "one-pager.md"
+   ],
+   "checksum": "4fbc01ee0375fc5081c6e257e014d6a45e35a6a69a7140fd185f8587e60b59c1",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "prd-reviewer",
+   "purpose": "Review a PRD or spec: findings, not a rewrite",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "review this PRD or spec; a PRD arrives",
+   "templates": [
+    "prd-review.md"
+   ],
+   "checksum": "2c4dad5955b64b91a6f0ae41d85125d3276d3105ac11d73dbdc5f8830350a41c",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "premortem-release-readiness",
+   "purpose": "Pre-mortem and release readiness for a feature",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "are we ready to launch; a feature nears release",
+   "templates": [
+    "premortem.md"
+   ],
+   "checksum": "e01a33d1df0078c1bd0d83bf1b593efb151a6810f2fe21e870f8b38fdf7e6feb",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "stakeholder-map",
+   "purpose": "Who to align, in what order, from Mantis's people data",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "who do I need to align; a new or contested initiative",
+   "templates": [
+    "stakeholder-map.md"
+   ],
+   "checksum": "6062ac8b618a1e6cb58f74d55b2acb527b26cb220c96b76dabc44ad0f63dde5b",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "quarterly-results-review",
+   "purpose": "Quarter's results from Mantis's records",
+   "type": "project",
+   "kind": "drafting",
+   "source": "original to Mantis (written for it; methods named in the skill are cited, not copied)",
+   "commit": "n/a",
+   "licence": "n/a (original)",
+   "attribution": "none needed",
+   "local_changes": "none; shares the contract in docs/rules/workflow/drafting.md",
+   "trigger": "quarterly review; quarter end",
+   "templates": [
+    "quarterly-review.md"
+   ],
+   "checksum": "a9b49232eb7a60d9fa38aa96039f16fdc97d9f0faa7c4d1c955eca7becc5120e",
+   "availability": "required",
+   "notice": "none needed (original to Mantis)"
+  },
+  {
+   "name": "humanizer",
+   "purpose": "Remove AI writing patterns before anything is handed over",
+   "type": "user",
+   "kind": "",
+   "source": "github.com/blader/humanizer (MIT), version 3.0.0, copied from the owner's ~/.claude/skills on 2026-12-02",
+   "commit": "not recorded (installed 2026-09-25 from a local copy; the checksum below pins the exact files)",
+   "licence": "MIT (Siqi Chen, 2025)",
+   "attribution": "MIT licence text kept beside the copy in docs/system/vendor/humanizer",
+   "local_changes": "none recorded",
+   "trigger": "docs/rules/WRITING_STYLE.md: on all writing before it is handed over",
+   "templates": [],
+   "checksum": "0934d03f723d3b0db2bf41c13f902ac6f097e3070f9e514f9ded556efe1fb341",
+   "availability": "required",
+   "notice": "docs/system/vendor/humanizer/LICENSE"
+  },
+  {
+   "name": "apple-design",
+   "purpose": "Optional UI reviews against Apple's Human Interface Guidelines",
+   "type": "user",
+   "kind": "",
+   "optional": true,
+   "source": "source not recorded (docs/system/SKILLS.md)",
+   "commit": "not recorded",
+   "licence": "not recorded",
+   "attribution": "not recorded",
+   "local_changes": "none recorded",
+   "trigger": "the owner asks for an HIG review; not needed for PM documents",
+   "templates": [],
+   "checksum": "not recorded",
+   "availability": "optional",
+   "install": "blocked: no copy is kept and neither the source nor the licence is recorded"
+  }
+ ]
+}

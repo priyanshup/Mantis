@@ -4,8 +4,7 @@ import hashlib
 import json
 import re
 from datetime import datetime
-from pagebuild.frame import job_btn, shell
-from pagebuild.loaders import can_answer, draft_button
+from pagebuild.frame import shell
 from pagebuild.markup import plain
 from pagebuild.paths import M
 from pagebuild.registry import DRAFTS, OPEN
@@ -13,32 +12,22 @@ from pagebuild.text import esc
 
 
 def page_people(built):
-    """Everyone in knowledge/people.md (MANTIS-IMP-022). Follow-ups, meetings and briefs are filled live by app.js."""
+    """The directory: name, recorded role and open count, one row per person. A row opens the same side panel as a name anywhere on the site."""
     import people as people_mod
-    cards = []
+    strip = lambda v: re.sub(r"\s*\([^()]*(?:MANTIS-|User knowledge|Confluence|Owner)[^()]*\)", "", v or "").replace("*proposed:*", "").replace("*", "").strip()
+    first = lambda v: "" if re.match(r"(?i)unknown$", strip(v)) else re.split(r"[;(:]", strip(v))[0].strip()
+    rows = []
     for p in people_mod.load():
-        f = p["fields"]
-        def clean(v):   # citations stay in the knowledge base; the page shows them on hover only
-            cites = re.findall(r"\(([^()]*(?:MANTIS-|User knowledge|Confluence|Owner)[^()]*)\)", v)
-            text = re.sub(r"\s*\([^()]*(?:MANTIS-|User knowledge|Confluence|Owner)[^()]*\)", "", v).strip()
-            proposed = text.startswith("*proposed:*")
-            text = esc(text.replace("*proposed:*", "").strip())
-            cite = re.sub(r"MANTIS-[A-Z]+-\d+", "a source document", "; ".join(cites))
-            return (('<span class="tag">Proposed</span> ' if proposed else "") + text, cite)
-        rows = ""
-        for k, v in (("role", p["role"]), ("team", p["team"]), ("channel", p["channel"]), ("briefing style", p["briefing"]), ("notes", p["notes"])):
-            if v:
-                text, cite = clean(v)
-                rows += f'<div class="pp-f"><span class="muted small">{esc(k.capitalize())}</span><span{f" title=\"Source: {esc(cite)}\"" if cite else ""}>{text}</span></div>'
-        cards.append(f'<article class="tile person" id="{esc(p["slug"])}" data-name="{esc(p["name"])}"><h3><span>{esc(p["name"])}</span>'
-                     f'<span class="pp-n nocopy" hidden></span></h3>{rows}{can_answer(p["name"])}'
-                     f'<div class="pp-live nocopy"></div>'
-                     f'<div class="tile-acts nocopy">{job_btn("meeting-brief", "Brief me", arg=p["name"], cls="act")}{draft_button(p["name"]) if p["name"] in DRAFTS else ""}'
-                     f'<button type="button" class="act pp-add" data-person="{esc(p["name"])}">+ Follow-up</button></div></article>')
-    body = f"""<div class="page-h"><div><h1>People</h1><p class="lead">Everyone you work with: role, how to reach them, how they like to be briefed, and what is open with them. Any name on the site opens the same details in a side panel.</p></div>
+        role, team = first(p["role"]), first(p["team"])
+        sub = " · ".join(x for x in (role, team if team and team.lower() not in role.lower() else "") if x)
+        rows.append(f'<li class="person" id="{esc(p["slug"])}" data-name="{esc(p["name"])}"><button type="button" class="pr-head" data-person="{esc(p["name"])}">'
+                    f'<span class="pr-name">{esc(p["name"])}</span><span class="pr-sub">{esc(sub or "Role not recorded")}</span>'
+                    f'<span class="pp-n nocopy" hidden></span><span class="pr-chev" aria-hidden="true"></span></button></li>')
+    body = f"""<div class="page-h"><div><h1>People</h1><p class="lead">Everyone you work with. A row opens their open follow-ups, meetings and profile in a side panel.</p></div>
 <div class="toolbar"><input type="search" id="pp-filter" placeholder="Filter people…" aria-label="Filter people"></div></div>
 <script type="application/json" id="draft-data">{json.dumps(DRAFTS, ensure_ascii=False).replace("</", "<\\/")}</script>
-<div class="later people-grid">{"".join(cards) or '<p class="empty">No people yet. Add them to mantis/knowledge/people.md.</p>'}</div>"""
+<ul class="people-grid">{"".join(rows) or '<li class="empty">No people yet. Add them to mantis/knowledge/people.md.</li>'}</ul>
+<div class="empty" id="pp-empty" role="status" hidden><p>No one matches that name or role.</p><button type="button" class="act" id="pp-clear">Clear the filter</button></div>"""
     return shell("People", body, active="people", built=built, kind="people")
 
 
@@ -54,7 +43,7 @@ def people_data():
                 "named": o["ask"]["how"] == "named"} for o in OPEN if (o.get("ask") or {}).get("name") == p["name"]]
         out.append({"name": p["name"], "slug": p["slug"], "aliases": p["aliases"],
                     **{k: f(p[k])[0] for k in ("role", "team", "channel", "briefing", "notes")},
-                    "proposed": [k for k in ("briefing", "notes") if f(p[k])[1]], "can": can, "draft": DRAFTS.get(p["name"])})
+                    "proposed": [k for k in ("role", "team", "channel", "briefing", "notes") if f(p[k])[1]], "can": can, "draft": DRAFTS.get(p["name"])})
     return out
 
 

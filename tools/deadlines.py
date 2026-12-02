@@ -52,7 +52,7 @@ def compute(today=None):
     import tasks_store, steps, schedule, people
     today = today or date.today()
     st = tasks_store.load()
-    open_ = [t for t in st["tasks"] if t["status"] in ("todo", "blocked") and not t["due"]]
+    open_ = [t for t in st["tasks"] if t["status"] in tasks_store.OPEN and not t["due"]]
     out = []
     dated = [s for s in steps.load() if s["due"] and not s["done"]]
     for t in open_:

@@ -16,9 +16,21 @@ ROOT = Path(__file__).resolve().parent.parent
 FILE = ROOT / "mantis" / "knowledge" / "people.md"
 
 
+_CACHE = {"sig": None, "rows": []}   # the parsed people.md, keyed by its modification time and size: an edit changes the key, so a read is never stale
+
+
 def load():
+    """Everyone in people.md. A copy of each person is returned, so a caller can change its own."""
     if not FILE.exists():
         return []
+    st = FILE.stat()
+    sig = (st.st_mtime_ns, st.st_size)
+    if _CACHE["sig"] != sig:
+        _CACHE["rows"], _CACHE["sig"] = _parse(), sig
+    return [dict(p) for p in _CACHE["rows"]]
+
+
+def _parse():
     out, cur = [], None
     text = re.sub(r"(?s)<!--.*?-->", "", FILE.read_text(encoding="utf-8"))   # the format example is not a person
     for line in text.splitlines():
@@ -85,19 +97,6 @@ def mentioned(text, people=None):
     return hits
 
 
-if __name__ == "__main__":
-    a = sys.argv[1:]
-    ps = load()
-    if not a:
-        for p in ps:
-            print(f"{p['name']}: {p['role'] or '-'}")
-    elif a[0] == "show" and len(a) > 1:
-        p = find(" ".join(a[1:]), ps)
-        if not p:
-            sys.exit("No such person in people.md")
-        print(p["name"])
-        for k, v in p["fields"].items():
-            print(f"  {k}: {v}")
-        import followups
-        for f in followups.for_person(p["name"]):
-            print(f"  follow-up: {f['topic']} (since {f['created']}, raised {len(f['raised'])}x)")
+if __name__ == "__main__":   # the command line is in peopleview.py, which also shows a person's follow-ups; this module needs nothing from followups
+    import runpy
+    runpy.run_path(str(Path(__file__).with_name("peopleview.py")), run_name="__main__")

@@ -9,7 +9,7 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
   let openPalette = () => {}, closePalette = () => {};
   if (gs) {
     const base = gs.dataset.base || "";
-    let idx = null, sel = 0;
+    let idx = null, sel = 0, showAll = false;   // a capped list always has a way to the rest
     const load = () => idx ? Promise.resolve(idx) : fetch(base + "search.json").then((r) => r.json()).then((d) => (idx = d)).catch(() => (idx = []));
     const norm = (s) => s.toLowerCase();
     const snip = (x, terms) => {
@@ -21,7 +21,7 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
     const pick = (i) => { const rows = $$(".gr", gr); sel = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((l, n) => l.classList.toggle("on", n === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: "nearest" }); };
     function run() {
       const q = gs.value.trim(); sel = 0;
-      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis</p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">a sourced answer</span></button>` : "";
+      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis</p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">runs a model: a sourced answer, not a search</span></button>` : "";
       if (q.length < 2) {   // before typing: the answers Mantis gave lately (MANTIS-IMP-081), each opening in place
         const answers = X.d ? briefLinks("", "answer") : "";
         gr.innerHTML = '<p class="gr-more">Type a name, a feature or a few words from a document. A longer phrase can go to Mantis as a question.</p>' +
@@ -42,7 +42,7 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
           hits.push([sc, r]);
         }
         hits.sort((a, b) => b[0] - a[0]);
-        const top = hits.slice(0, 12).map(([, r]) => r);
+        const top = (showAll ? hits : hits.slice(0, 12)).map(([, r]) => r);
         const kinds = [...new Set([...KIND.filter((k) => top.some((r) => r.k === k)), ...top.map((r) => r.k)])];
         const row = (r) => {   // one line: the name, and where it lives; documents add a matching snippet below
           const inner = `<span class="gr-t">${esc(r.t)}</span>${r.w ? `<span class="gr-w">${esc(r.w)}</span>` : ""}` + (r.x && !KIND.includes(r.k) ? `<span class="gr-x">${snip(r.x, terms)}</span>` : "");
@@ -50,7 +50,8 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
         };
         const found = kinds.map((k) => `<p class="gr-h">${esc(k === "Person" ? "People" : k === "Idea" ? "Ideas" : k + "s")}</p>` + top.filter((r) => r.k === k).map(row).join("")).join("");
         gr.innerHTML = (found ? ask + found : `<p class="gr-more">Nothing found for "${esc(q)}".</p>` + ask) +
-          (hits.length > 12 ? `<p class="gr-more">${hits.length - 12} more: add a word to narrow it down.</p>` : "");
+          (hits.length > 12 && !showAll ? `<button type="button" class="gr gr-showall" data-showall><span class="gr-t">Show all ${hits.length} results</span><span class="gr-w">${hits.length - 12} more</span></button>` : "") +
+          `<p class="gr-more">Searches the people, features and documents built into this site. Questions, tasks and meetings are searched in the app (Ctrl K there). It does not ask a model.</p>`;
         pick(found ? (ask ? 1 : 0) : 0);   // a match comes first; Tab or ↑ reaches the question
       });
     }
@@ -61,10 +62,12 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
     closePalette = () => { if (!pal || pal.hidden) return; pal.hidden = true; document.body.classList.remove("pal-open"); };
     const go = (el) => {
       if (!el) return;
+      if (el.dataset.showall !== undefined) { el.click(); return; }
       if (el.dataset.ask) { closePalette(); startJob("ask", el.dataset.ask, "Ask Mantis"); toast("Asking Mantis. The answer opens from the corner when it is ready."); return; }
       el.click(); closePalette();
     };
-    gs.addEventListener("input", run);
+    gr.addEventListener("click", (e) => { if (e.target.closest("[data-showall]")) { showAll = true; run(); } });
+    gs.addEventListener("input", () => { showAll = false; run(); });
     gs.addEventListener("keydown", (e) => {
       const rows = $$(".gr", gr);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick(sel + (e.key === "ArrowDown" ? 1 : -1)); }

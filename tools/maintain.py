@@ -166,7 +166,12 @@ def report():
     import local_config
     _d = local_config.load().get("deferred_inbox", [])
     deferred = {str(x) for x in _d} if isinstance(_d, list) else set()   # set aside on purpose by the owner: not something waiting for them
+    import inbox_outcomes
+    _st = inbox_outcomes.refresh(write=False)
     for p in inbox:
+        _r = _st["items"].get(p.name)
+        if inbox_outcomes._is_ignored(p.name, _st["ignore"]) or (_r and _r["state"] in inbox_outcomes.HIDDEN):
+            continue   # dismissed, used as reference, snoozed or ignored on purpose: not waiting for anyone
         age = (time.time() - p.stat().st_mtime) / 86400
         if p.name in deferred:
             add("info", "Deferred", f"{p.name} is deferred by you, waiting {age:.0f} day(s). Remove its name from deferred_inbox in mantis/config/settings.json to let the next pull read it.")
@@ -228,7 +233,7 @@ def report():
         add("info", "Commits", f"Uncommitted-work check skipped: {e}")
 
     try:   # a Jira Feature two cards list as theirs sends every unlisted ticket to the first card (IMP-101)
-        import atl_client, atl_updates
+        from atlassian import atl_client, atl_updates
         for feat, cards_ in atl_updates.shared_features(atl_client.load_config()).items():
             add("info", "Jira mapping", f"{feat} is the Jira Feature of {len(cards_)} cards ({', '.join(cards_)}); its tickets with no item of their own go to {cards_[0]}. "
                                         "List each story under its card in mantis/config/atlassian.json, or put `jira:` and `feature:` in the story so it maps itself.")

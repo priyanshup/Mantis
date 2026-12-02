@@ -1,0 +1,35 @@
+/* person-panel.css: the side panel's person detail, on every content page (the panel and its follow-up rows come from drawer.js and people-follow.js).
+   Every rule starts with /*@n*/, its place in the cascade. The build merges a page type's modules by n, so rules keep the order they had in one file.
+   A new rule needs no number: it takes the place after the rule above it. */
+/*@2300*/ .dr-x { min-height: 36px; padding: 0 var(--sp-3); }
+/*@2301*/ .dr-back { display: inline-flex; align-items: center; min-height: 36px; }
+/*@2302*/ .dr-role { margin: calc(-1 * var(--sp-2)) 0 var(--sp-3); }
+/*@2303*/ .dr-prep { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-2); padding-bottom: var(--sp-3); }
+/*@2304*/ .dr-prep > p { flex-basis: 100%; margin: 0; max-width: 65ch; }
+/*@2305*/ .dr-sec { padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+/*@2306*/ .dr-sh { font-size: 15px; margin: 0 0 var(--sp-2); }
+/*@2307*/ .dr-sub { font-size: 13px; font-weight: 600; margin: var(--sp-3) 0 var(--sp-1); }
+/*@2308*/ .dr-sec .fu-list { margin-top: 0; }
+/*@2309*/ .dr-sec > .pp-add { margin-top: var(--sp-3); }
+/*@2310*/ .fu { flex-direction: column; align-items: stretch; gap: var(--sp-1); background: none; box-shadow: none; border-radius: 0; padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
+/*@2310*/ .fu:last-child { border-bottom: 0; }
+/*@2310*/ .fu-list { gap: 0; }
+/*@2311*/ .fu .fu-t { flex: 0 1 auto; display: block; }
+/*@2312*/ .fu .fu-t .pill { display: table; margin-bottom: 6px; }   /* the state label always sits on its own line, so every follow-up reads the same */
+/*@2312*/ .fu-meta { margin: 0; }
+/*@2313*/ .fu-menu { align-self: flex-start; }
+/*@2314*/ .fu-menu > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; min-height: 32px; padding: 0 var(--sp-3); }
+/*@2315*/ .fu-menu > summary::-webkit-details-marker { display: none; }
+/*@2316*/ .fu-pop { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+/*@2317*/ .fu-pop .mini { min-height: 36px; }
+/*@2318*/ @media (max-width: 760px) {
+  .drawer { top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-height: none; max-width: none; border-radius: 0; z-index: 60; animation-name: dr-in; }
+  .dr-h { padding: var(--sp-3) var(--sp-4); }
+  .dr-b { padding: var(--sp-3) var(--sp-4) var(--sp-5); }
+  .dr-x, .dr-back, .fu-menu > summary, .fu-pop .mini, .dr-prep .act, .dr-sec > .pp-add, .dr-more { min-height: 40px; }
+  .dr-row, .dr-ul a { min-height: 40px; }
+}
+/*@2319*/ @media (prefers-reduced-motion: no-preference) { .fu-pop { animation: fu-in .16s var(--ease-out); } @keyframes fu-in { from { opacity: 0; transform: translateY(-4px); } } }
+
+/*@2400*/ .drawer.closing { opacity: 0; transform: translateX(24px); pointer-events: none; transition: transform var(--dur-2) var(--ease-exit), opacity var(--dur-2) var(--ease-exit); }
+/*@2401*/ @media (max-width: 760px) { .drawer.closing { transform: translateY(20px); } }

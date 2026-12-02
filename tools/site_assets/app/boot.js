@@ -20,11 +20,34 @@
   setTimeout(() => failSoon(0), DEADLINE);
 
   const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // The scripts download now, in parallel with the data (they were fetched one after another, after it), at most six at a time like a browser's own limit, so a small server queue is never swamped.
+  // They still run one at a time, in order, once the data is in.
+  const names = ["data-stub.js", ...window.APP_SCRIPTS];
+  let active = 0; const waiting = [];
+  const slot = () => new Promise((go) => { const take = () => { if (active < 6) { active++; go(); } else waiting.push(take); }; take(); });
+  const release = () => { active--; const next = waiting.shift(); if (next) next(); };
+  const grab = async (f) => {   // a refused or dropped connection is tried again twice before it counts as a failure
+    await slot();
+    try {
+      let last;
+      for (let n = 0; n < 3; n++) {
+        try { const r = await fetch("assets/app/" + f); if (r.ok) return await r.text(); last = new Error("Could not load " + f + ": " + r.status); }
+        catch (e) { last = new Error("Could not load " + f + ": " + e.message); }
+        await new Promise((go) => setTimeout(go, 150 * (n + 1)));
+      }
+      return last;
+    } finally { release(); }
+  };
+  const sources = names.map(grab);
   const [tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat] = await Promise.all([
     get("api/tasks"), get("api/extra"), get("api/growth"), get("api/filters"), get("api/pull-brief"), get("api/jobs"), get("api/pull-status"), get("api/pull-preview"), get("api/answers/pending"), get("assets/app/static.json"),
   ]);
   window.__LIVE = { tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat, served: !!tasks };
-  const load = (src) => new Promise((ok, bad) => { const s = document.createElement("script"); s.src = "assets/app/" + src; s.async = false; s.onload = ok; s.onerror = () => bad(new Error("Could not load " + src)); document.body.appendChild(s); });
-  try { for (const f of ["data-stub.js", ...window.APP_SCRIPTS]) await load(f); }
-  catch (e) { note(e); failSoon(GRACE); }
+  try {
+    for (let i = 0; i < names.length; i++) {
+      const code = await sources[i];
+      if (code instanceof Error) throw code;
+      const s = document.createElement("script"); s.textContent = code + "\n//# sourceURL=assets/app/" + names[i]; document.body.appendChild(s); s.remove();   // runs now, as a classic script
+    }
+  } catch (e) { note(e); failSoon(GRACE); }
 })();

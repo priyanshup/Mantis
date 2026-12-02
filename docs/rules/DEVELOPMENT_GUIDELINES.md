@@ -112,7 +112,10 @@ Find code by the code map and the file names, not by opening files.
   acceptance. A candidate is scanned before it is installed (`python tools/skillscan.py <folder>`). The self-test, the Health page and the session-start
   notice report anything unscanned. Never install a skill pack, plugin or MCP server the owner has not named.
 - Escape every value you put in HTML (`esc`). Never build HTML from user text without it.
-- Writes go through the server's origin check; the site binds to localhost. Keep knowledge, local settings and company
+- Writes go through the server's origin check; the site binds to localhost, and every request (GET, HEAD, POST) must carry a
+  local Host header (`localhost`, `127.0.0.1` or `[::1]` on the server's port), which stops DNS rebinding from a web page.
+  This does not sign anyone in or separate users: any program or user on this computer can still send a matching Host and
+  Origin and read or write the site. Do not run Mantis on a shared machine. Keep knowledge, local settings and company
   detail out of the engine repo (`leakcheck.py`, `.gitignore` allow-list).
 - Base paths come from `<html data-base>`, never from a stylesheet link or a file name.
 

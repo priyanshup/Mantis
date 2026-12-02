@@ -30,7 +30,7 @@ function previewInner() {
   const bar = ok.length ? `<div class="acts u-mt12"><button class="link" data-act="pull-select-all"${PV_BUSY ? " disabled" : ""}>${ok.every(pick) ? "Deselect all" : "Select all eligible"}</button><button class="btn2" data-act="pull-apply"${PV_BUSY || !PV_SEL.size ? " disabled" : ""}>${PV_BUSY ? "Applying…" : `Apply selected (${PV_SEL.size})`}</button></div>` : "";
   return head + fail + (pr.expired ? `<p class="pstate bad" role="alert"><b>This preview has expired</b><span class="muted">It is older than a day. Fetch and preview again.</span></p>` : "")
     + `<p class="muted u-mb10">Only digest sections, card paragraphs, source copies and the digested mark are written, and only what you see here. A backup is taken first.</p>`
-    + (cards.length ? `<ul class="rows">${cards.map(row).join("")}</ul>` : `<p class="muted">Nothing is waiting for a card.</p>`) + bar + last;
+    + (cards.length ? `<ul class="rows">${cards.map(row).join("")}</ul>` : pr.expired ? `<p class="pstate" role="status"><b>Nothing to apply</b><span class="muted">This expired preview held no card changes. Fetch and preview for a current one.</span></p>` : `<p class="pstate" role="status"><b>The preview is empty</b><span class="muted">The fetch left nothing to apply to a card. Nothing is waiting.</span></p>`) + bar + last;
 }
 UI.widget("sources.preview", () => previewInner());
 

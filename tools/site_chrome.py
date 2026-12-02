@@ -3,9 +3,15 @@
 The app page (site_app.py) and the detail pages (site_common.shell) each build their own header, but anything that appears in
 both comes from here, so it is written once. Colours come from site_config/theme.json, never from this file.
 """
+import functools
+import html
+import re
+from pathlib import Path
+
+import layout
 import theme
 
-FONTS = ("Inter-400-600", "ZalandoSansExpanded-600-850", "IBMPlexMono-400", "IBMPlexMono-500")
+FONTS = ("IBMPlexMono-400", "IBMPlexMono-500")
 
 
 def head_links(base="", fonts=FONTS):
@@ -15,7 +21,7 @@ def head_links(base="", fonts=FONTS):
     pre = "".join(f'<link rel="preload" href="{base}assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in fonts)
     return (f'<meta name="theme-color" content="{light}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="{dark}" media="(prefers-color-scheme: dark)">'
             f'<link rel="icon" type="image/svg+xml" href="{base}assets/mark.svg?v=4"><link rel="icon" type="image/png" sizes="192x192" href="{base}assets/mark.png?v=4"><link rel="apple-touch-icon" href="{base}assets/mark.png?v=4">'
-            '<script>try{var m=localStorage.getItem("mantis-theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m}catch(e){}</script>' + pre)
+            '<script>try{var m=localStorage.getItem("mantis-theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;if(localStorage.getItem("mantis-nav")==="collapsed")document.documentElement.dataset.nav="collapsed"}catch(e){}</script>' + pre)
 
 
 def stylesheets(base, page_css, header=True):
@@ -24,14 +30,21 @@ def stylesheets(base, page_css, header=True):
     return f'<link rel="stylesheet" href="{base}assets/tokens.css">{h}<link rel="stylesheet" href="{base}{page_css}"><link rel="stylesheet" href="{base}assets/chrome.css">'
 
 
+ICON_DIR = Path(__file__).resolve().parent / "site_assets" / "icons"   # Lucide (ISC licence): see icons/README.md for the source and the licence
+NAV_ICONS = {"today": "calendar-check", "tasks": "list-checks", "meetings": "calendar-clock", "questions": "message-circle-question-mark", "features": "layers",
+             "library": "library", "people": "users", "growth": "trending-up", "sources": "database"}
+
+
+@functools.lru_cache(maxsize=None)
+def lucide(name):
+    """One icon of the local set as an inline outline symbol (drawn with currentColor; the stroke is set in header.css). An unknown name is a build error, not a blank."""
+    inner = re.search(r"<svg[^>]*>(.*)</svg>", (ICON_DIR / f"{name}.svg").read_text(encoding="utf-8"), re.S).group(1)
+    return f'<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">{" ".join(inner.split())}</svg>'
+
+
 def theme_toggle(attrs):
-    """The sun and moon switch. attrs are the button's own (id, aria-*, title)."""
-    rays = "".join(f'<line x1="12" y1="2.6" x2="12" y2="4.8" transform="rotate({a} 12 12)"/>' for a in range(0, 360, 45))
-    return (f'<button type="button" class="ic th" {attrs}>'
-            f'<svg class="th-sun" viewBox="0 0 24 24" aria-hidden="true"><defs><radialGradient id="gsun" cx="50%" cy="40%" r="60%"><stop offset="0" class="sun-a"/><stop offset="1" class="sun-b"/></radialGradient></defs>'
-            f'<g class="sun-rays" stroke-width="1.8" stroke-linecap="round">{rays}</g><circle cx="12" cy="12" r="4.6" fill="url(#gsun)"/></svg>'
-            '<svg class="th-moon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gmoon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" class="moon-c"/><stop offset="1" class="moon-d"/></linearGradient></defs>'
-            '<path d="M19.2 14.6A7.8 7.8 0 0 1 9.4 4.8a7.8 7.8 0 1 0 9.8 9.8z" fill="url(#gmoon)"/><path class="moon-star" d="M17.5 4.2l.55 1.45 1.45.55-1.45.55-.55 1.45-.55-1.45-1.45-.55 1.45-.55z"/><circle class="moon-star" cx="20.4" cy="9.4" r=".8"/></svg></button>')
+    """The theme button: icon only, the sun in the light theme and the moon in the dark one. Its name and tooltip ("Switch to dark theme") are set by assets/nav.js."""
+    return f'<button type="button" class="ic th" {attrs}><span class="th-sun">{lucide("sun")}</span><span class="th-moon">{lucide("moon")}</span></button>'
 
 
 ICONS = {   # 24px outline symbols for the header, drawn with currentColor
@@ -45,3 +58,63 @@ ICONS = {   # 24px outline symbols for the header, drawn with currentColor
 
 def icon(name):
     return f'<svg viewBox="0 0 24 24">{ICONS[name]}</svg>'
+
+
+ICONS["gear"] = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'
+ICONS["plus"] = '<path d="M12 5v14M5 12h14"/>'
+
+_esc = lambda s: html.escape(str(s), quote=True)
+
+
+def nav_groups():
+    """The navigation as [(group id, group label, [(id, label, page)])]: the groups, tabs and links named once in site_config/layout.json.
+    page is "" for a screen of the app (index.html#id) and a file name for a page of its own."""
+    lay = layout.load()
+    items = [[t["id"], t["label"], "", t.get("group", "work")] for t in lay["tabs"] if t.get("visible") is not False and t.get("nav") is not False]
+    for link in lay.get("links", []):
+        at = next((i for i, t in enumerate(items) if t[0] == link.get("after")), len(items) - 1)
+        items.insert(at + 1, [link["id"], link["label"], link.get("href", ""), link.get("group", "reference")])
+    return [(g["id"], g["label"], [(i, l, p) for i, l, p, grp in items if grp == g["id"]]) for g in lay.get("groups", [])]
+
+
+def nav_html(base, active, app=False):
+    """The labelled sidebar navigation and the menu a narrow screen opens, from the same groups and icons. In the app, a screen is a hash link ("#tasks")."""
+    def href(i, page):
+        return f"{base}{page}" if page else (f"#{i}" if app else f"{base}index.html#{i}")
+    cur = lambda i: ' aria-current="page"' if i == active else ""
+    link = lambda i, l, p, extra="": f'<a href="{href(i, p)}" data-t="{i}"{cur(i)}{extra}><span class="ni">{lucide(NAV_ICONS[i])}</span><span class="nt">{_esc(l)}</span></a>'
+    nav, menu = [], []
+    for gid, label, items in nav_groups():
+        nav.append(f'<div class="ng" role="group" aria-labelledby="ng-{gid}"><p class="nl" id="ng-{gid}">{_esc(label)}</p>' + "".join(link(i, l, p) for i, l, p in items) + "</div>")
+        menu.append(f'<section role="group" aria-labelledby="mg-{gid}"><p class="nl" id="mg-{gid}">{_esc(label)}</p>' + "".join(link(i, l, p, " class=on" if i == active else "") for i, l, p in items) + "</section>")
+    return "".join(nav), "".join(menu)
+
+
+def sidebar(base, active, app=False):
+    """The left rail (wide screens): brand and the grouped navigation. Narrow screens use the menu instead."""
+    nav, _ = nav_html(base, active, app)
+    return (f'<aside class="appnav" id="appnav"><a class="brand" href="{base}index.html#today" aria-label="Mantis, go to Today"><img src="{base}assets/mark.svg?v=4" alt=""><span>Mantis</span></a>'
+            f'<nav id="nav" aria-label="Sections">{nav}</nav>'
+            f'<button type="button" class="navtoggle" id="navtoggle" aria-pressed="false" aria-label="Collapse navigation" aria-controls="nav">{lucide("panel-left-close")}{lucide("panel-left-open")}<span class="nt">Collapse</span></button></aside>')
+
+
+def scripts(base=""):
+    """The one script the app and the content pages share (assets/nav.js): the collapsible navigation and the theme button's name."""
+    return f'<script src="{base}assets/nav.js" defer></script>'
+
+
+def topbar(base, active, app=False, find_id="kbar", theme_attrs='id="theme" aria-label="Switch to dark theme"'):
+    """The header: menu button (narrow), search, capture, inbox and the theme button and one small settings menu (shortcuts, system health). The grouped menu follows it."""
+    _, menu = nav_html(base, active, app)
+    capture = ('<button type="button" class="btn2 cap" id="b-capture" data-act="capture-open">' + icon("plus") + '<span>Capture</span></button>') if app else         f'<a class="btn2 cap" id="b-capture" href="{base}index.html#capture">' + icon("plus") + '<span>Capture</span></a>'
+    inbox = f'<a class="ic" id="b-inbox" href="{base if not app else ""}{"index.html" if not app else ""}#sources" aria-label="Inbox" title="Inbox">{icon("inbox")}<span class="badge" id="ibadge" hidden></span></a>'
+    util = ('<details class="util" id="util"><summary class="ic" aria-label="Settings: shortcuts and system health" title="Settings">' + icon("gear") + '</summary>'
+            '<div class="utilmenu">'
+            '<button type="button" class="uitem" data-keys>Keyboard shortcuts</button>'
+            f'<a class="uitem" id="u-health" href="{base if not app else ""}{"index.html" if not app else ""}#health">System health<span class="uflag" hidden></span></a></div></details>')
+    return (f'<header class="top"><div class="top-in">'
+            f'<button type="button" class="ic burger" id="b-menu" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu">{icon("menu")}</button>'
+            f'<a class="brand brand-top" href="{base}index.html#today" aria-label="Mantis, go to Today"><img src="{base}assets/mark.svg?v=4" alt=""><span>Mantis</span></a>'
+            f'<button type="button" class="find" id="{find_id}" aria-label="Search and commands, Control K" title="Search"><span class="find-i">{icon("find")}</span><span class="find-t">Search Mantis</span><kbd>Ctrl K</kbd></button>'
+            f'<div class="tools">{capture}{inbox}{theme_toggle(theme_attrs)}{util}</div></div><div id="busy" aria-hidden="true"></div></header>'
+            f'<div class="menu" id="menu" aria-label="Sections" hidden>{menu}</div>')

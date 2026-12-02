@@ -233,12 +233,14 @@ class Drilling(VaultCase):
             vault.drill(self.root, self.vault)
 
     def test_the_temp_unpacking_is_removed(self):
-        import glob, os
-        before = set(glob.glob(os.path.join(tempfile.gettempdir(), "mantis-drill-*")))
-        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
-        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
-        self.drill()
-        self.assertEqual(set(glob.glob(os.path.join(tempfile.gettempdir(), "mantis-drill-*"))), before)
+        # The drill unpacks into a temp folder. Look in a private temp folder, not the shared one: another test run or a real drill
+        # going on at the same time would otherwise show up as a leftover (the failure seen when the guard ran two runs at once).
+        import os
+        with tempfile.TemporaryDirectory() as private, mock.patch.object(tempfile, "tempdir", private):
+            put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
+            put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+            self.drill()
+            self.assertEqual(os.listdir(private), [])
 
 
 class Isolation(unittest.TestCase):

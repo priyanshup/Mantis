@@ -341,7 +341,11 @@ def report(folder=None):
     folder = Path(folder or PILOT)
     s = load_set(folder)
     rows, key, scores = results(folder), _read(folder / "key.json", {}), _read(folder / "scores.json", {})
-    cases = {c["id"]: c for c in json.loads((M / "eval" / "cases.json").read_text(encoding="utf-8"))["cases"]}
+    wanted = {c for q in s["questions"] for c in q.get("cases", [])}
+    cf = M / "eval" / "cases.json"   # the owner's private evaluation set: absent on a clean clone, and only needed when a question points at a fixed case
+    if wanted and not cf.exists():
+        return {"decided": "not decided", "why": [f"{cf.relative_to(M.parent) if M.parent in cf.parents else cf} is missing, but {len(wanted)} question(s) name fixed cases to check: restore it or rebuild the set."], "gap": s["gap"]}
+    cases = {c["id"]: c for c in json.loads(cf.read_text(encoding="utf-8"))["cases"]} if cf.exists() else {}
     roles = {r["role"]: r["model"] for r in rows if r.get("role") in ("baseline", "candidate")}
     if len(roles) < 2:
         return {"decided": "not decided", "why": ["No paid run yet: results hold no baseline and candidate."], "gap": s["gap"]}

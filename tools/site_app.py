@@ -74,7 +74,9 @@ def topics_json():
 
 def questions_json(features):
     from pagebuild.day import scope_of, topic_text
+    from assoc import card_gaps, classify
     names = {f["slug"]: f["title"] for f in features} | {t["slug"]: t["title"] for t in TOPICS}
+    gaps = card_gaps([*features, *TOPICS])
     out = []
     for o in OPEN:
         scope = scope_of(o)
@@ -82,11 +84,12 @@ def questions_json(features):
             continue
         who = "You" if scope == "you" else ((o.get("ask") or {}).get("name") or "No one named yet")
         feats = [names[s] for s in o.get("features", []) if s in names]
+        rel = classify(o, gaps)   # direct = a card lists it; shared / source = linked only through source documents
         det = [(k, v) for k, v in o.get("detail", []) if not k.startswith("Evidence Strength")]
         ctx = _plain(det[0][1], 300) if det else _plain(o.get("status_full", ""), 300)
         pri = o.get("priority", "")
         out.append({"id": o["id"], "k": hashlib.sha1(o["id"].encode("utf-8")).hexdigest()[:10], "q": topic_text(o), "who": who,
-                    "feat": _short(feats[0]) if feats else "General", "pri": "High" if pri in ("Critical", "High") else (pri or "None"),
+                    "feat": _short(feats[0]) if feats else "General", "fa": rel["kind"], "fs": [_short(x) for x in feats], "pri": "High" if pri in ("Critical", "High") else (pri or "None"),
                     "status": o["status"], "ctx": ctx, "src": [d["title"] for d in o.get("docs", [])][:3], "scope": scope,
                     "how": (o.get("ask") or {}).get("how", "")})   # named = confirmed in a note; mentioned = in the question; suggested = a guess from sources
     return out
@@ -171,7 +174,7 @@ def static_json(features, built):
 
 
 # Load order matters: a later file may extend or wrap an earlier one. Define each function once (tools/stylelint.py checks).
-SCRIPTS = ["ui.js", "platform.js", "screens-base.js", "screens-questions-growth.js", "tasks-add-edit-inbox.js", "controls-kit.js", "agenda-calendar.js", "week-view.js", "today-features-layout.js", "snooze-history.js", "groups-refill.js", "group-ranking.js", "widgets-today.js", "widgets-sources.js", "widgets-growth.js", "widgets-meetings-questions.js", "widgets-features.js", "feature-meetings.js", "feature-filters.js", "feature-inbox.js", "feature-capture.js", "feature-growth.js", "feature-focusrank.js", "feature-pullpreview.js", "live-data.js", "feature-reader.js", "behaviour-core.js", "behaviour-questions-growth.js", "behaviour-tasks-palette.js", "behaviour-controls.js", "behaviour-agenda.js", "motion-delight.js", "motion-indicators-peek.js", "behaviour-plan-settle.js", "behaviour-group-reorder.js", "save-live.js", "start.js", "tooltips.js"]
+SCRIPTS = ["ui.js", "platform.js", "screens-base.js", "screens-questions-growth.js", "tasks-add-edit-inbox.js", "task-status.js", "controls-kit.js", "agenda-calendar.js", "week-view.js", "today-features-layout.js", "snooze-history.js", "groups-refill.js", "group-ranking.js", "widgets-today.js", "widgets-sources.js", "widgets-growth.js", "widgets-meetings-questions.js", "widgets-features.js", "feature-meetings.js", "feature-filters.js", "feature-inbox.js", "feature-inbox-items.js", "feature-capture.js", "feature-growth.js", "feature-focusrank.js", "feature-pullpreview.js", "live-data.js", "feature-reader.js", "behaviour-core.js", "behaviour-questions-growth.js", "behaviour-tasks-palette.js", "behaviour-controls.js", "behaviour-agenda.js", "motion-delight.js", "motion-indicators-peek.js", "behaviour-plan-settle.js", "behaviour-group-reorder.js", "board-drag.js", "save-live.js", "start.js", "tooltips.js"]
 
 
 def _layout():
@@ -182,29 +185,18 @@ def _layout():
 
 
 def page_app(built):
-    icon = lambda d: f'<svg viewBox="0 0 24 24">{d}</svg>'
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {site_chrome.head_links('', fonts=site_chrome.FONTS[:2])}
 <title>Mantis</title>
-{site_chrome.stylesheets('', 'assets/app/app.css')}</head>
+{site_chrome.stylesheets('', 'assets/app/app.css')}<link rel="stylesheet" href="assets/app/work.css"></head>
 <body>
-<header class="top"><div class="top-in">
-<a class="brand" href="#today" aria-label="Mantis, go to Today"><img src="assets/mark.svg?v=4" alt=""><span>Mantis</span></a>
-<nav id="nav" aria-label="Sections"></nav>
-<div class="tools">
-<button class="ic" id="b-find" aria-label="Search and commands, Control K" title="Search">{icon('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>')}</button>
-<button class="ic" id="b-inbox" aria-label="Inbox" title="Inbox">{icon('<path d="M4 13l2.2-7.2A2 2 0 0 1 8.1 4.4h7.8a2 2 0 0 1 1.9 1.4L20 13M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M4 13h4.5a1 1 0 0 1 1 .8 2.6 2.6 0 0 0 5 0 1 1 0 0 1 1-.8H20"/>')}<span class="badge" id="ibadge" hidden>1</span></button>
-<button class="ic" id="b-people" aria-label="People">{icon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.7.7 2.8 2.4 3 5.2"/>')}</button>
-<button class="ic" id="b-lib" aria-label="Library">{icon('<path d="M5 4h4v16H5zM11 4h4v16h-4zM17.2 5.2l3.4 1-3.8 14-3.4-1z"/>')}</button>
-{site_chrome.theme_toggle('id="b-theme" aria-label="Switch theme" title="Theme"')}
-<button class="ic burger" id="b-menu" aria-label="Menu" aria-expanded="false" title="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-</div></div></header>
-<div class="menu" id="menu" hidden></div>
-<main id="main" aria-busy="true"><div class="boot" role="status"><span class="boot-bar"></span><span class="boot-bar"></span><span class="boot-bar short"></span><span class="sr">Loading Mantis</span></div></main>
+{site_chrome.sidebar('', '', app=True)}{site_chrome.topbar('', '', app=True, find_id="b-find", theme_attrs='id="b-theme" aria-label="Switch to dark theme"')}
+<main id="main" aria-busy="true"><div class="boot" role="status"><span class="skel sk-h"></span><span class="skel sk-sub"></span><div class="sk-cols"><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div></div><span class="sr">Loading Mantis</span></div></main>
 <div id="layer"></div>
 <div class="lab" hidden><button data-mode="normal" aria-pressed="true">Normal</button></div>
 <script>window.APP_LAYOUT={_layout()};window.APP_SCRIPTS={json.dumps(SCRIPTS)};</script>
 <script src="assets/app/boot.js"></script>
+{site_chrome.scripts("")}
 </body></html>
 """

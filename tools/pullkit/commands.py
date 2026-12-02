@@ -1,8 +1,8 @@
 """The pull's steps: fetch, plan, one card's packet, done, skip, headline, needs and finish."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import atl_client
-import atl_store
-import atl_updates
+from atlassian import atl_client
+from atlassian import atl_store
+from atlassian import atl_updates
 import json
 import re
 import subprocess

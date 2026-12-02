@@ -24,6 +24,10 @@ class JobCase(unittest.TestCase):
             p = mock.patch.object(jobs, target, value)
             p.start()
             self.addCleanup(p.stop)
+        import pull   # never the real pull state: a pull the owner has open in chat would refuse every pull job here
+        p = mock.patch.object(pull, "pull_status", lambda: {"run_open": False})
+        p.start()
+        self.addCleanup(p.stop)
         jobs._queue.clear()
         self.addCleanup(jobs._queue.clear)
 

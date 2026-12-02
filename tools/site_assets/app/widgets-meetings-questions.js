@@ -31,7 +31,14 @@ S.meetings = () => {
   return `<div class="screen">${UI.head("Meetings", { sub: "This week's meetings. Open one to prepare or add takeaways.", action: '<button class="btn" data-act="meeting-new">New meeting</button>' })}${UI.place("meetings", { cur })}</div>`;
 };
 
-UI.widget("questions.list", () => { const yn = QALL.filter((q) => q.who === "You").length; return `<div class="stickybar"><div class="seg own" role="group" aria-label="Whose question">${[["all", "Anyone", QALL.length], ["yours", "Yours", yn], ["others", "Others", QALL.length - yn]].map(([k, n, c]) => `<button type="button" data-act="questions-own" data-own="${k}" aria-pressed="${ST.qOwn === k}">${n}<span class="m">${c}</span></button>`).join("")}</div><div class="picker u-mt8">${Object.keys(QF).map((k) => `<button class="pick ${QOPT[k][0] === QF[k] ? "" : "set"}" data-pk="${k}">${esc(QF[k])}</button>`).join("")}</div><div class="seg u-mt8">${["Who", "Feature", "Meeting"].map((g) => `<button data-qg="${g}" aria-pressed="${ST.qGroup === g}">Group by ${g.toLowerCase()}</button>`).join("")}</div></div><div id="ql">${qList()}</div>`; });
+/* One toolbar: three views, one search, one Filter and view panel (person, feature, priority, grouping). "Not waiting on others" is the questions with no one named, plus unconfirmed ones and likely answers; it is not an assignment. */
+UI.widget("questions.list", () => {
+  const yn = QALL.filter((q) => q.who === "You").length, set = Object.keys(QF).filter((k) => QOPT[k][0] !== QF[k]).length;
+  const views = [["yours", "Not waiting on others", yn], ["others", "Waiting on others", QALL.length - yn], ["all", "All", QALL.length]];
+  return `<div class="stickybar qbar"><div class="seg own" role="group" aria-label="Questions to show">${views.map(([k, n, c]) => `<button type="button" data-act="questions-own" data-own="${k}" aria-pressed="${ST.qOwn === k}">${n}<span class="m">${c}</span></button>`).join("")}</div>
+    <div class="qtools"><label class="tsearch"><span class="sr">Search questions</span><input id="qs" type="search" class="field" placeholder="Search questions" value="${esc(ST.qSearch || "")}" autocomplete="off"></label>
+    <details class="popt qfilter"><summary>Filter and view${set ? ` · ${set} set` : ""}</summary><div class="optb"><span class="cap muted">Person, feature, priority</span><div class="picker">${Object.keys(QF).map((k) => `<button class="pick ${QOPT[k][0] === QF[k] ? "" : "set"}" data-pk="${k}">${esc(QF[k])}</button>`).join("")}</div><span class="cap muted">Group by</span><div class="seg">${["Who", "Feature", "Meeting"].map((g) => `<button data-qg="${g}" aria-pressed="${ST.qGroup === g}">${g === "Who" ? "Person" : g}</button>`).join("")}</div></div></details></div></div><div id="ql">${qList()}</div>`;
+});
 UI.widget("questions.answerbar", () => sbarHtml());
 
-S.questions = () => `<div class="screen">${UI.head("Questions", { sub: "Open a question for context. Answers go to the inbox and are read on the next pull.", headline: `<p class="headline">${LV.qHead}</p>` })}${UI.place("questions", null)}</div>`;
+S.questions = () => `<div class="screen">${UI.head("Questions", { sub: "A response is saved to the inbox; it does not close the question.", headline: `<p class="headline">${LV.qHead}</p>` })}${UI.place("questions", null)}</div>`;

@@ -6,10 +6,15 @@ reminders on request). Data lives in mantis/tasks/:
     archive.json      done tasks from earlier days, deleted 7 days after archiving
     suggestions.json  Claude's daily nudges for the brief (written by Claude, read by the page)
 
-A task: id, title, status (todo | blocked | done | parked | deleted), priority (high | medium | low | ""),
+A task: id, title, status (todo | doing | blocked | done | parked | deleted), priority (high | medium | low | ""),
 estimate (minutes), day (the date it is planned for, "" for the backlog), due, remind_on,
 contact (who to reach out to), comments [{at, text}], created, done_at, order (rank, low = top),
 was (the status before deletion), deleted_at, group and pin. Deleted tasks stay restorable for 7 days.
+
+Status (2026-12-01) is the owner's own call, never inferred: todo = New (not started), doing = In progress, blocked = the owner
+marked it blocked, done = the owner completed it. These are Mantis task statuses: no Jira ticket, question or knowledge changes with
+them, and age, inactivity or a Jira dependency never sets "blocked". A task with no valid status is read as done when it has a
+done_at date and as todo otherwise (`migrate_status`); a richer status is never overwritten.
 
 Groups (2026-10-31) are the owner's own: {id, name, card, pin, collapsed}, card being a feature or topic slug
 when the group is that feature's tasks, "" for a custom group. Mantis never assigns a group, and a group is
@@ -30,7 +35,9 @@ ROOT = Path(__file__).resolve().parent.parent
 DIR = ROOT / "mantis" / "tasks"
 TASKS, ARCHIVE, SUGGEST = DIR / "tasks.json", DIR / "archive.json", DIR / "suggestions.json"
 LOCK = DIR / ".lock"
-STATUS = {"todo", "blocked", "done", "parked", "deleted"}
+STATUS = {"todo", "doing", "blocked", "done", "parked", "deleted"}
+OPEN = ("todo", "doing", "blocked")   # on the owner's plan: every reader that means "not finished" uses this, never its own list
+LABEL = {"todo": "New", "doing": "In progress", "blocked": "Blocked", "done": "Done", "parked": "Parked", "deleted": "Deleted"}
 PRIO = {"high", "medium", "low", ""}
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 KEEP_DAYS = 7
@@ -72,12 +79,22 @@ def _locked(fn):
         LOCK.unlink(missing_ok=True)
 
 
+def migrate_status(t):
+    """The status a stored task stands for. A valid status is kept as it is (nothing richer is overwritten); a missing or
+    unknown one becomes done when the task has a completion date and todo (New) otherwise. Pure: it changes nothing on disk,
+    so opening a page never rewrites the list, and running it again gives the same answer."""
+    s = t.get("status")
+    if s in STATUS:
+        return s
+    return "done" if DATE.match(str(t.get("done_at") or "")) else "todo"
+
+
 def clean_task(t):
     """Validate one task coming from the page or the CLI; drop anything unexpected."""
     s = lambda v, n: " ".join(str(v or "").split())[:n]
     d = lambda v: str(v) if DATE.match(str(v or "")) else ""
     out = {"id": s(t.get("id"), 40) or uuid.uuid4().hex[:10], "title": s(t.get("title"), 300),
-           "status": t.get("status") if t.get("status") in STATUS else "todo",
+           "status": migrate_status(t),
            "priority": t.get("priority") if t.get("priority") in PRIO else "",
            "estimate": max(0, min(int(t.get("estimate") or 0), 24 * 60)) if str(t.get("estimate") or "0").isdigit() else 0,
            "day": d(t.get("day")), "due": d(t.get("due")), "remind_on": d(t.get("remind_on")),
@@ -127,7 +144,7 @@ def rollover(state):
     # A group lives only while it has open or parked work: once its last task is done or deleted, the next
     # day's rollover forgets the name (a feature group points at its card, which stays; picking it again
     # brings the group back). A task restored later simply comes back ungrouped.
-    used = {t.get("group") for t in keep if t["status"] in ("todo", "blocked", "parked")}
+    used = {t.get("group") for t in keep if t["status"] in OPEN + ("parked",)}
     groups = [g for g in state.get("groups", []) if g.get("id") and g["id"] in used]
     state.update(tasks=keep, rollover=today(), groups=groups)
     return state
@@ -137,6 +154,8 @@ def load():
     def go():
         st = _read(TASKS, {"rev": 0, "rollover": "", "dismissed": [], "tasks": []})
         before = st.get("rollover")
+        for t in st["tasks"]:
+            t["status"] = migrate_status(t)   # in memory: a page that only reads never rewrites the list
         st = rollover(st)
         if st.get("rollover") != before:
             st["rev"] = st.get("rev", 0) + 1

@@ -18,10 +18,10 @@ Mantis.define("people-brief", ["core", "jobs", "people-live"], (m_core, m_jobs, 
     if (!b || !b.sections) { toast("That brief is gone."); return; }
     const m = document.createElement("div"); m.className = "modal-wrap";
     m.innerHTML = `<div class="modal brief-modal" role="dialog" aria-label="${esc(b.title)}"><div class="bm-h"><div><p class="hello">${{ handover: "Handover", status: "Status update", answer: "Ask Mantis" }[b.kind] || "Meeting brief"} · ${dShort(b.date)}</p><h2>${esc(b.title)}</h2></div>` +
-      `<span class="bar-btns"><button type="button" class="btn-line" data-bcopy>Copy</button><button type="button" class="mini icon" data-bclose aria-label="Close">✕</button></span></div>` +
+      `<span class="bar-btns"><button type="button" class="btn-line" data-bcopy>Copy</button><button type="button" class="mini" data-bclose>Close</button></span></div>` +
       `<div class="bm-body">${b.sections.map((s) => `<h3>${esc(s.name)}</h3><ul class="bb-list">${s.bullets.map((x) => `<li><details class="bb"><summary>${esc(x.text)}</summary><div class="bb-d">${x.detail ? `<p>${esc(x.detail)}</p>` : ""}` +
         `${x.source || x.card ? `<p class="muted small">${x.source ? "From: " + esc(x.source) : ""}${x.card ? ` · <a href="${jBase}features/${esc(x.card)}.html">open the card</a>` : ""}</p>` : ""}` +
-        `${x.followup ? `<span class="fu-acts" data-fu="${esc(x.followup)}"><button type="button" class="mini" data-fa="raised">Raised today</button><button type="button" class="mini on" data-fa="done">Done</button></span>` : ""}</div></details></li>`).join("")}</ul>`).join("")}</div></div>`;
+        `${x.followup ? `<span class="fu-acts" data-fu="${esc(x.followup)}"><button type="button" class="mini" data-fa="raised" title="You brought it up today. It stays open.">Mark discussed today</button><button type="button" class="mini" data-fa="done" title="Closes it and keeps it on record.">Mark done</button></span>` : ""}</div></details></li>`).join("")}</ul>`).join("")}</div></div>`;
     document.body.appendChild(m);
     const close = () => m.remove();
     m.addEventListener("click", (e) => { if (e.target === m || e.target.closest("[data-bclose]")) close(); });

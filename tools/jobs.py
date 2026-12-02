@@ -202,7 +202,8 @@ def inbox_counts():
     files = [p for p in INBOX.iterdir() if p.is_file() and p.name not in skip]
     a = sum(1 for p in files if p.name.startswith("answers-"))
     e = sum(1 for p in files if p.name.startswith("edit-"))
-    return {"answers": a, "edits": e, "files": len(files) - a - e}
+    import inbox_outcomes   # only files that need a decision count: dismissed, used as reference, snoozed, queued for a pull and ignored ones do not
+    return {"answers": a, "edits": e, "files": sum(1 for n in inbox_outcomes.needs_decision(write=False) if n not in skip)}
 
 
 def status():

@@ -27,7 +27,7 @@ import noconsole; noconsole.install()   # no console windows from background wor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import atl_client
+from atlassian import atl_client
 from pullkit.brief import load_brief, pending_counts, print_brief, status as pull_status
 from pullkit.commands import cmd_done, cmd_fetch, cmd_finish, cmd_headline, cmd_needs, cmd_packet, cmd_plan, comments_tail
 from pullkit.filters import cmd_filter, cmd_filters, list_filters, set_filter, test_filter

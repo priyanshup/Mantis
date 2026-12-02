@@ -1,8 +1,8 @@
 """Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import atl_client
-import atl_store
-import atl_updates
+from atlassian import atl_client
+from atlassian import atl_store
+from atlassian import atl_updates
 import frontmatter
 import textcache
 from pullkit.state import NEW_ROW, ROOT, cards, cmd_skip, state

@@ -7,7 +7,7 @@ Mantis.define("theme", ["core"], (m_core) => {
     const sys = matchMedia("(prefers-color-scheme: dark)");
     const saved = () => { try { return localStorage.getItem("mantis-theme"); } catch (e) { return null; } };
     const dark = () => (saved() || (sys.matches ? "dark" : "light")) === "dark";
-    const paint = () => { tb.setAttribute("aria-checked", String(dark())); tb.title = dark() ? "Dark theme: click for light" : "Light theme: click for dark"; };
+    const paint = () => {};   // the button's name and tooltip follow the theme in assets/nav.js
     paint();
     sys.addEventListener("change", () => { if (!saved()) paint(); });
     tb.addEventListener("click", () => {

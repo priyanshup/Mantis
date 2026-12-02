@@ -41,7 +41,7 @@ def _json(root, rel, default):
 
 def _tasks(root):
     t = _json(root, TASKS, {"tasks": []})
-    return [x for x in (t["tasks"] if isinstance(t, dict) else t) if x.get("status") == "todo" and not x.get("deleted_at")]
+    return [x for x in (t["tasks"] if isinstance(t, dict) else t) if x.get("status") in ("todo", "doing") and not x.get("deleted_at")]
 
 
 def _cards(root):

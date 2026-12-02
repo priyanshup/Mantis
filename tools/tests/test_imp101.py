@@ -8,7 +8,9 @@ import tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import atl, atl_jira, atl_updates, entry, frontmatter
+import atl, entry, frontmatter
+from atlassian import atl_updates
+from atlassian import atl_jira
 from pagebuild import feature
 
 BOM = "﻿"
@@ -89,17 +91,6 @@ class SharedFeatures(unittest.TestCase):
             (root / "epics" / "c.md").write_text("---\njira: CUD-4600\n---\nno card named\n", encoding="utf-8")
             (root / "epics" / "d.md").write_text("---\nfeature: telesales\njira: none\n---\nnot in Jira yet\n", encoding="utf-8")
             self.assertEqual(atl_updates.story_owners([root / "epics"]), {"CUD-4500": "promotions"})
-
-
-class FirstDraft(unittest.TestCase):
-    def test_the_page_comes_first_then_the_first_epic_then_the_first_story(self):
-        story = {"anchor": "s1"}
-        self.assertEqual(feature.first_draft({"page_md": "text", "epics": [{"anchor": "e1"}], "stories": [story]}), "page")
-        self.assertEqual(feature.first_draft({"page_md": "", "epics": [{"anchor": "e1"}], "stories": [story]}), "epic-e1")
-        self.assertEqual(feature.first_draft({"page_md": "", "epics": [], "stories": [story]}), "story-s1")
-
-    def test_a_feature_with_nothing_drafted_keeps_the_page_placeholder(self):
-        self.assertEqual(feature.first_draft({"page_md": "", "epics": [], "stories": []}), "page")
 
 
 if __name__ == "__main__":

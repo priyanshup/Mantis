@@ -4,8 +4,8 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import tempfile, unittest
 from pathlib import Path
 
-import atl_compare as ac
-import atl_rules as ar
+from atlassian import atl_compare as ac
+from atlassian import atl_rules as ar
 
 DOC = lambda n: "MANTIS" + f"-DOC-{n:04d}"   # built from parts so the test text holds no real-looking knowledge id
 

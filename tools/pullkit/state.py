@@ -1,6 +1,6 @@
 """Where a pull keeps things, the pull state and the cards it can pass."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import atl_updates
+from atlassian import atl_updates
 import frontmatter
 import json
 import re
@@ -72,9 +72,10 @@ def deferred_names():
 
 
 def inbox_files():
-    """Files a pull will read: the inbox without the ones deferred on purpose."""
+    """Files a pull will read: the inbox without the ones deferred on purpose, dismissed, used as reference, snoozed or ignored (tools/inbox_outcomes.py)."""
+    import inbox_outcomes
     d = deferred_names()
-    return [n for n in _inbox_names() if n not in d]
+    return [n for n in inbox_outcomes.waiting_names(write=False) if n not in d]
 
 
 def deferred_files():

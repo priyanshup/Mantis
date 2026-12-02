@@ -17,6 +17,7 @@ ALLOWED = {
     "tools/site_assets/": "scripts, styles and fonts: always rebuilt, never skipped",
     "tools/webserver/": "the local server, not the pages",
     "tools/pullkit/": "the pull, not the pages",
+    "tools/atlassian/": "Jira and Confluence reads, not the pages",
     "tools/tests/": "tests",
     "tools/uitest/": "browser checks",
     "mantis/03_archive/": "read by the health report only",

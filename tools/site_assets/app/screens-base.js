@@ -31,11 +31,6 @@ let prevIdx=0;
 
 /* ---------- plan ---------- */
 const taskByK=k=>allTasks().find(x=>x.k===k);
-function ringG(gs){ const n=gs.reduce((a,g)=>a+g.items.length,0);
-  if(!n) return `<svg viewBox="0 0 210 210">${Array.from({length:36},(_,i)=>`<g transform="rotate(${i*10} 105 105)"><rect x="102.4" y="5" width="5.2" height="22" rx="2.6" fill="var(--fill-2)"/></g>`).join("")}</svg>`;
-  const gap=gs.length>1?9:0, step=(360-gap*gs.length)/n; let a=gap/2,out="",k=0;
-  gs.forEach((g,gi)=>{ g.items.forEach(x=>{ const col=x.p==="high"?"var(--accent)":(x.p==="medium"?"var(--ink)":"var(--fill-2)"); out+=`<g transform="rotate(${a.toFixed(2)} 105 105)"><rect class="tick g${gi}${ST.done.has(x.k)?" done":""}" data-k="${x.k}" data-a="${a.toFixed(2)}" x="102.4" y="5" width="5.2" height="22" rx="2.6" fill="${col}" style="animation-delay:${k*22}ms"/></g>`; a+=step; k++; }); a+=gap; });
-  return `<svg viewBox="0 0 210 210" role="img" aria-label="${n} tasks in ${gs.length} groups">${out}</svg>`; }
 /* Possible duplicate tasks, for the owner to look at. Same words once punctuation and case are dropped, or nearly the same. Nothing is merged, hidden or deleted. */
 function dupePairs(){ const tok=s=>new Set(String(s).toLowerCase().replace(/[^a-z0-9 ]+/g," ").split(/\s+/).filter(w=>w.length>2)), seen=[], out=[];
   allTasks().filter(x=>!ST.done.has(x.k)).forEach(x=>{ const a=tok(x.t); if(a.size<3) return;

@@ -34,13 +34,18 @@ def _load():
 def _save():
     if not _dirty:
         return
+    tmp = FILE.with_suffix(f".{os.getpid()}.tmp")
     try:
         DIR.mkdir(parents=True, exist_ok=True)
-        tmp = FILE.with_suffix(f".{os.getpid()}.tmp")
         tmp.write_text(json.dumps(_cache, ensure_ascii=False), encoding="utf-8")
         os.replace(tmp, FILE)
     except OSError:
-        pass  # a cache that cannot be saved only costs the next rebuild some time
+        # a cache that cannot be saved only costs the next rebuild some time; the half-written copy must not stay behind
+        # (50 of them, 290 MB, had piled up by 2026-12-02 because a refused replace left its file in place)
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
 
 
 atexit.register(_save)

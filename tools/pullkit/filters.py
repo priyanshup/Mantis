@@ -1,7 +1,7 @@
 """What a pull fetches: list, add, change, remove and test a filter (also used by the site)."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import atl_client
-import atl_updates
+from atlassian import atl_client
+from atlassian import atl_updates
 import sys
 from pullkit.state import say
 
@@ -50,7 +50,7 @@ def test_filter(fid="", typ=None, value=None):
         typ, value = f["type"], f["value"]
     c = atl_client.connect(typ)
     if typ == "jira":   # the search API gives no total any more: count up to 500 (5 calls at most)
-        import atl_jira
+        from atlassian import atl_jira
         got = atl_jira.search(c, atl_updates.without_order(atl_jira.jql_for(c, value)), ["summary"], limit=501)
         return {"count": len(got) if len(got) <= 500 else "500+",
                 "sample": [f"{i['key']} {i['fields'].get('summary', '')}" for i in got[:5]]}

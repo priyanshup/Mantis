@@ -1,0 +1,157 @@
+/* work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css.
+   Rules here use tokens only (tools/site_config/theme.json). One rule per selector. */
+
+/* ---- shared small pieces ---- */
+.util > summary::after { content: none; }
+.tools .cap { text-transform: none; letter-spacing: 0; font-family: var(--font); }
+.viewall { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 0 0; }
+.viewall .link { min-height: 32px; display: inline-flex; align-items: center; }
+.sttag { font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 1px 8px; border-radius: var(--r-tag); box-shadow: inset 0 0 0 1px var(--ctl-line); white-space: nowrap; }
+.sttag[data-s="blocked"] { background: var(--fill-2); color: var(--ink); }
+.pstate.bad { border-radius: var(--r-sm); }
+.pstrip.inline { display: inline; margin: 0 16px 0 0; font-size: 13px; }
+.foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; font-family: var(--font); font-size: 13px; color: var(--muted); }
+
+/* a task row in a list: the title leads; a status shows only when it is not New */
+.trow .stsel { display: none; }
+.trow { align-items: flex-start; }
+
+/* ---- Tasks: one toolbar row (search, view, options), then the filter ---- */
+.tbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.tsearch { flex: 1 1 240px; min-width: 0; }
+.tsearch .field { height: 40px; padding: 0 14px; box-shadow: inset 0 0 0 1px var(--ctl-line); background: var(--ctl); }
+.tfilters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.tfilters .chip { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.tfilters .chip.on { background: var(--selected); color: var(--accent-text); font-weight: 650; box-shadow: inset 0 0 0 1px var(--accent); }
+.tcount { margin: 0 0 8px; }
+
+/* View options: a small popover under its summary, so the toolbar stays one row */
+.tbar .popt { position: relative; flex: 0 0 auto; }
+.tbar .popt summary { min-height: 40px; display: inline-flex; align-items: center; }
+.tbar .optb { position: absolute; z-index: 6; top: 100%; left: 0; min-width: 240px; padding: 12px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--clay-pop); }
+
+/* Board: a named "Move to..." menu on every card (keyboard and touch), dropped under its summary */
+.mvm { position: relative; align-self: flex-start; }
+.mvm::details-content { opacity: 0; transition: opacity var(--dur-1) var(--ease-exit), content-visibility var(--dur-1) allow-discrete; }
+.mvm[open]::details-content { opacity: 1; }
+.mvs { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; border-radius: var(--r-xs); font-size: 13px; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--ctl-line); cursor: pointer; list-style: none; }
+.mvs::-webkit-details-marker, .mvs::after { display: none; content: none; }
+.mvs:hover, .mvm[open] > .mvs { background: var(--fill); color: var(--ink); }
+.mvs:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.mvl { position: absolute; z-index: 7; left: 0; top: calc(100% + 4px); min-width: 160px; padding: 4px; display: grid; background: var(--surface); border-radius: var(--r-xs); box-shadow: var(--clay-pop); animation: v3menu .14s var(--glide); }
+.mvl button { min-height: 40px; padding: 0 12px; border: 0; background: none; border-radius: var(--r-xs); color: var(--ink); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.mvl button:hover { background: var(--fill); }
+.mvl button:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+@media (prefers-reduced-motion: reduce) { .mvl { animation: none; } }
+
+/* ---- Questions: three views, one search, one Filter and view panel ---- */
+.qbar { display: grid; gap: 10px; }
+.qtools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.qtools .tsearch { flex: 1 1 240px; }
+.qfilter { position: relative; flex: 0 0 auto; font-size: 14px; color: var(--ink-2); }
+.qfilter summary { min-height: 40px; display: inline-flex; align-items: center; cursor: pointer; }
+.qfilter .optb { position: absolute; z-index: 6; top: 100%; right: 0; display: grid; gap: 8px; min-width: min(320px, 86vw); padding: 14px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--clay-pop); }
+.why { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.why summary { display: inline; cursor: pointer; text-decoration: underline; }
+.why p { margin: 6px 0 0; max-width: 60ch; }
+
+/* ---- Meetings: a date-grouped list; the selected meeting beside it, or full width after it on a narrow screen ---- */
+.mback { display: none; margin-bottom: 8px; min-height: 40px; }
+@media (max-width: 1019px) {
+  .mt:not([data-mview="detail"]) #mdet { display: none; }
+  .mt[data-mview="detail"] > :not(#mdet) { display: none; }
+  .mt[data-mview="detail"] .mback { display: inline-flex; align-items: center; }
+}
+.mfilter { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.why summary::after { content: none; }
+
+/* ---- type: one interface family; mono only for codes. Buttons are sentence case. ---- */
+.btn, .btn2, .pick, .chipf, .mvs { text-transform: none; letter-spacing: 0; font-family: var(--font); }
+.btn { display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; text-decoration: none; }
+.when, .n, .m, .cnt, .head .sub, .dy, .tm, #cd, .card-h .mono, .hint.mono { font-family: var(--font); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.cap, .nl { text-transform: none; letter-spacing: 0; }
+
+/* ---- Meetings: the search and day filter sit above both columns, on every width ---- */
+.mt .mfilter { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; margin-bottom: 0; }
+.mchips { display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; }
+.chipf { min-height: 40px; padding: 0 14px; font-size: 14px; }
+.chipf[aria-pressed="true"] { background: var(--selected); color: var(--accent-text); font-weight: 650; box-shadow: inset 0 0 0 1px var(--accent); }
+.mq { flex: 1 1 220px; min-width: 0; height: 40px; border: 0; border-radius: var(--r-sm); background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctl-line); padding: 0 14px; font: inherit; font-size: 15px; color: var(--ink); }
+
+/* ---- Features: name and what it is, the stage as a word, what is relevant to you, and quiet actions ---- */
+.fl .frow { grid-template-columns: minmax(0, 4fr) 120px minmax(0, 2fr) 120px; align-items: start; }
+.fl .frow .fn::after { content: none; }
+.fname { color: var(--ink); font-weight: 650; font-size: 16px; text-decoration: none; }
+.fname:hover { text-decoration: underline; }
+.fsum { display: block; margin-top: 3px; font-family: var(--font); font-weight: 400; font-size: 14px; color: var(--muted); letter-spacing: 0; max-width: 70ch; }
+.fl .fneeds { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.fl .fneeds .sttag { color: var(--ink); }
+.fhead { font-family: var(--font); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.fl .arch { opacity: 1; min-height: 36px; }
+.star { min-width: 40px; min-height: 40px; }
+@media (max-width: 760px) { .fl .frow { grid-template-columns: minmax(0, 1fr) auto; } .fl .fstage, .fl .fneeds { grid-column: 1; } }
+@media (max-width: 640px) { .trow > .when { grid-column: 2 / -1; grid-row: 2; justify-self: start; } }
+
+/* ---- Sources, Growth: sub-views as one quiet switch ---- */
+.sview, .gtabs { margin-bottom: 14px; }
+.gtabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.gtabs .gsub { margin-left: auto; }
+@media (pointer: coarse), (max-width: 640px) { .mvs { min-height: 40px; } .bhead .mvs { min-width: 40px; min-height: 40px; } .bhead .mvm { margin: -8px -8px -8px auto; } }   /* touch targets */
+.rows .qrow { padding-inline: 0; }   /* question rows line up with task rows */
+.gr-showall { width: 100%; text-align: left; }
+.screen > .card + .card, .screen > .card + details, .screen > details + .card { margin-top: var(--sp-4); }   /* stacked cards never touch */
+.dot:not(.hi) { display: none; }
+.qrow .t { margin-left: 0; }
+
+/* numbers and times are plain text in the interface font; mono stays for codes */
+.seg .m, .chip .m, .mrow .tm, .mrow .dy, .bcol h3 .m, .tabs .n { font-family: var(--font); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.fl .fhead { padding: 6px 4px; }
+.fgroup { padding: 14px 4px 6px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.fgroup + .frow { border-top: 1px solid var(--line); }
+.vsw .pick[aria-pressed="true"] { background: var(--selected); color: var(--accent-text); font-weight: 650; box-shadow: inset 0 0 0 1px var(--accent); }
+@media (max-width: 640px) { .trow > .t[data-edit] { display: flex; align-items: center; min-height: 40px; } }
+
+/* Questions at phone width: the three views are a short stacked list (label left, count right) instead of tabs that wrap onto a second line */
+@media (max-width: 560px) {
+  .qbar .seg.own { display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+  .qbar .seg.own .segi { display: none; }
+  .qbar .seg.own button { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; text-align: left; border-bottom: 1px solid var(--line); white-space: normal; }
+  .qbar .seg.own button:last-child { border-bottom: 0; }
+  .qbar .seg.own button[aria-pressed="true"] { background: var(--selected); color: var(--accent-text); box-shadow: inset 3px 0 0 var(--accent); }
+}
+
+/* search fields keep the green focus ring (their own edge rule is more specific than the shared one) */
+.tsearch .field:focus, .fsearch .field:focus, .mq:focus { outline: 0; box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 2px var(--accent); }
+.pstate .link { align-self: flex-start; min-height: 40px; color: var(--accent-text); font-weight: 600; }   /* the retry sits under its message, in the link colour */
+.qbar .seg.own .m { opacity: 1; color: inherit; }   /* the count keeps its contrast on the selected wash */
+
+/* ---- loading: a skeleton in the shape of the screen (a heading, then a wide card and a narrow one) ---- */
+.sk-h { width: 180px; height: 28px; margin-bottom: 8px; }
+.sk-sub { width: 260px; max-width: 70%; height: 14px; }
+.sk-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; margin-top: 20px; }
+.sk-card { display: grid; gap: 12px; padding: 20px; border-radius: var(--r); background: var(--surface); box-shadow: var(--clay-raise); }
+.sk-t { width: 40%; height: 18px; }
+.sk-row { height: 40px; }
+@media (max-width: 900px) { .sk-cols { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
+/* ---- leaving: a dialog, drawer or search fades out the way it came in; it never blocks a click while it does ---- */
+.closing { pointer-events: none; }
+.scrim.closing { opacity: 0; transition: opacity var(--dur-2) var(--ease-exit); }
+.drawer.closing { opacity: 0; transform: translateX(24px); transition: transform var(--dur-2) var(--ease-exit), opacity var(--dur-2) var(--ease-exit); }
+.sheet.closing, .srch.closing { opacity: 0; transform: translateX(-50%) translateY(8px); transition: transform var(--dur-2) var(--ease-exit), opacity var(--dur-2) var(--ease-exit); }
+@media (max-width: 760px) { .drawer.closing { transform: translateY(20px); } }
+
+/* ---- Inbox outcomes: one row per file, an inline form, the bulk bar, the ignore rules ---- */
+.ibr { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.ibr.sel { background: var(--fill); }
+.ibl { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 280px; cursor: pointer; }
+.ibl input { margin-top: 4px; flex: none; }
+.ibr .acts, .ibform .acts, .ibulk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.ibulk { margin: 0 0 10px; padding: 8px 12px; border-radius: var(--r-sm); background: var(--selected); }
+.ibform { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 10px 0; padding: 12px; border-radius: var(--r-sm); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.ibform h3 { flex: 1 1 100%; margin: 0; font-size: 14px; }
+.ibf { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.ibf input, .ibf select { min-height: 36px; padding: 0 10px; border-radius: var(--r-xs); border: 0; background: var(--surface); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--ctl-line); }
+.ibf input:focus-visible, .ibf select:focus-visible, .ibl input:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
+.ibform .hint { flex: 1 1 100%; margin: 0; }

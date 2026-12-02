@@ -1,6 +1,6 @@
 """The Since-last-pull brief: what it holds, what closed by itself, and how it prints."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import atl_updates
+from atlassian import atl_updates
 import json
 import re
 from datetime import datetime

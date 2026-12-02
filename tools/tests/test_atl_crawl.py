@@ -3,7 +3,7 @@ records failures. A fake fetch and an in-memory store stand in for Confluence an
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import unittest
 
-import atl_crawl as ac
+from atlassian import atl_crawl as ac
 
 
 class Store:

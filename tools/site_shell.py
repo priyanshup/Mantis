@@ -7,29 +7,14 @@ any one page: it adds the header, the footer, the search box, the side panel and
 import html
 import json
 
-import layout
 import site_chrome
 
 esc = lambda s: html.escape(str(s), quote=True)
 
 
-def _tabs():
-    return [(t["id"], t["label"]) for t in layout.load()["tabs"] if t.get("visible") is not False]
-
-
 def header(base, active):
-    cur = lambda k: ' aria-current="page"' if k == active else ""
-    nav = "".join(f'<a href="{base}index.html#{k}"{cur(k)}>{esc(label)}</a>' for k, label in _tabs())
-    return (f'<header class="top"><div class="top-in">'
-            f'<a class="brand" href="{base}index.html#today" aria-label="Mantis, go to Today"><img src="{base}assets/mark.svg?v=4" alt=""><span>Mantis</span></a>'
-            f'<nav id="nav" aria-label="Sections">{nav}</nav>'
-            f'<div class="tools">'
-            f'<button type="button" class="ic" id="kbar" aria-label="Search and ask, Control K" title="Search">{site_chrome.icon("find")}</button>'
-            f'<a class="ic" href="{base}index.html#sources" aria-label="Inbox" title="Inbox">{site_chrome.icon("inbox")}</a>'
-            f'<a class="ic" href="{base}people.html" aria-label="People" title="People">{site_chrome.icon("people")}</a>'
-            f'<a class="ic" href="{base}library.html" aria-label="Library" title="Library">{site_chrome.icon("library")}</a>'
-            + site_chrome.theme_toggle('id="theme" role="switch" aria-checked="false" aria-label="Dark theme"') +
-            '</div></div><div id="busy" aria-hidden="true"></div></header>')
+    """The sidebar (wide screens), the top bar and the menu (narrow screens): one shell, named once in site_config/layout.json (site_chrome)."""
+    return site_chrome.sidebar(base, active) + site_chrome.topbar(base, active)
 
 
 def shell(kind, title, body, base="", active="", built=""):
@@ -50,5 +35,6 @@ def shell(kind, title, body, base="", active="", built=""):
 <div id="toast" role="status"></div>
 <script src="{base}assets/pages/{kind}.js"></script>
 <script src="{base}assets/app/tooltips.js" defer></script>
+{site_chrome.scripts(base)}
 </body></html>
 """

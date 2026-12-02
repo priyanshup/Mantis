@@ -4,6 +4,25 @@ Run every command from the project folder: `python tools/<name>.py`; each file's
 explain its options. This list is written by `python tools/toollist.py` from each tool's own first
 help line, so it always matches the code; edit a tool's docstring, not this file.
 
+## Which skill should I use?
+
+Say what you want; the skill whose description matches runs. The drafting skills below only draft: they send nothing and change no knowledge
+(contract: `docs/rules/workflow/drafting.md`). `python tools/skills.py list` shows every skill; `python tools/skill_suggest.py peek` shows what is being suggested today.
+
+| You say | Skill | Needs |
+|---|---|---|
+| "what did I achieve this week", "log my week" | `weekly-impact-log` | the week's tasks, follow-ups, decisions, meeting digests |
+| "log this decision" | `decision-record` | the source that says it was decided; you approve before `entry.py add dec` |
+| "status for leadership", "an update for X" | `stakeholder-update` | the audience's profile, card changes |
+| "write this up for leadership", "one pager for X" | `executive-one-pager` | a framed feature card |
+| "review this PRD", "check this spec" | `prd-reviewer` | the document, the feature card |
+| "are we ready to launch", "premortem for X" | `premortem-release-readiness` | the feature card, open items |
+| "who do I need to align", "map the people around X" | `stakeholder-map` | people, cards, follow-ups |
+| "quarterly review" | `quarterly-results-review` | the quarter's records and your goals |
+| a feature, jobs, persona, metrics, epic, edge cases | `pm-feature-framing`, `pm-jtbd`, `pm-personas`, `pm-success-metrics`, `pm-epics-stories`, `pm-edge-cases` | see docs/system/SKILLS.md |
+| prose before it is handed over | `pm-plain-writing`, then `humanizer` | the draft |
+| a file in the inbox | `python tools/inbox_outcomes.py list`, or Sources > Inbox | `docs/rules/workflow/inbox.md` |
+
 
 ## Everyday
 
@@ -21,6 +40,8 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `people.py` | People the owner works with, read from mantis/knowledge/people.md. | standard library |
 | `steps.py` | Next steps on cards: read the "## Next steps" table from every card's curated part. | standard library |
 | `jobs.py` | Background jobs started from the site's buttons. | standard library |
+| `inbox_outcomes.py` | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash. | standard library |
+| `skill_suggest.py` | When to suggest a drafting skill: one line each, shown at most once a day, easy to dismiss, never run (docs/rules/workflow/drafting.md). | standard library |
 
 ## Ingest and answers
 
@@ -56,6 +77,8 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `maintain.py` | Mantis housekeeping: safe automatic cleanup plus a health report. | standard library |
 | `session_start.py` | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | standard library |
 | `init.py` | Create an empty Mantis knowledge base on a new machine. | standard library |
+| `skills.py` | The skills Mantis relies on: one manifest, one command to restore them on a new machine. | standard library |
+| `archgraph.py` | Write docs/system/MODULE_GRAPH.md: which layer of tools/ imports which, as Mermaid diagrams. | standard library |
 | `leakcheck.py` | Check that files bound for the public engine repo carry no knowledge. | standard library |
 | `selftest.py` | Self-test for the Mantis engine. Run before every commit (the pre-commit hook does). | standard library |
 | `toollist.py` | Write tools/README.md, the one list of tools, from each tool's own first help line. | standard library |
@@ -74,14 +97,6 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | Tool | What it does | Needs |
 |---|---|---|
 | `atl.py` | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds. | standard library |
-| `atl_client.py` | Read-only Jira and Confluence Cloud client: login, API gateway fallback, pacing. | standard library |
-| `atl_confluence.py` | Confluence reads: a folder or page tree, one page as Markdown, its old versions, and a mirror sync. | standard library |
-| `atl_jira.py` | Jira reads: JQL search, saved filters, a Feature with all its children, issues as Markdown, a mirror sync. | standard library |
-| `atl_compare.py` | Match mirrored Confluence pages to Mantis digests by title and content, and diff the ones that changed. | standard library |
-| `atl_convert.py` | Turn Confluence storage XHTML and Jira wiki markup into short Markdown, and pull out their links. | standard library |
-| `atl_media.py` | Confluence attachments: download a page's images and diagram previews once, by content hash. | standard library |
-| `atl_store.py` | The local mirror of Jira and Confluence: one Markdown file per item plus an index. | standard library |
-| `atl_updates.py` | What changed in Jira and Confluence since the last pull, per filter. | standard library |
 
 ## Modules (used by the commands)
 
@@ -113,8 +128,7 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | Tool | What it does | Needs |
 |---|---|---|
 | `affected.py` | Which checks does a change need? (IMP-112 item 8) | standard library |
-| `atl_crawl.py` | A bounded crawl of Confluence pages that mirrored Jira tickets point to but the mirror does not hold (IMP-113). Read-only. | standard library |
-| `atl_rules.py` | Rule checks on the mirrored Jira tickets (IMP-087, step 4). Code only: no AI, no network. Reads mantis/mirror/jira. | standard library |
+| `assoc.py` | How an open question relates to a feature card. | standard library |
 | `backup.py` | Daily local copy of the owner's data, with a restore command (IMP-112 item 6). | standard library |
 | `blocked.py` | Blocked tickets for the daily brief, read from the local Jira mirror. No model, no call to Jira, nothing written. | standard library |
 | `briefcheck.py` | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | standard library |
@@ -135,15 +149,16 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 | `learn.py` | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. | standard library |
 | `meetingnotes.py` | Recurring-meeting notes without a full source and digest each time (IMP-105). | standard library |
 | `noconsole.py` | No console windows from background work (Windows). | standard library |
+| `peopleview.py` | The people command line: list everyone, or show one person with their follow-ups (the part of tools/people.py that needs tools/followups.py). | standard library |
 | `pilot.py` | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? | standard library |
 | `pulldraft.py` | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | standard library |
+| `queryterms.py` | The words of a question, and what they expand to: shared by ask.py and search.py so neither imports the other. | standard library |
 | `site_pages.py` | Page types and their bundles for the content pages. | standard library |
 | `site_shell.py` | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | standard library |
 | `skillscan.py` | Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12). | standard library |
 | `snapshots.py` | Structure snapshots of the built pages: a change to markup shows up as a diff the owner can accept (IMP-112 item 1). | standard library |
 | `tempcheck.py` | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | standard library |
 | `thinking.py` | How Mantis thinks: one read-only Health section that answers five questions from files that already exist. | standard library |
-| `ticketsuggest.py` | Which card should the tickets no card owns go to, and which look like a new epic? (IMP-113) Words only, no AI, nothing written to the cards. | standard library |
 | `topicmap.py` | The file-to-topic map (IMP-109): for every feature and topic card, which files hold its knowledge and what each costs to read. | standard library |
 | `vault.py` | The source vault: a second copy of every source file, outside OneDrive (improvement plan, IMP-120 step 4). | standard library |
 
@@ -153,6 +168,7 @@ help line, so it always matches the code; edit a tool's docstring, not this file
 |---|---|
 | `pagebuild/` | The page builders, one module per page type, and the shared parts they import |
 | `pullkit/` | The pull split by job: state, grouping, commands, brief, filters; `pull.py` keeps the command line |
+| `atlassian/` | Jira and Confluence: the client, the stores, the mirror and its updates, the rules for what a pull keeps; `atl.py` keeps the command line |
 | `webserver/` | The site server split by job: config, watching, inbox, focus, the request handler |
 | `site_assets/` | The site's CSS, JavaScript, logo and vendored libraries |
 | `githooks/pre-commit` | Runs `leakcheck.py` and `selftest.py --quick` before every commit (`git config core.hooksPath tools/githooks`) |

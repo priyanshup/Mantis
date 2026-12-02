@@ -159,7 +159,7 @@ def gather(who):
             print(f"  WAITING ON THEM (card {s['card']}): {s['step']} - status {s['status'] or 'open'}" + (f", due {s['due']}" if s["due"] else ""))
         st = tasks_store.load()
         for t in st["tasks"]:
-            if t["status"] in ("todo", "blocked") and t["contact"] and people.find(t["contact"], ps) is a if people.find(t["contact"], ps) else False:
+            if t["status"] in tasks_store.OPEN and t["contact"] and people.find(t["contact"], ps) is a if people.find(t["contact"], ps) else False:
                 if "people" not in dr:
                     aside.append(f"Owner's task naming {a['name']}: {t['title']}")
                     continue

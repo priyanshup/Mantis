@@ -1,7 +1,7 @@
 """Owner data files (tools/datafile.py): a missing file is empty, an unreadable one stops the action and is never overwritten,
 a newer schema is refused, and a save is atomic and keeps one step of undo."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import json, tempfile, unittest
+import json, os, tempfile, unittest
 from pathlib import Path
 
 import datafile
@@ -65,6 +65,24 @@ class Writing(DataFile):
         data = {"rev": 1}
         datafile.write(self.path, data)
         self.assertNotIn("schema", data)
+
+    def test_a_replace_refused_for_a_moment_is_tried_again_and_a_lasting_refusal_still_fails(self):
+        from unittest import mock
+        real, calls = os.replace, {"n": 0}
+
+        def flaky(a, b):   # Windows: a scanner or the sync client holds the file for a moment ([WinError 5])
+            calls["n"] += 1
+            if calls["n"] < 3:
+                raise PermissionError(5, "Access is denied")
+            return real(a, b)
+
+        with mock.patch("datafile.os.replace", flaky), mock.patch("datafile.time.sleep"):
+            datafile.write(self.path, {"rev": 1})
+        self.assertEqual((calls["n"], json.loads(self.path.read_text(encoding="utf-8"))["rev"]), (3, 1))
+        with mock.patch("datafile.os.replace", side_effect=PermissionError(5, "Access is denied")), mock.patch("datafile.time.sleep"):
+            with self.assertRaises(PermissionError):
+                datafile.write(self.path, {"rev": 2})
+        self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["rev"], 1, "the saved copy is untouched")
 
     def test_non_ascii_text_is_written_as_it_is(self):
         datafile.write(self.path, {"name": "Domański"})

@@ -13,17 +13,36 @@ const nextDate = (day) => { const d = new Date(); while (DAYS[d.getDay()] !== da
 const FIXTURE_MEETINGS = [["Mon", "Planning sync"], ["Tue", "Design review"], ["Thu", "Weekly sync"]].map(([day, name], i) => ({
   id: "fx" + i, name, day, time: "10:00", attendees: [], purpose: "Fixture meeting", cards: [], every: 1, anchor: "2026-01-05", draws: [], next: nextDate(day),
   key: "fixture-" + i, written: "", set_cards: [], agenda: [] }));
-async function fetchStubbed(u, o) {
+// Tasks are fixtures too when a flow passes them: a check that reads the owner's real tasks fails the day every unfinished task is planned for a later day.
+// A task record is {id, title, status, group, day (planned for), due, priority, order, done_at}; only the response is replaced, nothing is written.
+const iso = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const fxTask = (i, o = {}) => ({ id: "fxt" + i, title: "Fixture task " + i, status: "todo", group: "", day: "", due: "", priority: "medium", order: i, comments: [], ...o });
+async function fetchStubbed(u, o, opts = {}) {
   const r = await fetch(new URL(u, base).href, o);
-  if (!/api\/extra/.test(u)) return r;
-  const body = await r.json(); body.meetings = FIXTURE_MEETINGS;
+  const tasks = opts.tasks && /api\/tasks(\?|$)/.test(u);
+  if (!/api\/extra/.test(u) && !tasks) return r;
+  const body = await r.json();
+  if (tasks) body.tasks = opts.tasks; else body.meetings = FIXTURE_MEETINGS;
   return { ok: r.ok, status: r.status, json: async () => body, text: async () => JSON.stringify(body) };
 }
-async function load(tab) {
-  const posts = [];
+// POST api/inbox-outcome returns the real contract of tools/inbox_outcomes.py payload(). Stateful: decide/undo change the row's state like the server does.
+const inboxFixture = () => ({ items: ["fx-note-1.md", "fx-note-2.md"].map((name, i) => ({ name, state: "pending", at: "", reason: "", link: null, links: [], until: "", note: "", exists: true, age_days: i, stale: false })), history: [], ignore: ["mantis-design-*"], stale_days: 0 });
+const inboxServer = () => {
+  const d = inboxFixture();
+  const payload = () => ({ items: d.items.map((x) => ({ ...x })), history: d.history.slice(), ignore: d.ignore.slice(), stale_days: d.stale_days, pending: d.items.filter((x) => x.state === "pending").length });
+  return (b) => {
+    if (b.action === "decide") d.items.forEach((x) => { if ((b.names || []).includes(x.name)) { x.state = b.outcome; d.history.unshift({ name: x.name, state: b.outcome, at: "2026-12-02T09:00:00", reason: "", links: [], exists: true, until: "", note: "" }); } });
+    if (b.action === "undo") d.items.forEach((x) => { if (x.name === b.name) x.state = "pending"; });
+    return { ok: true, status: 200, body: payload() };
+  };
+};
+async function load(tab, opts = {}) {
+  const posts = [], inbox = opts.inbox || inboxServer();
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => { if (!/Not implemented/.test(e.message)) errors.push(String(e.message).split("\n")[0]); }); vc.on("error", (...a) => errors.push("console.error " + a.join(" ").slice(0, 140)));
   const dom = await JSDOM.fromURL(base + "#" + tab, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(w) { w.fetch = (u, o) => { if (o && o.method === "POST") { let b = {}; try { b = JSON.parse(o.body); } catch (e) {} posts.push({ url: String(u), body: b }); return Promise.resolve({ ok: true, status: 200, json: async () => (String(u).includes("filters") ? { filters: [] } : {}) }); } return fetchStubbed(String(u), o); };
+    beforeParse(w) { w.fetch = (u, o) => { if (o && o.method === "POST") { let b = {}; try { b = JSON.parse(o.body); } catch (e) {} posts.push({ url: String(u), body: b });
+      if (String(u).includes("api/inbox-outcome")) { const x = inbox(b); if (x.reject) return Promise.reject(new TypeError("network down")); return Promise.resolve({ ok: x.ok, status: x.status, json: async () => x.body }); }
+      return Promise.resolve({ ok: true, status: 200, json: async () => (String(u).includes("filters") ? { filters: [] } : {}) }); } return fetchStubbed(String(u), o, opts); };
       w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.CSS = { escape: String }; w.Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {}, onfinish: null }); w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {}; } });
   for (let i = 0; i < 60 && !dom.window.__appReady; i++) await sleep(250);   // wait for the app's first draw, not a fixed time: a slow machine failed a flow by 0.3 s
@@ -54,24 +73,63 @@ const flows = {
     check(posted(posts, "api/schedule", (b) => b.action === "remove-meeting" && b.id), "Meetings: Delete asks, then sends remove-meeting");
   },
   async sources() {
+    const goView = async (w, v) => { w.eval(`ST.sview = "${v}"; show("sources")`); await sleep(300); };   // Sources has four views: Inbox, Updates, Connections, History
     let { w, d, posts } = await load("sources");
+    await goView(w, "Connections");
+    check(!!d.querySelector("[data-act=sources-view][data-v=History]"), "Sources: Inbox, Updates, Connections and History are separate views");
     click(w, d.querySelector("[data-act=filter-new]")); await sleep(300);
     check(!!d.querySelector("form.dlg [name=value]"), "Sources: New filter opens a form");
     type(w, d.querySelector("[name=label]"), "Test filter"); type(w, d.querySelector("[name=value]"), "project = CUD"); d.querySelector("form.dlg").dispatchEvent(new w.Event("submit", { bubbles: true, cancelable: true })); await sleep(600);
     check(posted(posts, "api/filters", (b) => b.action === "add" && b.label === "Test filter" && b.value === "project = CUD"), "Sources: saving sends add with the name and the search");
-    ({ w, d, posts } = await load("sources"));
+    ({ w, d, posts } = await load("sources")); await goView(w, "Connections");
     click(w, d.querySelector("[data-act=filter-edit]")); await sleep(300);
     check(!!d.querySelector("form.dlg [name=label]") && d.querySelector("[name=label]").value.length > 0, "Sources: clicking a filter opens it to edit");
     click(w, d.querySelector("[data-act=filter-remove]")); await sleep(300);
     check(/Remove/.test(d.querySelector("form.dlg h2").textContent), "Sources: Remove asks first");
-    ({ w, d, posts } = await load("sources"));
+    ({ w, d, posts } = await load("sources")); await goView(w, "Connections");
     const sw = d.querySelector(".sw[data-fid]"), was = sw.getAttribute("aria-checked"); click(w, sw); await sleep(300);
     check(posted(posts, "api/filters", (b) => b.action === "set" && "active" in b) && sw.getAttribute("aria-checked") !== was, "Sources: a toggle flips and sends set");
+    await goView(w, "Inbox");
     click(w, d.querySelector("[data-act=inbox-choose]")); check(!!d.querySelector("#cfile"), "Sources: Choose a file has a file input to open");
     type(w, d.querySelector("#ctext"), "notes"); click(w, d.querySelector("[data-add]")); await sleep(400);
     check(posted(posts, "api/inbox", (b) => b.text === "notes"), "Sources: Add to inbox sends the text");
     click(w, d.querySelector("[data-pull]")); await sleep(500);
     check(posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");
+
+    // Inbox outcomes: the answer to api/inbox-outcome is used only when it has the real shape; otherwise the page keeps what it had and says so.
+    const rows = (d) => d.querySelectorAll(".ibr").length, toastText = (d) => (d.querySelector("#toast") || {}).textContent || "", hasUndo = (d) => !!d.querySelector("#toast .tu");
+    const view = async (w, v, d, sel) => { await goView(w, v); return sel ? waitFor(d, sel, 4000) : null; };
+    // (iii) a good answer: the files list, the rule shows in the rules widget, and Digest queues the file and says so
+    ({ w, d, posts } = await load("sources"));
+    await view(w, "Inbox", d, ".ibr");
+    check(rows(d) === 2, "Sources inbox: a good answer lists the files", rows(d) + " rows");
+    click(w, d.querySelector("[data-act=ibx-do][data-o=digest]")); await sleep(500);
+    check(posted(posts, "api/inbox-outcome", (b) => b.action === "decide" && b.outcome === "digest") && /Queued for the next pull/.test(toastText(d)) && /queued for the next pull/.test(d.querySelector(".ibr") ? d.body.textContent : ""), "Sources inbox: a good answer to Digest shows the file as queued and the success message", toastText(d));
+    check(w.eval("LV.inboxN") === 1 && hasUndo(d), "Sources inbox: a good answer updates the count and offers Undo", "inboxN " + w.eval("LV.inboxN"));
+    await view(w, "Connections", d);
+    check(/mantis-design-\*/.test(d.body.textContent) && !!d.querySelector("[data-act=ibx-rule-remove]"), "Sources inbox: the rules widget lists the rules from the answer");
+    await view(w, "Inbox", d);
+    check(/History \(1\)/.test(d.body.textContent) && !!d.querySelector(".ibhist li"), "Sources inbox: the inbox history lists the outcome from the answer");
+    // (i) a malformed 200 as the first answer: the failed state with a way to retry, no crash
+    let mode = "bad";
+    const good = inboxServer(), switching = (b) => (mode === "bad" ? { ok: true, status: 200, body: {} } : good(b));
+    ({ w, d, posts } = await load("sources", { inbox: switching }));
+    await view(w, "Inbox", d); await sleep(600);
+    check(/could not be loaded/.test(d.body.textContent) && !!d.querySelector("[data-act=ibx-retry]") && rows(d) === 0, "Sources inbox: a malformed first answer shows the could-not-be-loaded state with Try again");
+    mode = "good"; click(w, d.querySelector("[data-act=ibx-retry]")); await sleep(800);
+    check(rows(d) === 2 && !/could not be loaded/.test(d.body.textContent), "Sources inbox: Try again loads the list once the answer is good");
+    // (i) a malformed 200, (ii) a 500 and a dropped connection to an action: nothing changes, the error shows, no success message, no Undo
+    const failing = { "malformed 200": () => ({ ok: true, status: 200, body: {} }), "partial 200": () => ({ ok: true, status: 200, body: { items: [], pending: 0 } }), "500": () => ({ ok: false, status: 500, body: { error: "The inbox is busy" } }), "network error": () => ({ reject: true }) };
+    for (const [label, bad] of Object.entries(failing)) {
+      let failNow = false; const srv = inboxServer();
+      ({ w, d, posts } = await load("sources", { inbox: (b) => (failNow && b.action === "decide" ? bad() : srv(b)) }));
+      await view(w, "Inbox", d, ".ibr");
+      const before = w.eval("ST.ibxData"), nBefore = w.eval("LV.inboxN"), selBefore = rows(d);
+      failNow = true; click(w, d.querySelector("[data-act=ibx-do][data-o=digest]")); await sleep(500);
+      const t = toastText(d);
+      check(posted(posts, "api/inbox-outcome", (b) => b.action === "decide") && w.eval("ST.ibxData") === before && w.eval("LV.inboxN") === nBefore && rows(d) === selBefore && !/queued for the next pull/.test(d.querySelector(".ibrows").textContent), `Sources inbox: a ${label} answer leaves the list and the count unchanged`, `inboxN ${nBefore} -> ${w.eval("LV.inboxN")}`);
+      check(t.length > 0 && !/Queued|Marked|Snoozed|Back in/.test(t) && !hasUndo(d), `Sources inbox: a ${label} answer shows an error, no success message and no Undo`, t);
+    }
   },
   async meetingFilter() {
     let { w, d } = await load("meetings");
@@ -104,7 +162,7 @@ const flows = {
     const { JSDOM, ResourceLoader } = require("jsdom");
     class Block extends ResourceLoader { fetch(url, o) { return /start\.js/.test(url) ? Promise.reject(new Error("blocked")) : super.fetch(url, o); } }
     const dom = await JSDOM.fromURL(base, { runScripts: "dangerously", resources: new Block(), pretendToBeVisual: true, virtualConsole: new VirtualConsole(),
-      beforeParse(w) { w.fetch = (u, o) => fetch(new URL(u, base).href, o); w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }); w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.CSS = { escape: String }; w.scrollTo = () => {}; w.Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {} }); } });
+      beforeParse(w) { w.fetch = (u, o) => /start\.js/.test(String(u)) ? Promise.reject(new Error("blocked")) : fetch(new URL(u, base).href, o); w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }); w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.CSS = { escape: String }; w.scrollTo = () => {}; w.Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {} }); } });
     await sleep(1500); const m = dom.window.document.getElementById("main");
     check(!m.querySelector(".boot-fail"), "Boot: a failure is not shown at once", "1.5 s after the error");
     await sleep(4500);
@@ -120,6 +178,9 @@ const flows = {
   },
   async growth() {
     let { w, d, posts } = await load("growth");
+    const suggest = async (w) => { w.eval('ST.gv = "Proposed"; ST.gvSet = true; show("growth")'); await sleep(300); };   // suggestions are a separate view from My record
+    check(!!d.querySelector("[data-act=growth-view][data-v=record]") && !!d.querySelector("[data-act=growth-open-add]"), "Growth: My record and Suggestions are separate views and Add entry is the main action");
+    await suggest(w);
     const all = await waitFor(d, "[data-act=growth-select-all]"); if (!all) { check(false, "Growth: there is a Select all"); return; }
     const before = all.textContent; click(w, all); await sleep(200);
     const after = d.querySelector("[data-act=growth-select-all]").textContent; check(/Deselect/.test(after) && before !== after, "Growth: Select all becomes Deselect all", `${before} -> ${after}`);
@@ -127,16 +188,17 @@ const flows = {
     check(!/Deselect/.test(d.querySelector("[data-act=growth-select-all]").textContent), "Growth: Deselect all clears the selection");
     click(w, d.querySelector("[data-act=growth-dismiss]")); await sleep(500);
     check(posted(posts, "api/growth", (b) => b.action === "dismiss" && b.id), "Growth: the cross on a row dismisses it");
-    ({ w, d, posts } = await load("growth"));
+    ({ w, d, posts } = await load("growth")); await suggest(w);
     click(w, d.querySelector("[data-gs]")); await sleep(100); click(w, d.querySelector("[data-act=growth-later]")); await sleep(500);
-    check(posted(posts, "api/growth", (b) => b.action === "hold" && b.id), "Growth: Not now sets the selection aside (hold), it does not dismiss");
-    ({ w, d, posts } = await load("growth"));
+    check(posted(posts, "api/growth", (b) => b.action === "hold" && b.id), "Growth: Later sets the selection aside (hold), it does not dismiss");
+    ({ w, d, posts } = await load("growth")); await suggest(w);
     click(w, d.querySelector("[data-gv=Hidden]")); await sleep(300);
     check(/set aside|Nothing is hidden/.test(d.querySelector("#glist").textContent), "Growth: a Hidden tab lists what was set aside or dismissed and says how long it is kept", d.querySelector("#glist").textContent.slice(0, 60));
   },
   async growthAdd() {   // IMP-104: a learning to do is in progress, one already learnt is done
     const added = async (kindButton, title) => {
       const { w, d, posts } = await load("growth");
+      await waitFor(d, "[data-act=growth-open-add]"); click(w, d.querySelector("[data-act=growth-open-add]")); await sleep(200);
       await waitFor(d, "[data-gk]"); click(w, d.querySelector(`[data-gk=${kindButton}]`)); await sleep(200);
       type(w, d.querySelector("#gtitle"), title); click(w, d.querySelector("[data-act=growth-add]")); await sleep(500);
       const post = posts.find((x) => x.url.includes("api/growth") && x.body.action === "add");
@@ -177,22 +239,37 @@ const flows = {
     d.querySelector("#capin") || (press("c"), await sleep(100)); press("Escape"); await sleep(100);
   },
   async today() {
-    const { w, d, posts } = await load("today");
-    click(w, d.querySelector("[data-pull]")); await sleep(500); check(posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Today: Fetch and preview starts the in-app fetch (and no AI job)");
+    // (a) seven open tasks planned for today or with no day: the preview shows five of them and links to all tasks
+    const open = [0, 1, 2, 3, 4, 5, 6].map((i) => fxTask(i, { day: i % 2 ? iso(0) : "" }));
+    const t = await load("today", { tasks: open });
+    const wt = t.d.body.textContent;
+    check(/Showing 5 of 7 open/.test(wt) && !!t.d.querySelector('a[href="#tasks"]'), "Today: the work preview says how many it shows and links to all tasks", (wt.match(/Showing \d+ of \d+ open|No open tasks/) || [""])[0]);
+    check(!t.d.querySelector("#ring, .ringwrap"), "Today: no decorative planned-task dial");
+    // (b) every unfinished task is planned for a later day and some are done today: Today has nothing open, yet the tasks still exist (unfinished is not planned for today)
+    const later = [0, 1, 2].map((i) => fxTask(10 + i, { day: iso(i + 1) })), doneToday = [0, 1].map((i) => fxTask(20 + i, { status: "done", day: iso(0), done_at: iso(0) }));
+    const f = await load("today", { tasks: [...later, ...doneToday] });
+    const wf = f.d.body.textContent;
+    check(/No open tasks/.test(wf) && !/Showing \d+ of \d+ open/.test(wf) && !!f.d.querySelector('a[href="#tasks"]'), "Today: when every unfinished task is planned for a later day, Today says there are no open tasks", (wf.match(/Showing \d+ of \d+ open|No open tasks/) || [""])[0]);
+    check(f.w.eval("LV.base.tasks.filter((x) => x.status !== 'done').length") === 3 && f.w.eval("LV.laterN") === 3 && f.w.eval("LV.base.tasks.length") === 5, "Today: those tasks still exist, counted as planned for a later day", "laterN " + f.w.eval("LV.laterN"));
+    const s = await load("sources"); s.w.eval('ST.sview = "Updates"; show("sources")'); await sleep(300);
+    click(s.w, s.d.querySelector("[data-pull]")); await sleep(500); check(posted(s.posts, "api/pull-fetch") && !posted(s.posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");
+  },
+  async health() {
+    const { w, d, posts } = await load("health");
     // the shadow focus ranking (improvement plan, Phase 2 step 6): a card beside the list; corrections only, nothing in the list changes
     const chip = await waitFor(d, "[data-act=focusrank-correct][data-kind=too_high]");
-    check(!!chip && /Shadow ranking/.test(d.body.textContent) && /not your plan/.test(d.body.textContent), "Today: the Shadow ranking card says it is a trial, not your plan");
-    check(["too_high", "too_low", "wrong_reason"].every((k) => d.querySelector(`[data-act=focusrank-correct][data-kind=${k}]`)), "Today: each ranked task offers Too high, Too low and Wrong reason");
-    check(/is the real list and is unchanged/.test(d.body.textContent) && /not a measure of how likely the rank is to be right/.test(d.body.textContent), "Today: the card says the list is unchanged and what 'inputs known' means");
+    check(!!chip && /Shadow ranking/.test(d.body.textContent) && /not your plan/.test(d.body.textContent), "Health: the Shadow ranking card says it is a trial, not your plan");
+    check(["too_high", "too_low", "wrong_reason"].every((k) => d.querySelector(`[data-act=focusrank-correct][data-kind=${k}]`)), "Health: each ranked task offers Too high, Too low and Wrong reason");
+    check(/is the real list and is unchanged/.test(d.body.textContent) && /not a measure of how likely the rank is to be right/.test(d.body.textContent), "Health: the card says the list is unchanged and what 'inputs known' means");
     const shown = () => d.querySelectorAll("[data-act=focusrank-correct][data-kind=too_high]").length;
     const top = shown(), more = d.querySelector("[data-act=focusrank-more]");
-    check(top === 5 && !!more, "Today: the Focus ranking card shows the top 5 and offers the whole list", `${top} shown`);
-    if (more) { click(w, more); await sleep(600); check(shown() > top, "Today: Show all reveals the rest of the ranked tasks, so one that ranks too low can be flagged", `${shown()} shown`); }
+    check(top === 5 && !!more, "Health: the Focus ranking card shows the top 5 and offers the whole list", `${top} shown`);
+    if (more) { click(w, more); await sleep(600); check(shown() > top, "Health: Show all reveals the rest of the ranked tasks, so one that ranks too low can be flagged", `${shown()} shown`); }
     const target = d.querySelector("[data-act=focusrank-correct][data-kind=too_high]");   // the card was redrawn by Show all: take the control that is on the page now
     if (target) {
       const id = target.dataset.id; click(w, target); await sleep(600);
-      check(posted(posts, "api/focus-rank", (b) => b.action === "correct" && b.kind === "too_high" && b.task === id), "Today: Too high sends that correction for that task");
-      check(!posted(posts, "api/tasks") && !posted(posts, "api/deadlines") && !posted(posts, "api/followups") && !posted(posts, "api/schedule"), "Today: a ranking correction changes no task, deadline, follow-up or meeting");
+      check(posted(posts, "api/focus-rank", (b) => b.action === "correct" && b.kind === "too_high" && b.task === id), "Health: Too high sends that correction for that task");
+      check(!posted(posts, "api/tasks") && !posted(posts, "api/deadlines") && !posted(posts, "api/followups") && !posted(posts, "api/schedule"), "Health: a ranking correction changes no task, deadline, follow-up or meeting");
     }
   },
 };

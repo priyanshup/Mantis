@@ -142,7 +142,7 @@ You need Python 3.12+, Git, and VS Code with the Claude Code extension.
 ```bash
 git clone https://github.com/priyanshup/Mantis.git
 cd Mantis
-pip install markdown markdownify python-docx pypdf
+python -m pip install -r requirements.txt
 python tools/init.py                      # creates your empty, private knowledge base
 git config core.hooksPath tools/githooks  # turns on the leak check
 python tools/serve.py --open              # opens http://localhost:8000

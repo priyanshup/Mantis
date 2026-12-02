@@ -2,11 +2,6 @@
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const go=h=>{ if(location.hash==="#"+h) show(h); else location.hash=h; };
 function updInbox(){ const b=$("#ibadge"); if(!b) return; const n=inboxCount(); b.textContent=n; b.hidden=!n; }
-function navFade(){ nav.classList.toggle("fade",nav.scrollWidth>nav.clientWidth+2); const a=nav.querySelector('[aria-current="page"]'); if(a&&nav.scrollWidth>nav.clientWidth+2) a.scrollIntoView({inline:"nearest",block:"nearest"}); }
-function confetti(host){ if(!host||REDUCED) return; const c=document.createElement("div"); c.className="cf"; const cols=["var(--accent)","var(--leaf)","var(--ink)","var(--glow-3)"];
-  for(let i=0;i<44;i++){ const p=document.createElement("i"); p.style.left=(Math.random()*100)+"%"; p.style.background=cols[i%4]; p.style.setProperty("--dx",((Math.random()-.5)*160).toFixed(0)+"px"); p.style.setProperty("--r",((Math.random()-.5)*720).toFixed(0)+"deg"); p.style.animationDelay=(Math.random()*.35).toFixed(2)+"s"; c.appendChild(p); }
-  host.appendChild(c); setTimeout(()=>c.remove(),2500); }
-const _rc=refreshCounts; refreshCounts=function(){ _rc(); const P=planData(); if(P.n&&P.n===ST.done.size) confetti($("#plan")); };
 const _rr=rerenderPlan; rerenderPlan=function(openDecide){ const inp=$("#addin"), val=inp?inp.value:"", foc=inp&&document.activeElement===inp; _rr(openDecide); const n=$("#addin"); if(n){ n.value=val; if(foc) n.focus(); syncAdd(); } };
 
 /* quick add */
@@ -37,14 +32,15 @@ document.addEventListener("keydown",e=>{
     if(e.key==="Enter"){ e.preventDefault(); const t=o[Math.max(i,0)]; if(t){ const [k,v]=t.dataset.aov.split(/:(.+)/); setAdd(k,v); } return; } }
   if(e.target.dataset&&e.target.dataset.edit!==undefined&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); openTask(+e.target.dataset.edit); return; }
   if(e.key==="Escape"&&e.target.id==="addin"){ e.target.blur(); return; }
-  if(e.key.toLowerCase()==="n"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")&&!layer.innerHTML){ e.preventDefault(); go("today"); setTimeout(()=>{ const i=$("#addin"); if(i){ i.focus(); i.scrollIntoView({block:"center",behavior:"smooth"}); } },location.hash==="#today"?0:420); } });
+  if(e.key.toLowerCase()==="n"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||"")&&!layer.innerHTML){ e.preventDefault(); go("tasks"); setTimeout(()=>{ const i=$("#addin"); if(i){ i.focus(); i.scrollIntoView({block:"center",behavior:"smooth"}); } },location.hash==="#tasks"?0:420); } });
 
 /* editor */
 function openTask(k){ const x=allTasks().find(t=>t.k===k); if(!x) return; const fromAll=!!$(".drawer.fix"); ST.backAll=fromAll; drawer("Edit task",taskForm(x),"wide"); if(fromAll) $(".drawer .hd").insertAdjacentHTML("afterbegin",'<button class="link back" data-backall>← All tasks</button>'); $$("[data-grow]").forEach(growEl); }
 function saveTask(f){ const k=+f.dataset.k, g=$("#tf-g").value.trim(); if(!$("#tf-t").value.trim()){ toast("A task needs a name"); return; }
   if(g&&!groupNames().includes(g)) ST.extraGroups.add(g); const pe=$("#tf-p .on"), ee=$("#tf-e .on");
   ST.edits[k]=Object.assign(ST.edits[k]||{},{t:$("#tf-t").value.trim(),p:pe?pe.dataset.tfp:"medium",due:$("#tf-due").dataset.v||"",g:g||"Other tasks",n:$("#tf-n").value,ask:$("#tf-ask").value,rem:$("#tf-rem").dataset.v||"",est:ee?+ee.dataset.tfe:0});
-  ST.openName=ST.edits[k].g; afterEdit(); rerenderPlan(); toast("Saved"); }
+  const sp=$("#tf-s .on"); if(sp&&sp.dataset.tfs!==statusOf(taskByK(k))) ST.status[k]=sp.dataset.tfs;
+  ST.openName=ST.edits[k].g; afterEdit(); rerenderPlan(); LV.saveNow().then(ok=>{ if(ok) toast("Saved"); }); }
 
 /* drag between groups */
 function moveTaskTo(k,gname,tk,before){ initManual(); const snap=JSON.stringify(ST.manual), prev=ST.edits[k]?{...ST.edits[k]}:null, ps=ST.sort;
@@ -65,6 +61,7 @@ document.addEventListener("drop",e=>{ const d=ST.drag; if(!d||!d.x) return; e.pr
 document.addEventListener("click",e=>{ const t=e.target; let b;
   if(b=t.closest("[data-edit]")){ openTask(+b.dataset.edit); return; }
   if(b=t.closest("[data-tfp]")){ $$("#tf-p .chip").forEach(x=>x.classList.toggle("on",x===b)); return; }
+  if(b=t.closest("[data-tfs]")){ $$("#tf-s .chip").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); }); return; }
   if(b=t.closest("[data-tfe]")){ $$("#tf-e .chip").forEach(x=>x.classList.toggle("on",x===b)); return; }
   if(b=t.closest("[data-tfd]")){ setDate($("#tf-due"),b.dataset.tfd==="x"?"":addDays(+b.dataset.tfd)); return; }
   if(b=t.closest("[data-tfmore]")){ $("#tf-more").classList.toggle("open"); return; }
@@ -73,25 +70,32 @@ document.addEventListener("click",e=>{ const t=e.target; let b;
   if(b=t.closest("[data-tfdel]")){ const k=+b.closest(".tf").dataset.k, prev=ST.edits[k]?{...ST.edits[k]}:null; ST.edits[k]=Object.assign(ST.edits[k]||{},{del:true}); afterEdit(); rerenderPlan(); toast("Task deleted",()=>{ if(prev) ST.edits[k]=prev; else delete ST.edits[k]; rerenderPlan(); }); return; }
   if(b=t.closest("[data-ao]")){ const o=$(".pop"); if(o&&o.dataset.ao===b.dataset.ao){ o.remove(); return; } openAo(b,b.dataset.ao); const p=$(".pop"); if(p) p.dataset.ao=b.dataset.ao; return; }
   if(b=t.closest("[data-aov]")){ const [k,v]=b.dataset.aov.split(/:(.+)/); setAdd(k,v); return; }
-  if(b=t.closest("[data-inbox]")){ drawer("Inbox",inboxHtml()); return; }
-  if(b=t.closest("[data-ibx]")){ const id=b.dataset.ibx; if(id[0]==="p") ST.inbox.splice(+id.slice(1),1); else delete ST.ans[id.slice(1)]; $("#dbody").innerHTML=inboxHtml(); const sb=$("#sbar"); if(sb) sb.outerHTML=sbarHtml(); return; } });
+  if(b=t.closest("[data-inbox]")){ ST.sview="Inbox"; go("sources"); return; }
+  if(b=t.closest("[data-ibx]")){ const id=b.dataset.ibx; if(id[0]==="p") ST.inbox.splice(+id.slice(1),1); else delete ST.ans[id.slice(1)]; (($("#dbody")||$("#inboxlist"))||{}).innerHTML=inboxHtml(); const sb=$("#sbar"); if(sb) sb.outerHTML=sbarHtml(); return; } });
 
 document.addEventListener("click",()=>setTimeout(updInbox,0));
 
-/* command palette */
-function search(){ layer.innerHTML=`<div class="scrim"></div><div class="srch" role="dialog" aria-label="Search and commands"><input id="cmdq" placeholder="Search, or type a command" autocomplete="off"><ul class="rows" id="cmdl"></ul></div>`; layer.querySelector(".scrim").onclick=close; const inp=$("#cmdq"); let sel=0, items=[];
-  const all=()=>[{l:"Add a task",h:"Action",a:()=>{ close(); go("today"); setTimeout(()=>{ const i=$("#addin"); i&&i.focus(); },420); }},{l:"Start a pull",h:"Action",a:()=>{ close(); toast("Pulling from Jira and Confluence…"); }},{l:"Open the inbox",h:"Action",a:()=>drawer("Inbox",inboxHtml())},{l:"Keyboard shortcuts",h:"Help",a:()=>{ close(); showKeys(); }},
-    ...TABS.map(x=>({l:"Go to "+x[1],h:"Page",a:()=>{ close(); go(x[0]); }})),...PEOPLE.map(p=>({l:p.name,h:"Person · "+p.role,a:()=>{ close(); QF.who=p.name; QF.feat="All features"; QF.pri="Any priority"; ST.qGroup="Who"; go("questions"); }})),
-    ...FEATS.map(f=>({l:f.title,h:"Feature",a:()=>{ close(); go(f.title==="Promotions"?"promotions":"features"); }})),...allTasks().map(x=>({l:x.t,h:"Task",a:()=>openTask(x.k)})),...QALL.map((q,i)=>({l:q.q,h:"Question",a:()=>{ close(); QF.who="Anyone"; QF.feat="All features"; QF.pri="Any priority"; ST.qx.add(i); go("questions"); }}))];
-  const draw=()=>{ const q=inp.value.trim().toLowerCase(), base=all(); items=(q?base.filter(x=>x.l.toLowerCase().includes(q)):base.slice(0,9)).slice(0,9); sel=Math.min(sel,Math.max(0,items.length-1));
-    $("#cmdl").innerHTML=items.length?items.map((x,i)=>`<li class="${i===sel?"sel":""}" data-ci="${i}"><span class="t clamp">${esc(x.l)}</span><span class="hint">${esc(x.h)}</span></li>`).join(""):`<li><span class="t muted">Nothing found</span></li>`; };
-  inp.oninput=()=>{ sel=0; draw(); }; inp.onkeydown=e=>{ if(e.key==="ArrowDown"){ e.preventDefault(); sel=Math.min(sel+1,items.length-1); draw(); } if(e.key==="ArrowUp"){ e.preventDefault(); sel=Math.max(sel-1,0); draw(); } if(e.key==="Enter"&&items[sel]){ items[sel].a(); } };
+/* command palette: what is on this computer already (actions, pages, features, questions, people, meetings, tasks, sources), grouped by type. No model, no new data. */
+const SEARCH_CAP=5, SEARCH_ALL=new Set(), SEARCH_ORDER=["Actions","Pages","Features","Questions","People","Meetings","Tasks","Sources"];
+function search(){ layer.innerHTML=`<div class="scrim"></div><div class="srch" role="dialog" aria-label="Search and commands"><input id="cmdq" placeholder="Search, or type a command" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="cmdl" aria-autocomplete="list"><ul class="rows" id="cmdl" role="listbox" aria-label="Results"></ul></div>`; layer.querySelector(".scrim").onclick=close; const inp=$("#cmdq"); let sel=0, items=[];
+  const all=()=>[{g:"Actions",l:"Add a task",h:"Quick add on Tasks",a:()=>{ close(); go("tasks"); setTimeout(()=>{ const i=$("#addin"); i&&i.focus(); },420); }},{g:"Actions",l:"Capture a note, file or follow-up",h:"Opens Capture",a:()=>{ close(); UI.invoke("capture-open"); }},{g:"Actions",l:"Fetch and preview updates",h:"Opens Sources, Updates",a:()=>{ close(); ST.sview="Updates"; go("sources"); }},{g:"Actions",l:"Open the inbox",h:"Captured notes and files",a:()=>{ close(); ST.sview="Inbox"; go("sources"); }},{g:"Actions",l:"Keyboard shortcuts",h:"",a:()=>{ close(); showKeys(); }},
+    ...UI.navItems().map(x=>({g:"Pages",l:"Go to "+x.label,h:"",a:()=>{ close(); if(x.href) location.href=x.href; else if(x.action){ const b=$("#b-"+x.action); if(b) b.click(); } else go(x.id); }})),
+    ...FEATS.map(f=>({g:"Features",l:f.title,h:STAGES[f.stage]||"",a:()=>{ close(); location.href=UI.cardUrl(f.slug); }})),
+    ...QALL.map((q,i)=>({g:"Questions",l:q.q,h:[q.who==="You"?"Not waiting on others":q.who,fassoc(q)].join(" · "),a:()=>{ close(); QF.who="Anyone"; QF.feat="All features"; QF.pri="Any priority"; ST.qOwn="all"; ST.qx.add(i); go("questions"); }})),
+    ...PEOPLE.map(p=>({g:"People",l:p.name,h:p.role,a:()=>{ close(); QF.who=p.name; QF.feat="All features"; QF.pri="Any priority"; ST.qGroup="Who"; ST.qOwn="all"; go("questions"); }})),
+    ...MEET.map((m,i)=>({g:"Meetings",l:m.n,h:m.d+" "+m.t,a:()=>{ close(); go("meetings"); setTimeout(()=>{ const r=$(`[data-mi="${i}"]`); if(r) r.click(); },60); }})),
+    ...allTasks().map(x=>({g:"Tasks",l:x.t,h:TLABEL[statusOf(x)]+(x.g&&x.g!=="Other tasks"?" · "+x.g:""),a:()=>openTask(x.k)})),
+    ...FILT.map(f=>({g:"Sources",l:f.label,h:f.kind+" · "+f.found,a:()=>{ close(); go("sources"); }})),...RECENT.map(r=>({g:"Sources",l:r.title,h:r.kind+" · "+r.date,a:()=>{ close(); go("sources"); }}))];
+  const draw=()=>{ const q=inp.value.trim().toLowerCase(), base=all(), hits=q?base.filter(x=>x.l.toLowerCase().includes(q)):base.filter(x=>x.g==="Actions"||x.g==="Pages").slice(0,9), by={};
+    hits.forEach(x=>(by[x.g]=by[x.g]||[]).push(x)); items=[]; let html="";
+    SEARCH_ORDER.filter(g=>by[g]).forEach(g=>{ const rows=SEARCH_ALL.has(g)?by[g]:by[g].slice(0,SEARCH_CAP); html+=`<li class="sgh" role="presentation">${g}<span class="m">${by[g].length>rows.length?`${rows.length} of ${by[g].length}`:by[g].length}</span></li>`; rows.forEach(x=>{ items.push(x); html+=`<li id="ci${items.length-1}" role="option" aria-selected="${items.length-1===sel}" class="${items.length-1===sel?"sel":""}" data-ci="${items.length-1}"><span class="t clamp">${esc(x.l)}</span>${x.h?`<span class="hint">${esc(x.h)}</span>`:""}</li>`; });
+      if(by[g].length>rows.length){ const more={g,l:`Show all ${by[g].length} in ${g}`,h:"",a:()=>{ SEARCH_ALL.add(g); draw(); inp.focus(); }}; items.push(more); html+=`<li id="ci${items.length-1}" role="option" aria-selected="${items.length-1===sel}" class="${items.length-1===sel?"sel":""} smore" data-ci="${items.length-1}"><span class="t">${esc(more.l)}</span></li>`; } });
+    html+=`<li class="sgh note" role="presentation">Searches what this page has loaded: pages, features, questions, people, meetings, tasks and sources. Documents and decisions are in Library. It does not ask a model.</li>`;
+    sel=Math.min(sel,Math.max(0,items.length-1)); $("#cmdl").innerHTML=items.length?html:`<li><span class="t muted">Nothing found${q?` for "${esc(inp.value.trim())}"`:""}. This searches what the page has loaded; documents and decisions are in Library.</span></li>`; inp.setAttribute("aria-activedescendant",items.length?"ci"+sel:""); const s=$("#cmdl .sel"); if(s) s.scrollIntoView({block:"nearest"}); };
+  inp.oninput=()=>{ sel=0; SEARCH_ALL.clear(); draw(); }; inp.onkeydown=e=>{ if(e.key==="ArrowDown"){ e.preventDefault(); sel=Math.min(sel+1,items.length-1); draw(); } if(e.key==="ArrowUp"){ e.preventDefault(); sel=Math.max(sel-1,0); draw(); } if(e.key==="Enter"&&items[sel]){ items[sel].a(); } };
   $("#cmdl").onclick=e=>{ const li=e.target.closest("[data-ci]"); if(li) items[+li.dataset.ci].a(); }; draw(); inp.focus(); }
 $("#b-find").onclick=search;
-$("#b-inbox").onclick=()=>drawer("Inbox",inboxHtml());
 
-/* zing: wallpaper drifts with the pointer */
-const wallEl=$(".wall"); if(wallEl&&!REDUCED) document.addEventListener("mousemove",e=>{ wallEl.style.transform=`translate(${((e.clientX/innerWidth-.5)*-22).toFixed(1)}px,${((e.clientY/innerHeight-.5)*-22).toFixed(1)}px)`; });
-addEventListener("resize",navFade); addEventListener("hashchange",()=>setTimeout(navFade,50)); navFade(); updInbox();
+updInbox();
 const afterEdit=()=>{ if(ST.backAll){ drawer("All tasks",allTab("Open"),"wide fix"); } else close(); };
 document.addEventListener("click",e=>{ if(e.target.closest("[data-backall]")) drawer("All tasks",allTab("Open"),"wide fix"); });

@@ -161,11 +161,14 @@ def job_btn(job, label, arg="", cls="btn-line", ai=True):
 
 
 def fresh(c):
-    """How current a card's curated summary is."""
+    """Whether every linked source is on the card's own source list (front matter source_documents). That list records which sources
+    the card was written against; it is not a check that the summary cites a source or is complete, so the wording says "on the list"."""
     n, total = len(c.get("new_docs", [])), len(c.get("docs", []))
     if n:
-        return f'<span class="pill w-review" title="Linked sources the summary does not cover yet">{n} new source{"s" if n != 1 else ""} since the summary</span>'
-    return f'<span class="pill w-done" title="The summary covers every linked source">Summary covers all {total} source{"s" if total != 1 else ""}</span>'
+        return (f'<span class="pill w-review" title="Linked to the card by topic but not on its source list yet, so the summary may not reflect '
+                f'{"it" if n == 1 else "them"}.">{n} linked source{"s" if n != 1 else ""} not on the card source list</span>')
+    return (f'<span class="pill w-done" title="Every linked source is on the card source list. That is a list, not a check that the summary '
+            f'cites each one.">All {total} linked source{"s" if total != 1 else ""} on the card source list</span>')
 
 
 def empty(what, prompt):

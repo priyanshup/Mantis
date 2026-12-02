@@ -1,0 +1,39 @@
+/* nav.js: shared by the app and the content pages.
+   1. The navigation can collapse to an icon rail. The choice is remembered in this browser (localStorage "mantis-nav"; assets read it before first paint, from the page head).
+      Collapsed, every destination keeps its accessible name (its label stays in the page, only hidden from view) and gets a tooltip.
+   2. The theme button's accessible name and tooltip follow the theme ("Switch to dark theme" / "Switch to light theme"). The saved preference itself is handled where it always was. */
+(() => {
+  const root = document.documentElement;
+  const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the choice lasts for this visit */ } } };
+
+  const btn = document.getElementById("navtoggle");
+  const paintNav = () => {
+    const collapsed = root.dataset.nav === "collapsed";
+    if (btn) { btn.setAttribute("aria-pressed", String(collapsed)); btn.setAttribute("aria-label", collapsed ? "Expand navigation" : "Collapse navigation"); btn.title = collapsed ? "Expand navigation" : ""; if (!collapsed) btn.removeAttribute("title"); }
+    document.querySelectorAll("#nav a").forEach((a) => { const t = a.querySelector(".nt"); if (collapsed && t) a.title = t.textContent.trim(); else a.removeAttribute("title"); });
+  };
+  if (btn) btn.addEventListener("click", () => {
+    if (root.dataset.nav === "collapsed") { delete root.dataset.nav; store.set("mantis-nav", "expanded"); } else { root.dataset.nav = "collapsed"; store.set("mantis-nav", "collapsed"); }
+    paintNav();
+  });
+  paintNav();
+
+  const sys = matchMedia("(prefers-color-scheme: dark)");
+  const isDark = () => (root.dataset.theme || (sys.matches ? "dark" : "light")) === "dark";
+  const paintTheme = () => document.querySelectorAll(".th").forEach((b) => { const label = `Switch to ${isDark() ? "light" : "dark"} theme`; b.setAttribute("aria-label", label); b.title = label; });
+  new MutationObserver(paintTheme).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+  sys.addEventListener("change", paintTheme);
+  paintTheme();
+
+  /* 3. The inbox badge on the content pages. The app fills #ibadge itself (updInbox); a content page has no app script, so it reads the same two
+        sources the app starts from (read-only GETs): files waiting for the next pull (api/pull-brief, pending.files) plus answers waiting
+        (api/answers/pending). It stays hidden until both are known, and while the count is 0. Where the server is not running it stays hidden. */
+  const badge = document.getElementById("ibadge");
+  if (badge && root.dataset.kind) {
+    const get = (u) => fetch((root.dataset.base || "") + u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
+    Promise.all([get("api/pull-brief"), get("api/answers/pending")]).then(([brief, ans]) => {
+      const n = ((brief.pending || {}).files || 0) + ((ans.pending || []).length || 0);
+      badge.textContent = String(n); badge.hidden = !n;
+    }).catch(() => { badge.hidden = true; });
+  }
+})();

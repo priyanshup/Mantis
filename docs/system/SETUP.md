@@ -44,14 +44,15 @@ python tools/serve.py --background
    included), or clone the engine only:
    `git clone <your private repo URL> Mantis`.
 3. **Python packages** for reading Word, PDF and HTML files:
-   `pip install markdown markdownify python-docx pypdf`.
+   `python -m pip install -r requirements.txt` (pinned in that file: Markdown, markdownify, python-docx, pypdf, pillow, openpyxl, python-pptx).
 4. **Create the empty knowledge base** (only needed after a clone; skipped if it exists):
    `python tools/init.py`. It creates `mantis/` folders, starter files and a
    `CLAUDE.local.md` to fill in (who you are, product names, reference examples).
 5. **Bring back knowledge**, if you want it: unzip the newest backup from
    `%LOCALAPPDATA%\Mantis\backups\` on the old machine and copy its `mantis/`, `CLAUDE.local.md`
    and `docs/project/` over. Otherwise start fresh by dropping documents into `mantis/00_inbox/`.
-6. **Skills for your user**: the humanizer (see `docs/system/SKILLS.md`, "User skills").
+6. **Skills**: `python tools/skills.py install` restores the humanizer and your skill settings (`mantis/config/skills.json`, which comes with step 5), then `python tools/skills.py verify`
+   must say ok. Project skills came with the clone and work offline. See `docs/system/SKILLS.md`.
 7. **Open the folder in VS Code** and start a Claude Code session. The session-start hook starts
    the site and reports the inbox. Ask: "Read CLAUDE.md and docs/system/SKILLS.md and check that
    every skill listed is available."

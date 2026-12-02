@@ -10,7 +10,7 @@ already answers it as a 503 with the message), and nothing is overwritten. The s
 (python tools/backup.py restore <file>). A file written by a newer schema is refused the same way, so an older tool never downgrades it.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import json, os
+import json, os, time
 from pathlib import Path
 
 SCHEMA = 1   # raise it when a file's shape changes, and add the migration in read()
@@ -46,4 +46,11 @@ def write(path, data, indent=1, ensure_ascii=False):
             (p.with_suffix(p.suffix + ".bak")).write_bytes(p.read_bytes())
         except OSError:   # a locked backup copy must not stop the save itself
             pass
-    os.replace(tmp, p)
+    for attempt in range(6):   # Windows refuses a replace for a moment when a scanner or the sync client holds the file; a save that failed once and works on the next try is not an error
+        try:
+            os.replace(tmp, p)
+            return
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.05 * (attempt + 1))

@@ -51,7 +51,7 @@ def _followed():
 def compute(followed_only=True):
     """{"as_of", "items": [...], "elsewhere": n}. as_of is when the mirror was last fetched from Jira, so the owner can judge how current the list is."""
     sys.path.insert(0, str(ROOT / "tools"))
-    import atl_client, atl_store, atl_updates
+    from atlassian import atl_client, atl_store, atl_updates
     idx, conf = atl_store.load_index("jira"), atl_client.load_config()
     state = atl_updates.load_state()
     follow = _followed()

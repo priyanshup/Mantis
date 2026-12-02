@@ -8,7 +8,7 @@ document.addEventListener("keydown",e=>{ const el=e.target; if(!(el.dataset&&el.
   else if(e.key==="Enter"){ e.preventDefault(); const t=o[Math.max(i,0)]; if(t) t.click(); } });
 document.addEventListener("click",e=>{ const t=e.target; let b;
   if(t.closest("[data-po]")) setTimeout(closePops,0);
-  if(b=t.closest("[data-gomeet]")){ MEET.forEach(m=>delete m.next); MEET[+b.dataset.gomeet].next=true; go("meetings"); return; }
+  if(b=t.closest("[data-gomeet]")){ MEET.forEach(m=>delete m.next); MEET[+b.dataset.gomeet].next=true; ST.mopen=true; go("meetings"); return; }   /* the meeting itself: its detail opens, and Back returns to the list */
   if(b=t.closest("[data-agtask]")){ openTask(+b.dataset.agtask); return; } });
 const brand=$(".brand"); if(brand) brand.addEventListener("click",e=>{ if(location.hash==="#today"||!location.hash){ e.preventDefault(); scrollTo({top:0,behavior:REDUCED?"auto":"smooth"}); } });
 

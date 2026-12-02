@@ -28,7 +28,7 @@ def cmd_list():
     open_ = [t for t in st["tasks"] if t["status"] not in ("done", "deleted")]
     rows = sorted(open_, key=lambda t: t["order"])
     print(f"Today {d}: {sum(1 for t in rows if t['day'] == d)} planned, {sum(1 for t in rows if t['day'] and t['day'] < d)} carried over, "
-          f"{sum(1 for t in rows if t['remind_on'] == d)} reminders, {sum(1 for t in rows if t['status'] == 'blocked')} blocked")
+          f"{sum(1 for t in rows if t['remind_on'] == d)} reminders, {sum(1 for t in rows if t['status'] == 'doing')} in progress, {sum(1 for t in rows if t['status'] == 'blocked')} blocked")
     for t in rows:
         tag = "carried over" if t["day"] and t["day"] < d else (t["day"] or "backlog")
         print(f"- [{t['status']}] {t['title']} ({t['priority'] or '-'}, {t['estimate']} min, {tag}"
@@ -91,7 +91,7 @@ def cmd_context():
     items = json.loads((root / "map" / "open-items.json").read_text(encoding="utf-8")) if (root / "map" / "open-items.json").exists() else []
     follow = set(focus.get("following", []))
     print(f"Date {d}. Followed cards: {', '.join(sorted(follow)) or 'none'}.")
-    open_ = [x for x in st["tasks"] if x["status"] in ("todo", "blocked")]
+    open_ = [x for x in st["tasks"] if x["status"] in T.OPEN]
     for label, rows in (("Blocked", [x for x in open_ if x["status"] == "blocked"]),
                         ("Due or overdue", [x for x in open_ if x["due"] and x["due"] <= d]),
                         ("Reminders today", [x for x in open_ if x["remind_on"] == d]),
@@ -141,6 +141,12 @@ def cmd_context():
         print(f"Blocked tickets could not be read from the mirror: {e}")
     growth.context()
     print("Then propose up to 3 growth opportunities (docs/rules/workflow/growth.md) with: python tools/growth.py propose <file>")
+    try:   # a drafting skill that fits today is offered as one more suggestion line, never run (docs/rules/workflow/drafting.md); peek leaves it still due at session start
+        import skill_suggest
+        for s in skill_suggest.due(mark=False):
+            print(f"Skill worth offering (do not run it): {s['say']}")
+    except Exception as e:
+        print(f"Skill suggestions could not be read: {e}")
 
 
 if __name__ == "__main__":

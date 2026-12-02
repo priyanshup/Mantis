@@ -36,7 +36,7 @@ def check(name, ok, detail=""):
 
 
 def code():
-    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "site_assets" / "pages" / "js").glob("*.js"))]:
+    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py")), *sorted((T / "site_assets" / "pages" / "js").glob("*.js"))]:
         bad = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", p.read_text(encoding="utf-8"))
         if bad:   # a control character in code: the mark of a shell-quoting accident ("\b" becoming a backspace)
             line = p.read_text(encoding="utf-8")[:bad.start()].count("\n") + 1
@@ -44,7 +44,7 @@ def code():
     import pagecheck
     for problem in pagecheck.check():   # page builders: names resolve, nothing unused, no cycles, small modules
         check("pagebuild", False, problem)
-    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py"))]:
+    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py"))]:
         try:
             ast.parse(p.read_text(encoding="utf-8"), filename=p.name)
         except SyntaxError as e:
@@ -52,7 +52,7 @@ def code():
             continue
         if p.stem not in NO_IMPORT:
             try:
-                importlib.import_module((p.parent.name + "." if p.parent.name in ("pagebuild", "webserver", "pullkit") else "") + p.stem)
+                importlib.import_module((p.parent.name + "." if p.parent.name in ("pagebuild", "webserver", "pullkit", "atlassian") else "") + p.stem)
             except SystemExit:
                 pass
             except Exception as e:
@@ -115,6 +115,17 @@ def theme_and_style():
             check("js", str(p) not in bad, f"{p.name}: {bad.get(str(p), '')}")
 
 
+def _local_only(path):
+    """True for a path the allow-list .gitignore keeps out of the repository on purpose (the owner's private docs): docs/project/ and any file it names under docs/."""
+    ig = [l.strip() for l in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
+    if not path.startswith("docs/"):
+        return False
+    top = "/" + "/".join(path.split("/")[:2])
+    if "/docs/*" in ig and "!" + top + "/" not in ig and "!" + top not in ig:
+        return True   # ignored by /docs/* and not re-included (docs/project/)
+    return "/" + path in ig
+
+
 def docs():
     rules = (ROOT / "docs" / "rules" / "WORKFLOW_RULES.md").read_text(encoding="utf-8")
     heads = {h.strip().lower() for h in re.findall(r"(?m)^#{2,4} (.+)$", rules)}
@@ -129,6 +140,8 @@ def docs():
         if "project" in f.parts:
             continue
         for path in set(re.findall(r"`((?:tools|docs)/[\w/.-]+\.(?:py|md|json))`", f.read_text(encoding="utf-8"))):
+            if _local_only(path):   # a private file the docs point to on purpose; a clone does not have it
+                continue
             check("docs", (ROOT / path).exists(), f"{f.relative_to(ROOT).as_posix()} mentions {path}, which does not exist")
     size = len((ROOT / "CLAUDE.md").read_bytes())
     check("docs", size <= 5000, f"CLAUDE.md is {size} bytes (budget 5000): it is read every session, move detail into docs/ (IMP-109)")
@@ -154,6 +167,10 @@ def incremental():
 def skills():
     """Every skill is scanned by SkillSpector before it is trusted (owner rule, 2026-11-12). The project's skills are checked here;
     the user-level ones are reported on the Health page and at session start."""
+    import skills as manifest   # present, unchanged and declared in docs/system/skills.manifest.json (python tools/skills.py install restores them)
+    for sev, msg in manifest.problems():
+        if sev == "fail":
+            check("skills", False, msg)
     import skillscan
     if not skillscan.installed():
         check("skills", False, "SkillSpector is not installed; the install command is in tools/skillscan.py")
@@ -165,7 +182,7 @@ def skills():
 def requirements():
     """Every third-party import in tools/ is listed in requirements.txt (IMP-112 item 3), so a fresh machine can build."""
     dist = {"PIL": "pillow", "docx": "python-docx", "markdown": "markdown", "markdownify": "markdownify", "pypdf": "pypdf", "openpyxl": "openpyxl", "pptx": "python-pptx"}
-    local = {p.stem for p in T.glob("*.py")} | {"pagebuild", "webserver", "pullkit"}
+    local = {p.stem for p in T.glob("*.py")} | {"pagebuild", "webserver", "pullkit", "atlassian"}
     listed = {re.split(r"[=<>~! #]", l.strip(), maxsplit=1)[0].lower() for l in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
     for p in [*T.glob("*.py"), *(T / "pagebuild").glob("*.py"), *(T / "webserver").glob("*.py")]:
         if p.stem == "guard_browser":   # runs under the Playwright tool's own interpreter (tools/uitest/README.md), not this one
@@ -282,7 +299,8 @@ def search_index():
 
 def pull_logic():
     """The pull reads only changes: filters parse, children find their filter, noise is told apart (MANTIS-IMP-094)."""
-    import tempfile, atl_updates as U, pull, textcache
+    import tempfile, pull, textcache
+    from atlassian import atl_updates as U
     check("pull", U.without_order("project = CUD AND x = 1 ORDER BY updated DESC") == "project = CUD AND x = 1", "ORDER BY not stripped")
     check("pull", U.projects_of("project in (CUD, ABC) AND component = Y", {}) == ["CUD", "ABC"], "project list not read")
     check("pull", U.projects_of('project = "CUD" AND issuetype = Feature', {}) == ["CUD"], "single project not read")

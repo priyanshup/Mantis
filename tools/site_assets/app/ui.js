@@ -30,5 +30,10 @@ const UI = (() => {
   const ICONS = { find: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>' };
   const icon = (n) => `<svg viewBox="0 0 24 24" class="ico" aria-hidden="true">${ICONS[n]}</svg>`;
   const tabs = () => LAY.tabs.filter((t) => t.visible !== false).map((t) => [t.id, t.label]);
-  return { cardHead, empty, head, card, widget, place, tabs, icon };
+  /* The navigation, in daily-work order: the tabs, with the destinations that are not a screen of this page (layout.json "links": a page, or an action) placed after the tab they name. */
+  const navItems = () => { const out = LAY.tabs.filter((t) => t.visible !== false).map((t) => ({ id: t.id, label: t.label })); (LAY.links || []).forEach((l) => { const i = out.findIndex((t) => t.id === l.after); out.splice(i < 0 ? out.length : i + 1, 0, { id: l.id, label: l.label, href: l.href, action: l.action }); }); return out; };
+  // A card is a roadmap feature (features/) or any other subject (topics/). Every link to a card goes through here; live-data.js fills topicSlugs.
+  const topicSlugs = new Set();
+  const cardUrl = (slug) => (topicSlugs.has(slug) ? "topics/" : "features/") + slug + ".html";
+  return { cardHead, empty, head, card, widget, place, tabs, navItems, icon, cardUrl, topicSlugs };
 })();

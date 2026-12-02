@@ -4,39 +4,71 @@ html[data-kind]
     link *
     title
   body
+    aside.appnav#
+      a.brand
+        img
+        span
+      nav#
+        div.ng[role=group] *
+          p.nl#
+          a[data-t] *
     header.top
       div.top-in
-        a.brand
+        button.burger.ic#
+          svg
+            path
+        a.brand.brand-top
           img
           span
-        nav#
-          a *
+        button.find#
+          span.find-i
+            svg
+              circle
+              path
+          span.find-t
+          kbd
         div.tools
-          button.ic#
-            svg
-              circle
-              path
-          a.ic *
+          a.btn2.cap#
             svg
               path
-          button.ic.th#[role=switch]
-            svg.th-sun
-              defs
-                radialgradient#
-                  stop.sun-a
-                  stop.sun-b
-              g.sun-rays
-                line *
-              circle
-            svg.th-moon
-              defs
-                lineargradient#
-                  stop.moon-c
-                  stop.moon-d
+            span
+          a.ic#
+            svg
               path
-              path.moon-star
-              circle.moon-star
+            span.badge#
+          details.util#
+            summary.ic
+              svg
+                circle
+                path
+            div.utilmenu
+              div.urow
+                span
+                button.ic.th#[role=switch]
+                  svg.th-sun
+                    defs
+                      radialgradient#
+                        stop.sun-a
+                        stop.sun-b
+                    g.sun-rays
+                      line *
+                    circle
+                  svg.th-moon
+                    defs
+                      lineargradient#
+                        stop.moon-c
+                        stop.moon-d
+                    path
+                    path.moon-star
+                    circle.moon-star
+              button.uitem[data-keys]
+              a.uitem#
+                span.uflag
       div#
+    div.menu#
+      section[role=group] *
+        p.nl#
+        a[data-t] *
     main.wrap
       div.page-h
         div
@@ -44,26 +76,16 @@ html[data-kind]
           p.lead
         div.toolbar
           input#
-      div.later.people-grid
-        article.person.tile#[data-name] *
-          h3
-            span
+      ul.people-grid
+        li.person#[data-name] *
+          button.pr-head[data-person]
+            span.pr-name
+            span.pr-sub
             span.nocopy.pp-n
-          div.pp-f *
-            span.muted.small
-            span
-          div.pp-ask.pp-f
-            span.muted.small
-            div
-              ul.pp-q
-                li *
-                  a
-              a.small
-          div.nocopy.pp-live
-          div.nocopy.tile-acts
-            button.act.ai.job.nocopy[data-job][data-arg]
-            button.act.nocopy[data-draft]
-            button.act.pp-add[data-person]
+            span.pr-chev
+      div.empty#[role=status]
+        p
+        button.act#
     footer.foot.wrap
       span *
     div.palette#[role=dialog]

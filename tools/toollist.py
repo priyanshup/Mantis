@@ -14,10 +14,10 @@ sys.dont_write_bytecode = True
 T = Path(__file__).resolve().parent
 OUT = T / "README.md"
 GROUPS = [
-    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "away", "schedule", "deadlines", "people", "steps", "jobs"]),
+    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "away", "schedule", "deadlines", "people", "steps", "jobs", "inbox_outcomes", "skill_suggest"]),
     ("Ingest and answers", ["extract", "mishear", "classify", "entry", "entities", "answers", "contradictions", "support", "estimates", "assets", "apply_edits"]),
     ("Look up", ["ask", "search", "peek", "graph", "readiness", "decisions"]),
-    ("Housekeeping and setup", ["maintain", "session_start", "init", "leakcheck", "selftest", "toollist", "codemap", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report"]),
+    ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report"]),
     ("Jira and Confluence (read-only)", ["atl", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
     ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "site_chrome", "pagecheck", "sitecache", "csskit", "site_app", "site_v3", "cards", "changes", "index_gen", "kgraph", "tasks_store", "edit_common", "frontmatter",
                                         "buildlock", "textcache", "extra", "local_config"]),
@@ -28,6 +28,25 @@ HEAD = """# tools
 Run every command from the project folder: `python tools/<name>.py`; each file's first lines
 explain its options. This list is written by `python tools/toollist.py` from each tool's own first
 help line, so it always matches the code; edit a tool's docstring, not this file.
+
+## Which skill should I use?
+
+Say what you want; the skill whose description matches runs. The drafting skills below only draft: they send nothing and change no knowledge
+(contract: `docs/rules/workflow/drafting.md`). `python tools/skills.py list` shows every skill; `python tools/skill_suggest.py peek` shows what is being suggested today.
+
+| You say | Skill | Needs |
+|---|---|---|
+| "what did I achieve this week", "log my week" | `weekly-impact-log` | the week's tasks, follow-ups, decisions, meeting digests |
+| "log this decision" | `decision-record` | the source that says it was decided; you approve before `entry.py add dec` |
+| "status for leadership", "an update for X" | `stakeholder-update` | the audience's profile, card changes |
+| "write this up for leadership", "one pager for X" | `executive-one-pager` | a framed feature card |
+| "review this PRD", "check this spec" | `prd-reviewer` | the document, the feature card |
+| "are we ready to launch", "premortem for X" | `premortem-release-readiness` | the feature card, open items |
+| "who do I need to align", "map the people around X" | `stakeholder-map` | people, cards, follow-ups |
+| "quarterly review" | `quarterly-results-review` | the quarter's records and your goals |
+| a feature, jobs, persona, metrics, epic, edge cases | `pm-feature-framing`, `pm-jtbd`, `pm-personas`, `pm-success-metrics`, `pm-epics-stories`, `pm-edge-cases` | see docs/system/SKILLS.md |
+| prose before it is handed over | `pm-plain-writing`, then `humanizer` | the draft |
+| a file in the inbox | `python tools/inbox_outcomes.py list`, or Sources > Inbox | `docs/rules/workflow/inbox.md` |
 """
 
 
@@ -61,6 +80,7 @@ def render():
     rows += ["\n## Files that are not commands\n", "| File | Role |", "|---|---|",
              "| `pagebuild/` | The page builders, one module per page type, and the shared parts they import |",
              "| `pullkit/` | The pull split by job: state, grouping, commands, brief, filters; `pull.py` keeps the command line |",
+             "| `atlassian/` | Jira and Confluence: the client, the stores, the mirror and its updates, the rules for what a pull keeps; `atl.py` keeps the command line |",
              "| `webserver/` | The site server split by job: config, watching, inbox, focus, the request handler |",
              "| `site_assets/` | The site's CSS, JavaScript, logo and vendored libraries |",
              "| `githooks/pre-commit` | Runs `leakcheck.py` and `selftest.py --quick` before every commit (`git config core.hooksPath tools/githooks`) |",

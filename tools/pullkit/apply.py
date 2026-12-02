@@ -15,7 +15,7 @@ import base64, contextlib, difflib, hashlib, io, json, os, threading, time, uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import atl_updates
+from atlassian import atl_updates
 import pulldraft
 
 ROOT = Path(__file__).resolve().parent.parent.parent

@@ -3,7 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pagebuild.day import qkey, scope_of, topic_text, yours
 from pagebuild.frame import _sections, copy_bar, empty, job_btn, shell
-from pagebuild.glance import glance
+from pagebuild.glance import evidence, glance, summary
 from pagebuild.labels import STATUS, WORK, work_pill
 from pagebuild.loaders import jira_site, review_tag, story_list
 from pagebuild.markup import plain, render
@@ -171,54 +171,44 @@ def side_people(slug, kind="feature"):
             + (f'<section class="rail-blk"><h2>Systems</h2><p class="ri-v">{esc(" · ".join(sysl))}</p></section>' if sysl else ""))
 
 
-def first_draft(f):
-    """Where the Drafts tab opens: the Confluence page, else the first epic, else the first story (not an empty placeholder), else the page placeholder."""
-    if f["page_md"]:
-        return "page"
-    if f["epics"]:
-        return f'epic-{f["epics"][0]["anchor"]}'
-    if f["stories"]:
-        return f'story-{f["stories"][0]["anchor"]}'
-    return "page"
-
-
 def page_feature(f, features, epics_by_id, built):
-    """A feature card (2026-10-31 redesign): the title and one line of facts, then Overview, Questions, Jira and
-    Sources, with Drafts only when one exists. Refresh and the other features sit in the ⋯ menu."""
+    """The one canonical feature page: the title and one line of facts, then Overview, Questions, Delivery & documents (live Jira, then local drafts) and
+    Evidence (the source trail and what the counts mean). Old addresses (#jira, #sources, #page, #epic-..., #story-...) open the same panels."""
     label, cls = STATUS[f["status"]]
     switch = "".join(f'<option value="{x["slug"]}.html"{" selected" if x is f else ""}>{esc(x["title"])} · {STATUS[x["status"]][0]}</option>' for x in features if x is f or not archived(x["slug"]))
     nnew, ndocs = len(f.get("new_docs", [])), len(f.get("docs", []))
     meta = [f["priority"], label, "Platform workstream" if f["type"] == "workstream" else "",
             f'<button type="button" class="linkish copy-text" data-text="{esc(f["jira"])}" title="Copy the Jira key">{esc(f["jira"])}</button>' if f["jira"] and f["jira"] != "none" else "",
-            f'<a href="#sources"{" class=\"warn-text\" title=\"Linked sources the summary does not cover yet\"" if nnew else ""}>{n_(ndocs, "source")}{f", {nnew} new" if nnew else ""}</a>',
+            f'<a href="#sources"{" class=\"warn-text\" title=\"Linked to the card by topic but not on its source list yet\"" if nnew else ""}>{n_(ndocs, "source")}{f", {nnew} new" if nnew else ""}</a>',
             f'updated {esc(f["updated"])}', "Archived" if archived(f["slug"]) else ""]
     note = f'<p class="muted">{esc(f["status_note"])}</p>' if f["status_note"] else ""
     t = f["title"]
     epics = f["epics"]
-    qs = feature_questions(f["slug"])
+    qs = feature_questions(f["slug"]); q_own, q_shared = split_questions(f["slug"], f["open_gaps"])
     tickets = jira_tickets(f["slug"])
     has_drafts = bool(f["page_md"] or epics or f["stories"])
-    opens = first_draft(f)
     tabs = (f'<a href="#overview" data-match="overview">Overview</a>'
-            f'<a href="#questions" data-match="questions">Questions{f" <span class=\"n\">{len(qs)}</span>" if qs else ""}</a>'
-            f'<a href="#jira" data-match="jira">Jira{f" <span class=\"n\">{len(tickets)}</span>" if tickets else ""}</a>'
-            f'<a href="#sources" data-match="sources">Sources <span class="n">{ndocs}</span></a>'
-            + (f'<a href="#{opens}" data-match="page epic- story-">Drafts</a>' if has_drafts else ""))
-    # Drafts: the Confluence page, the epics and the stories, one at a time, with a switcher above each
+            f'<a href="#questions" data-match="questions"{f" title=\"{len(q_own)} linked to this card, {len(q_shared)} more only through shared sources\"" if qs else ""}>Questions{f" <span class=\"n\">{len(q_own)}</span>" if q_own else ""}</a>'
+            f'<a href="#jira" data-match="jira page epic- story-">Delivery &amp; documents</a>'
+            f'<a href="#sources" data-match="sources">Evidence <span class="n">{ndocs}</span></a>')
+    # Delivery & documents: live Jira (the mirror), then the local drafts (the Confluence page, the epics, the stories), one at a time, each with one switcher above it.
+    # The old addresses (#jira, #sources, #page, #epic-..., #story-...) still open their panels.
     drafts = [("page", "Confluence page", f["page_status"])] + [(f"epic-{e['anchor']}", f"Epic: {e['title']}", e["status"]) for e in epics]
-    switcher = lambda here: (f'<div class="epic-switch nocopy" aria-label="Drafts">' + "".join(
-        f'<a class="chip{" on" if k == here else ""}" href="#{k}">{esc(label)}</a>' for k, label, _ in drafts) + "</div>") if len(drafts) > 1 else ""
+    delivery_note = ('<p class="muted small nocopy delivery-note"><b>Live Jira</b> is the local mirror as of the last pull. <b>Drafts</b> are local files that Mantis keeps; '
+                     'copying or exporting one does not publish it, and a review flag is not proof it is wrong.</p>')
+    switcher = lambda here: (f'<div class="epic-switch nocopy" aria-label="Delivery and documents"><a class="chip{" on" if here == "jira" else ""}" href="#jira">Jira tickets{f" ({len(tickets)})" if tickets else ""}</a>' + "".join(
+        f'<a class="chip{" on" if k == here else ""}" href="#{k}">{esc(label)}</a>' for k, label, _ in drafts) + "</div>" + delivery_note) if has_drafts or tickets else ""
     panels = [("overview", "", glance(f, label, qs) + overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])])),
               ("questions", "", questions_html(qs, "../", f["slug"], f["open_gaps"])),
-              ("jira", "", tickets_html(tickets, f.get("jira", ""))),
-              ("sources", "", sources_tab(f["card_md"])),
+              ("jira", "", switcher("jira") + tickets_html(tickets, f.get("jira", ""))),
+              ("sources", "", evidence(f, qs) + sources_tab(f["card_md"])),
               ("page", (copy_bar("Copy page", f["page"]) if f["page_md"] else ""),
                switcher("page") + (render(f["page_md"]) if f["page_md"] else empty("Confluence page", f"Write the Confluence page for {t}")))]
     for e in epics:
         panels.append((f"epic-{e['anchor']}", copy_bar("Copy epic", e["file"]), switcher(f"epic-{e['anchor']}") + render(e["md"], breaks=True, sections=False)))
     for s in f["stories"]:
         ep = f'<p class="muted small nocopy">Story{" in epic " + esc(s["epic_title"]) if s["epic_title"] else ", not in an epic"} · {WORK.get(s["status"], (s["status"],))[0]}</p>'
-        panels.append((f"story-{s['anchor']}", copy_bar("Copy story", s["file"]), ep + render(s["md"], breaks=True, sections=False)))
+        panels.append((f"story-{s['anchor']}", copy_bar("Copy story", s["file"]), switcher(f"story-{s['anchor']}") + ep + render(s["md"], breaks=True, sections=False)))
     # Overview and Sources are built as page parts already; the drafts are Markdown documents in an article
     ph = "".join(f'<div class="tab-panel" id="p-{k}" hidden>{bar}{body if k in ("overview", "sources", "questions", "jira") else f"<article class=\"doc\">{body}</article>"}</div>' for k, bar, body in panels)
     done = sum(1 for s in f["stories"] if s["status"] in ("in-jira", "done"))
@@ -264,21 +254,21 @@ def questions_html(qs, base, slug=None, own=None):
     if own is not None:
         mine = [o for o in qs if o["id"] in own or o.get("features") == [slug]]; shared = [o for o in qs if o not in mine]
         if mine and shared:
-            return (f'<p class="muted">{n_(len(mine), "question")} on this card, {len(shared)} more through shared sources: {len(qs)} in all.</p>'
+            return (summary(len(qs), len([o for o in mine if o["id"] in own]), len(mine), len(shared))
                     + questions_html(mine, base)
                     + f'<details class="shared-q"><summary>Also linked through a shared source ({len(shared)})</summary>'
                     + '<p class="muted">These came from a document this card shares with other features, so they may belong to another card. Nothing is hidden or removed.</p>'
                     + questions_html(shared, base) + "</details>")
     you = [o for o in qs if scope_of(o) == "you"]
     oth = [o for o in qs if scope_of(o) == "others"]
-    return ((f'<h3 class="ag-h">For you ({len(you)})</h3><div class="rows">' + "".join(row(o) for o in you) + "</div>" if you else "")
+    return ((f'<h3 class="ag-h">Not waiting on others ({len(you)})</h3><div class="rows">' + "".join(row(o) for o in you) + "</div>" if you else "")
             + (f'<h3 class="ag-h">Waiting on others ({len(oth)})</h3><div class="rows">' + "".join(row(o) for o in oth) + "</div>" if oth else ""))
 
 
 def jira_tickets(slug):
     """Tickets under this card's Jira Feature or items, from the local mirror (no call to Jira)."""
     try:
-        import atl_store, atl_updates, atl_client
+        from atlassian import atl_store, atl_updates, atl_client
         idx, conf = atl_store.load_index("jira"), atl_client.load_config()
     except (ImportError, OSError, ValueError, KeyError):   # no Jira mirror on this machine
         return []

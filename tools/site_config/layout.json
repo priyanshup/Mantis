@@ -1,35 +1,68 @@
 {
  "_readme": [
   "The one place for what is on each screen and where. Edit it, then run python tools/build_map.py (or python tools/layout.py to check).",
-  "tabs: the header tabs, in order. Set \"visible\": false to hide one.",
-  "screens.<tab>.cols: the columns, each a list of widget ids from top to bottom. Move an id to move the widget. Add its id to \"hidden\" to hide it.",
+  "groups: the navigation groups in order. Every tab and link names its group.",
+  "tabs: the screens of the app, in order within a group. Set \"visible\": false to hide one; \"nav\": false keeps a screen out of the navigation (it is reached from the utility menu).",
+  "screens.<tab>.cols: the columns, each a list of widget ids from top to bottom. Move an id to move a widget. Add its id to \"hidden\" to hide it.",
   "widgets.<id>: how a widget is wrapped. dom_id = the element id other code looks for; variant = an extra card class (night = the dark card); tag = \"aside\"; plain = no entrance animation; fixed_i = fixed stagger position; raw = the widget draws its own card. screens.<name>.flat = cards side by side with no column wrappers.",
-  "A widget is written once with UI.widget(\"<id>\", ctx => html) in tools/site_assets/app/widgets-*.js. Colours and sizes come from theme.json, never from here."
+  "A widget is written once with UI.widget(\"<id>\", ctx => html) in tools/site_assets/app/widgets-*.js. Colours and sizes come from theme.json, never from here.",
+  "links: destinations that are pages of their own (href opens a page). They are placed in the navigation after the tab named by \"after\" and are never counted as tabs."
+ ],
+ "groups": [
+  {
+   "id": "work",
+   "label": "Work"
+  },
+  {
+   "id": "reference",
+   "label": "Reference"
+  },
+  {
+   "id": "manage",
+   "label": "Manage"
+  }
  ],
  "tabs": [
   {
    "id": "today",
-   "label": "Today"
+   "label": "Today",
+   "group": "work"
+  },
+  {
+   "id": "tasks",
+   "label": "Tasks",
+   "group": "work"
   },
   {
    "id": "meetings",
-   "label": "Meetings"
-  },
-  {
-   "id": "features",
-   "label": "Features"
+   "label": "Meetings",
+   "group": "work"
   },
   {
    "id": "questions",
-   "label": "Questions"
+   "label": "Questions",
+   "group": "work"
   },
   {
-   "id": "sources",
-   "label": "Sources"
+   "id": "features",
+   "label": "Features",
+   "group": "work"
   },
   {
    "id": "growth",
-   "label": "Growth"
+   "label": "Growth",
+   "group": "reference"
+  },
+  {
+   "id": "sources",
+   "label": "Sources",
+   "group": "manage"
+  },
+  {
+   "id": "health",
+   "label": "System health",
+   "group": "manage",
+   "nav": false
   }
  ],
  "screens": {
@@ -37,45 +70,91 @@
    "stagger_start": 1,
    "cols": [
     [
-     "today.next",
-     "today.plan",
-     "today.changes"
+     "today.work",
+     "today.review"
     ],
     [
-     "today.waiting",
-     "today.blocked",
-     "today.week",
-     "today.focusrank"
+     "today.next",
+     "today.later",
+     "today.waiting"
+    ]
+   ],
+   "hidden": [],
+   "cols_class": "tcols"
+  },
+  "tasks": {
+   "stagger_start": 0,
+   "flat": true,
+   "cols": [
+    [
+     "tasks.plan",
+     "tasks.week",
+     "tasks.blocked"
     ]
    ],
    "hidden": []
   },
   "sources": {
    "stagger_start": 0,
+   "flat": true,
+   "cols": [
+    [
+     "sources.inbox",
+     "sources.compose"
+    ]
+   ],
+   "hidden": []
+  },
+  "sources.updates": {
+   "stagger_start": 0,
+   "flat": true,
    "cols": [
     [
      "sources.status",
-     "sources.preview",
-     "sources.compose",
-     "sources.recent"
-    ],
+     "sources.preview"
+    ]
+   ],
+   "hidden": []
+  },
+  "sources.connections": {
+   "stagger_start": 0,
+   "flat": true,
+   "cols": [
     [
      "sources.pull",
-     "sources.health",
-     "sources.thinking"
+     "sources.rules"
+    ]
+   ],
+   "hidden": []
+  },
+  "sources.history": {
+   "stagger_start": 0,
+   "flat": true,
+   "cols": [
+    [
+     "sources.recent"
+    ]
+   ],
+   "hidden": []
+  },
+  "health": {
+   "stagger_start": 0,
+   "flat": true,
+   "cols": [
+    [
+     "health.checks",
+     "health.thinking",
+     "health.trial"
     ]
    ],
    "hidden": []
   },
   "growth": {
    "stagger_start": 0,
-   "cols_class": "g-cols",
+   "flat": true,
    "cols": [
     [
-     "growth.proposals"
-    ],
-    [
-     "growth.add",
+     "growth.proposals",
      "growth.evidence"
     ]
    ],
@@ -112,80 +191,46 @@
     ]
    ],
    "hidden": []
-  },
-  "features.overview": {
-   "stagger_start": 0,
-   "cols": [
-    [
-     "feature.stage",
-     "feature.needs",
-     "feature.card"
-    ],
-    [
-     "feature.people"
-    ]
-   ],
-   "hidden": []
-  },
-  "features.reader": {
-   "flat": true,
-   "cols_class": "rd",
-   "cols": [
-    [
-     "feature.items",
-     "feature.reader"
-    ]
-   ],
-   "hidden": []
-  },
-  "features.prep": {
-   "flat": true,
-   "cols": [
-    [
-     "feature.prep"
-    ]
-   ],
-   "hidden": []
-  },
-  "features.pages": {
-   "flat": true,
-   "cols_class": "rd",
-   "cols": [
-    [
-     "feature.pagelist",
-     "feature.pagebody"
-    ]
-   ],
-   "hidden": []
   }
  },
  "widgets": {
-  "today.plan": {
-   "dom_id": "plan"
+  "today.work": {
+   "dom_id": "workprev"
   },
-  "today.changes": {
-   "dom_id": "changes"
+  "today.review": {
+   "dom_id": "review"
   },
   "today.next": {
    "variant": "night"
   },
-  "today.week": {
+  "today.later": {},
+  "today.waiting": {},
+  "tasks.plan": {
+   "dom_id": "plan"
+  },
+  "tasks.week": {
    "dom_id": "week"
   },
-  "today.waiting": {},
+  "tasks.blocked": {},
   "sources.compose": {
    "dom_id": "compose"
   },
   "sources.recent": {},
-  "sources.health": {
-   "raw": true
-  },
-  "sources.thinking": {
-   "raw": true
+  "sources.inbox": {
+   "dom_id": "inboxlist"
   },
   "sources.pull": {},
+  "sources.rules": {},
+  "health.checks": {
+   "raw": true
+  },
+  "health.thinking": {
+   "raw": true
+  },
+  "health.trial": {
+   "variant": "shadow"
+  },
   "growth.proposals": {},
-  "growth.add": {},
   "growth.evidence": {},
   "meetings.filter": {
    "raw": true
@@ -210,32 +255,23 @@
   "features.rows": {
    "raw": true
   },
-  "feature.prep": {},
-  "feature.stage": {},
-  "feature.needs": {
-   "fixed_i": 1
-  },
-  "feature.card": {
-   "fixed_i": 2
-  },
-  "feature.people": {
-   "tag": "aside",
-   "fixed_i": 1
-  },
-  "feature.items": {},
-  "feature.reader": {
-   "variant": "reader",
-   "dom_id": "reader"
-  },
-  "feature.pagelist": {},
-  "feature.pagebody": {
-   "variant": "reader"
-  },
-  "today.focusrank": {
-   "variant": "shadow"
-  },
   "sources.status": {},
-  "today.blocked": {},
   "sources.preview": {}
- }
+ },
+ "links": [
+  {
+   "id": "library",
+   "label": "Library",
+   "href": "library.html",
+   "after": "features",
+   "group": "reference"
+  },
+  {
+   "id": "people",
+   "label": "People",
+   "href": "people.html",
+   "after": "library",
+   "group": "reference"
+  }
+ ]
 }

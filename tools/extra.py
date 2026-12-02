@@ -147,7 +147,7 @@ def payload():
         start = date.fromisoformat(away["start"])
         st = tasks_store.load()
         for t in st["tasks"]:
-            if t["status"] in ("todo", "blocked") and not t["contact"] and (not t["due"] or t["due"] <= away["end"]) and (t["due"] or t["priority"] == "high"):
+            if t["status"] in tasks_store.OPEN and not t["contact"] and (not t["due"] or t["due"] <= away["end"]) and (t["due"] or t["priority"] == "high"):
                 before.append({"kind": "task", "title": t["title"], "due": t["due"], "id": t["id"]})
         for s in steps.load():
             if not s["done"] and people.is_owner(s["who"]):
