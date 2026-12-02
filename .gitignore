@@ -29,6 +29,11 @@
 !/docs/system/
 /docs/system/ARCHITECTURE_DECISIONS.md
 
+# One README screenshot, made from invented example data (nothing else under docs/images/ is allowed).
+!/docs/images/
+/docs/images/*
+!/docs/images/today-example.png
+
 !/mantis/
 /mantis/*
 !/mantis/README.md
