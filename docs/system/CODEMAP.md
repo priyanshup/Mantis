@@ -159,7 +159,7 @@ atlassian/ticketsuggest.py | 93 | Which card should the tickets no card owns go 
 file | lines | purpose
 ---|---|---
 app/agenda-calendar.js | 15 | v9: rest-of-the-week agenda, calendar with meeting and due dots, type-to-filter pickers
-app/app.css | 673 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
+app/app.css | 678 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
 app/behaviour-agenda.js | 17 | v9 behaviour
 app/behaviour-controls.js | 32 | v8 controls behaviour
 app/behaviour-core.js | 75 | behaviour: motion, toasts, delegated clicks, drawers, search
@@ -251,4 +251,4 @@ pages/js/whats-new.js | 42 | whats-new: visits and What's new.
 
 ## Over budget (600 lines)
 
-app/app.css (673)
+app/app.css (678)
