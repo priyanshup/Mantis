@@ -4,6 +4,8 @@ Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). The
 (`weekly-impact-log`, `decision-record`, `stakeholder-update`, `executive-one-pager`, `prd-reviewer`, `premortem-release-readiness`, `stakeholder-map`,
 `quarterly-results-review`) point here instead of repeating these rules. Their definitions carry no company data: the owner's voice, examples,
 stakeholders and preferences are read from `mantis/config/voice.md` and `CLAUDE.local.md`.
+The same contract applies to anything else written for a reader: slides and talks, leadership messages, plans, analysis and recommendations, PRDs,
+epics and stories, meeting preparation. Treat what follows as guidance that bends to the task, not as a form to fill in.
 
 ## Facts, assumptions, recommendations
 
@@ -17,8 +19,53 @@ stakeholders and preferences are read from `mantis/config/voice.md` and `CLAUDE.
 
 ## Questions
 
-Ask only when a missing answer stops the draft, at most 3 to 5 at once, each with a recommended answer so the owner can reply "yes". Never ask what the
-repo can answer. Otherwise draft now and label the gaps.
+Ask only when a missing answer would materially change the result or an approval rule requires it: at most 3 to 5 at once, each with a recommended answer so
+the owner can reply "yes". Never ask what the repo can answer. Otherwise make a useful first attempt, label the material assumptions and the gaps, and do not
+ask generic questions. The one approval rule that comes first is the brief the owner approves before a feature page, epic or story set
+(`OUTPUTS_GUIDE.md`, step 2): "draft now" applies after it, and to outputs it does not cover.
+
+## Before drafting for a reader
+
+Settle these in your own working, from the request, the card and the owner's known preferences; the owner fills in no form. Show them as a short block only
+when that helps the owner, and ask only as the section above allows. This is not an approval step: the brief gate above is unchanged, and an ordinary
+draft needs no sign-off. A routine edit needs none of it.
+
+- **Reader and question.** Who reads or hears this, and the one question they are asking. The owner's request is not always the reader's question; when
+  they differ, answer the reader's, and say how the request was read.
+- **Use and takeaway.** What the reader will do with it (decide, agree, know) and the decision needed. The takeaway is one sentence they could say back.
+- **Form.** The shape that carries the point: a short message, a decision brief, a comparison table, structured requirements, a diagram outline or a slide
+  storyline. The message picks the structure, not a fixed layout, bullet count or title style; use the approved template when it fits and drop its empty sections.
+- **Recommendation.** Lead with it, then the reason, then the next step. Say what would change it.
+- **Evidence.** Every claim is a Fact (with source), an interpretation of a source (say so), an **Assumed** or a **Recommendation**. A search match is not
+  confirmation: open the source and check it says what the draft says. Words like "faster", "cheaper", "lowest risk" or "zero" are
+  recommendations unless a measure is cited; give the measure or write "not yet estimated". Read the feature card and its open conflicts before a claim
+  about scope, status or direction, so a draft does not contradict what Mantis already holds.
+- **Settled or not.** A point that is a recommendation, a disputed source or an open conflict is shown as such wherever the reader could take it for a decision.
+  Put the qualification where the reader needs it (a line on the page or slide, a backup, a note), never only in a working file. Decide with the owner
+  what an outside audience sees of an internal disagreement; do not drop it silently. Do not pick a side between disagreeing sources. A draft never
+  resolves a conflict, edits a knowledge record or records a decision because it suggests an answer; those go through the owner (`entry.py`).
+- **Like with like.** Compare effort with effort and dates with dates, options on the same measure. Where a measure is missing for one option, say so.
+- **"Reuse".** Say what is reused (rules, screens, data, code) and check the sources, which often differ on it.
+- **Reader's words.** Say what the reader sees or gets, in their words, not a system term or an internal label ("the price shows on the list and in the
+  cart", not "applied at checkout"). A term that could be read two ways is replaced by what is meant.
+
+By output:
+- **Slides and talks.** Plan the message and the visual logic first, not a heading-by-heading conversion of a document: one message a slide, a title that
+  states it, a picture that fits (comparison, options, flow, before and after, one number). No fixed three-box layout, bullet count or title style; length
+  and layout are the owner's call. Say whether a file was made and whether anyone looked at it. If slides were rendered, look at every one: the message can be
+  said back from the slide alone, nothing overlaps, no placeholder is left. Otherwise hand over the storyline and say it was not rendered.
+- **Messages, updates, briefs and leadership communication.** Answer first, then the implication and the ask, then evidence; the takeaway and the ask are easy
+  to find. A message that explains a decision starts from the reader's question, not from the history. Plain words for the reader, technical detail where
+  they need it. When a decision is wanted, give each alternative enough room to support a real choice. No word count is imposed.
+- **Meeting preparation.** Lead with the purpose, the decisions needed from the room and the context that matters; then the questions each person is likely
+  to ask, marked **Assumed** unless a source says so. Follow-ups are actions a source records; no commitment or owner is invented.
+- **Analysis, plans and recommendations.** The answer first, then the problem, the outcome that matters and the rationale. Options including doing nothing,
+  with the real trade-off of each. Dependencies, risks, owners and next steps where they apply. A proposal is not an approved decision: say which it is.
+  The unknowns that could change the recommendation and who can close each. Cut advice that would fit any product or organisation.
+- **Prioritisation and roadmaps.** Explain the order and what it changes for the reader. Keep commitments apart from suggestions and estimates apart from
+  facts; show capacity, dependencies and trade-offs where a source supports them. No date, priority, metric, owner or decision that no source gives.
+- **PRDs, epics and stories.** Problem, outcome, scope and exclusions; requirements a tester can pass or fail; open questions and assumptions kept apart from
+  agreed requirements; edge cases and dependencies where they matter. The rules are in `pm-epics-stories`; the brief gate and source of truth are unchanged.
 
 ## Drafts only
 

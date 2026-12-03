@@ -2,6 +2,7 @@
 drafted. Shown in chat, not saved unless asked. See docs/rules/OUTPUTS_GUIDE.md. Depth follows
 the work: for already-approved or mandatory work, lines 3 to 5 shrink to one line each. -->
 
+0. (Optional, when the reader is not obvious) Reader and the question they will ask: <...>; form of the deliverable: <...>; assumptions I am making: <labelled>
 1. Output: <feature page / epic / stories / answer>, for <reader>
 2. Request type: <stakeholder request / observed problem / validated opportunity / approved commitment / mandatory>
 3. Request: <who asked for what> (source)

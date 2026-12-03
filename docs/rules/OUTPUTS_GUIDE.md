@@ -6,9 +6,13 @@ Approved by the owner on 2026-10-09 (the "Mantis upgrade proposal" doc).
 
 ## The reader
 
-Leadership, product, engineering and business read the same page. Most read only the
+On a feature page, leadership, product, engineering and business read the same page. Most read only the
 top. Write for them first: what is it, why does the company care, what do you want from me.
 Organise around what the reader needs, never around the order of a meeting.
+
+Other outputs have their own reader and question, and one output does not serve every reader: a leadership slide, a story and a partner update differ in depth and
+vocabulary. Lead with what the reader gains, keep out reasons they cannot influence, and give a rejected option as much room as the reader's question needs.
+How to think this through before drafting is in `docs/rules/workflow/drafting.md` ("Before drafting for a reader").
 
 ## The rule that matters most: say each thing once
 
@@ -101,6 +105,8 @@ that matters later, capture it with the session's source document (WORKFLOW, "Be
 |---|---|---|
 | Feature page (Confluence) | `mantis/TEMPLATES/feature-page.md` | `mantis/outputs/confluence/<slug>.md` |
 | Epic (Jira) | `mantis/TEMPLATES/epic.md` | `mantis/outputs/epics/<name>.md`; `feature: none` for a generic epic |
+| PRD or requirements page | `feature-page.md`, adapted: problem, scope in and out, then the criteria as in the epic; open questions and assumptions in their own section, apart from agreed requirements | `mantis/outputs/confluence/<slug>.md` |
+| Slides or talk | Plan the storyline first, in chat: each slide's message and the picture that carries it. `feature-kickoff.md` or `one-pager.md` only when the owner wants a page to export from | storyline in chat; a file only as the "Editable files" paragraph below says |
 | User story (Jira) | `mantis/TEMPLATES/user-story.md` | `mantis/outputs/user-stories/<slug or other>/<nn>-<name>.md`; `epic: none` if it stands alone |
 | Brief before drafting | `mantis/TEMPLATES/brief.md` | shown in chat, not saved |
 | Feature card (knowledge) | `mantis/TEMPLATES/feature-card.md` | `mantis/knowledge/features/<slug>.md` |
@@ -113,6 +119,31 @@ that matters later, capture it with the session's source document (WORKFLOW, "Be
 
 Reference examples of each output and the voice samples for this instance: `mantis/config/voice.md`
 (local). Read it before writing a page, epic, story or brief; nothing else needs it.
+
+**Editable files.** When the owner needs a Word file or a deck, the Markdown page is the source and
+`tools/export.py` is only the last step. It runs locally, writes to `mantis/outputs/`, never
+overwrites without `--force`, and uses no skill: do not use the `pptx` or `docx` skills, which are not cleared.
+
+- **Word file:** finish and check the page (the steps above), then `python tools/export.py docx <page>`.
+- **Deck: plan before you export.** A heading is not a slide. First, in chat, plan each slide: the
+  message (the sentence the room should be able to say back), the structure that carries it
+  (`statement` for one claim, `cards` for parallel points, `flow` for steps or states, `table`
+  for a comparison, `bullets` for a short list) and the evidence and its source. Then write the
+  deck source, a page with one H2 per slide, the H2 being the message, and a line under each heading:
+  `<!-- slide: layout=cards | subtitle=... | notes=what to say -->`. Save it as `mantis/outputs/prep/<slug>-deck.md`
+  (`type: prep`) unless the owner wants the Confluence page itself exported. Then `python tools/export.py pptx <page>`.
+- **Read the report.** The export lists the slides as built and anything that leaves Mantis (IDs, repo
+  paths, unfilled placeholders), images it did not carry, slides too dense to read, titles that look
+  like labels, and slides whose layout it had to guess because there was no plan. Fix the page and export again.
+- **Look at it.** Open every slide before saying it is ready; say plainly if you could not.
+- **Edits stay in the file.** Changes made in Word or PowerPoint do not update the Markdown page, and
+  the next export replaces nothing without `--force`. Tell the owner: edit the page and export again,
+  or treat the file as the only copy from then on. Both files carry that reminder.
+- **Company look.** The deck uses the Mantis house style (green headings, pale cards). There is no clean
+  company template file in the repo; `--template` and `--layout` use another deck's master, but its content
+  layouts are not mapped yet.
+
+Tell the owner the file path and that it is a draft to review.
 
 `<slug>` is the feature card's `feature` value; that is how the site files an output under
 its feature. A page with no feature card shows in the site's Library.
@@ -149,4 +180,7 @@ Spell out every acronym on first use or link the glossary.
       Given/When/Then, which is for the epic), checkable one by one.
 - [ ] Edge-case checklist run on each story (`.claude/skills/pm-edge-cases`).
 - [ ] Sources are present once per section; contradictions are in a ⚠️ callout.
+- [ ] The reader's question is answered on the first screen, and a claim about scope, status, direction or "faster/cheaper" was checked against the card and
+      its open conflicts (`docs/rules/workflow/drafting.md`, "Before drafting for a reader"). Anything unsettled is shown as unsettled where the reader sees it.
+- [ ] Slides, documents and pages that can be rendered were rendered and looked at. If a file was not made or not looked at, the hand-over says so.
 - [ ] Humanizer has run, and every citation survived it.

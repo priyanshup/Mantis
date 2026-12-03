@@ -84,12 +84,12 @@
    "licence": "n/a (original)",
    "attribution": "none needed",
    "local_changes": "none",
-   "trigger": "creating or reviewing an epic or story",
+   "trigger": "creating or reviewing an epic or story, or writing the requirements part of a PRD",
    "templates": [
     "epic.md",
     "user-story.md"
    ],
-   "checksum": "a126437a8e00890068f2d1fceb0e6f79f8b6c1d7b43c656048072579b00efe7f",
+   "checksum": "4dcc5f2e87ec3867fa1da39d4efa6444d94e2f61def69b39d80f28c7879ea453",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -121,9 +121,9 @@
    "licence": "n/a (original)",
    "attribution": "none needed",
    "local_changes": "none",
-   "trigger": "every page, epic, story, answer or summary, before the humanizer",
+   "trigger": "every page, epic, story, PRD, answer, summary, slide, deck, talk, leadership message, plan or meeting preparation, before the humanizer",
    "templates": [],
-   "checksum": "cea8c5dad123565113b9fc407e92f6ec6444dca9784ba0149d7e4bad181fb30b",
+   "checksum": "c1ff5580db66e8bb5dccd84c2e2f41877fb40682cc765f471435ba903185bce0",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -275,7 +275,7 @@
    "templates": [
     "one-pager.md"
    ],
-   "checksum": "4fbc01ee0375fc5081c6e257e014d6a45e35a6a69a7140fd185f8587e60b59c1",
+   "checksum": "f0a00cf20e91d3eff7e74f51426cdab71dda2a24bd467fc9ef15dfc3d9f40f74",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },

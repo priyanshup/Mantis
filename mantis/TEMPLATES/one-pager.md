@@ -1,4 +1,4 @@
-<!-- Executive one-pager: the case for one decision, about 300 words. Drafted by the executive-one-pager skill. Rules: docs/rules/workflow/drafting.md.
+<!-- Executive one-pager: the case for one decision, on one page (no word budget; say each fact once). Drafted by the executive-one-pager skill. Rules: docs/rules/workflow/drafting.md.
 Start from the problem, not the feature. No measurement, no success. Conflicts between sources are shown, not smoothed over. No IDs or paths. -->
 
 # <Decision wanted, in a few words>

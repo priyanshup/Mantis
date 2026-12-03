@@ -1,6 +1,6 @@
 ---
 name: pm-epics-stories
-description: Write Jira epics and user stories with acceptance criteria. Use when creating or reviewing an epic, splitting it into stories, or writing acceptance criteria.
+description: Write Jira epics and user stories with acceptance criteria, and the requirements part of a PRD. Use when creating or reviewing an epic, splitting it into stories, or writing acceptance criteria or testable requirements. To review an existing PRD, use prd-reviewer.
 ---
 
 # Epics and stories
@@ -18,5 +18,6 @@ Templates: `mantis/TEMPLATES/epic.md` and `mantis/TEMPLATES/user-story.md`. Refe
 3. Keep criteria inside the story's job: a download story carries no upload criteria.
 4. Check INVEST: Independent, Negotiable, Valuable, Estimable, Small, Testable. Say which letter fails and how to fix it.
 5. Run pm-edge-cases on every story.
+6. Keep open questions and drafting notes out of the criteria. When the live Jira ticket exists, compare the copy with it and say if the copy is stale.
 
 Method: INVEST, Bill Wake, 2003 (https://xp123.com/invest-in-good-stories-and-smart-tasks/). Given/When/Then comes from behaviour-driven development.

@@ -12,7 +12,7 @@ Follow `docs/rules/workflow/drafting.md`. Template: `mantis/TEMPLATES/one-pager.
 The feature card and its curated part (problem, outcome, measurement, risks, open questions), the decisions it rests on (`python tools/decisions.py`),
 contradictions (`python tools/contradictions.py context --card <slug>`), and the people who decide (`python tools/people.py show "<name>"`).
 
-## Write (one page, about 300 words)
+## Write (one page; length follows the decision, no word budget)
 
 1. **The ask** in one sentence: the decision wanted, from whom, by when.
 2. **Why now**: the problem and who feels it, with evidence and its source. Opinions are labelled as opinions.

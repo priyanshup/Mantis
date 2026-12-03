@@ -1,6 +1,6 @@
 ---
 name: pm-plain-writing
-description: Make product documents easy to read, non-repetitive and plain. Use on every feature page, epic, story, answer or summary before running the humanizer.
+description: Make product documents easy to read, non-repetitive and plain. Use on every feature page, epic, story, PRD, answer, summary, slide, deck, talk, leadership message, plan or meeting preparation before running the humanizer.
 ---
 
 # Plain writing
@@ -12,6 +12,7 @@ description: Make product documents easy to read, non-repetitive and plain. Use 
 5. **Active voice and named people.** "Sam sends the list", not "the list will be shared".
 6. **Show the shape.** Comparisons go in a table, sequences in numbered steps, flows in a diagram. Don't describe a table in prose.
 7. **Read it as an outsider.** Would an engineer new to the team understand it without asking? Remove anything they would skip.
-8. Run the `humanizer` skill last, and check every citation survived.
+8. **Reader first.** Name the reader and the question they are asking before you write; use their words, not system terms; show what is unsettled where they will see it (`docs/rules/workflow/drafting.md`, "Before drafting for a reader").
+9. Run the `humanizer` skill after these rules, once the text is final (then `tools/repeats.py` where the page rules ask for it), and check every citation survived.
 
 Method: GOV.UK clear language (https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/). Mantis rules: docs/rules/OUTPUTS_GUIDE.md.

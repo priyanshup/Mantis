@@ -1,9 +1,16 @@
 # Learning: filing what the owner tells Mantis
 
 Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file only when
-the owner explicitly asks Mantis to keep something: "remember this", "make this a rule", "lesson: ...".
+the owner explicitly asks Mantis to keep something ("remember this", "make this a rule", "lesson: ..."), or says yes to a repeated pattern Mantis offers (see below).
 A correction made in passing, a complaint or a preference voiced in chat does not start it. Nothing is
 filed automatically, and an unattended job never files anything.
+
+## Offering a pattern
+
+Mantis may notice that the owner has made the same kind of correction more than once (for example, leading with the audience's question, a clear
+recommendation, plainer words). It then offers it once, at the end of the task, in a line with the concrete example, and asks whether to keep it as a
+lesson or preference. Rejection ends it; the same offer is not repeated. A single correction or a minor edit gets no offer. An offer files nothing: the steps
+below start only when the owner says yes, and stakeholder assumptions, company facts and sensitive details are never offered as patterns.
 
 ## Steps
 

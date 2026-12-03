@@ -26,5 +26,5 @@ the source.
 
 ## Voice samples
 
-The owner's voice samples and the team's reference format live in `CLAUDE.local.md`
-(local to this instance). Match them when writing for the owner.
+The owner's voice samples and the team's reference format live in `mantis/config/voice.md`
+(local to this instance; `CLAUDE.local.md` points to it). Match them when writing for the owner.
