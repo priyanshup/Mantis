@@ -17,14 +17,14 @@ OUT = ROOT / "docs" / "system" / "MODULE_GRAPH.md"
 LAYERS = {
     "Pull and ingest": "pull pulldraft pullkit/ apply_edits ask extract classify consolidate learn entry steps maintain prune_sources evaluate refresh_report pilot".split(),
     "Knowledge data": ("datafile tasks tasks_store people cards cardkeys frontmatter vault followups growth estimates meetingnotes repeats glossary decisions changes answered "
-                       "answers citations contradictions topicmap graph kgraph assoc index_gen search textcache sitecache entities docdate").split(),
+                       "answers citations contradictions topicmap graph kgraph assoc index_gen search textcache sitecache entities docdate cardreview").split(),
     "Atlassian": ["atl", "atlassian/"],
     "Daily views": "brief away deadlines blocked focus_rank extra context session_start thinking peek estimates".split(),
-    "Page builders": ["pagebuild/", "build_site", "build_map", "site_pages", "assets", "toollist", "codemap", "archgraph"],
+    "Page builders": ["pagebuild/", "build_site", "build_map", "site_pages", "assets", "toollist", "codemap", "archgraph", "diagramdraft", "diagramrender"],
     "App shell and theme": "site_app site_chrome site_shell theme csskit layout".split(),
     "Server and jobs": ["serve", "webserver/", "jobs", "jobguard", "schedule", "buildlock", "backup", "noconsole", "local_config"],
     "Checks and safety": ("selftest guard guard_browser stylelint unusedcss wiring pagecheck snapshots leakcheck tempcheck inputscheck briefcheck corefresh skillscan "
-                          "affected digesthealth readiness init").split(),
+                          "affected digesthealth readiness init freshness healthstate").split(),
 }
 
 
