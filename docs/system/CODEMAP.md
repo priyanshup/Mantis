@@ -56,7 +56,7 @@ graph.py | 103 | Query the Mantis entity graph (built by build_map.py into map/e
 growth.py | 436 | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | datafile, people, steps, tasks_store
 guard.py | 215 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
 guard_browser.py | 144 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
-inbox_outcomes.py | 323 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
+inbox_outcomes.py | 342 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
 index_gen.py | 137 | Generate the knowledge index entries (registers/documents/<ID>.md) from digests (MANTIS-IMP-013). | textcache
 init.py | 166 | Create an empty Mantis knowledge base on a new machine (MANTIS-IMP-036). | 
 inputscheck.py | 92 | Does the incremental build know every file it reads? (IMP-111 step 7) | noconsole, sitecache
@@ -84,7 +84,7 @@ readiness.py | 203 | Decision readiness of roadmap features: problem evidence, m
 refresh_report.py | 114 | What a card refresh changed and what it cost: curated part before and after, plus exact token use (MANTIS-IMP-090). Stdlib only. | 
 repeats.py | 102 | Repetition check: what an output says twice (MANTIS-IMP-094). Stdlib, no AI. | answered
 schedule.py | 258 | The owner's recurring meetings and away periods (MANTIS-IMP-037, MANTIS-IMP-038). | datafile, people
-search.py | 288 | Search index for questions: SQLite full-text search plus the entity graph (MANTIS-IMP-086). | frontmatter, queryterms
+search.py | 320 | Search index for questions: SQLite full-text search plus the entity graph (MANTIS-IMP-086). | frontmatter, queryterms
 selftest.py | 366 | Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does). | decisions, layout, noconsole, pagecheck, pull, readiness, repeats, search
 serve.py | 77 | Serve the Mantis site at http://localhost:8000 and rebuild it when Markdown changes. | jobs, noconsole, webserver/config, webserver/handler, webserver/lifecycle, webserver/watching
 session_start.py | 149 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | brief, briefcheck, corefresh, followups, guard, inbox_outcomes, local_config, noconsole

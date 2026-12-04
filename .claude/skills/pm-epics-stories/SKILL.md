@@ -11,6 +11,7 @@ Templates: `mantis/TEMPLATES/epic.md` and `mantis/TEMPLATES/user-story.md`. Refe
 1. Problem, persona with responsibilities, numbered jobs, then acceptance criteria per job.
 2. Each job gets an MVP or Post MVP label, one stem ("Given <context>, when <action>, then:") and a list of outcomes a tester can pass or fail one at a time.
 3. No "?" on a label and no "defined limit" without the value. Write [TBC] and raise an open question.
+4. A technical or design choice in an epic is either agreed (cite who and where recorded) or listed as **Proposed** with the trigger that would change it, never written as a requirement.
 
 **Stories**
 1. One story per job. Split a job if it fails Small or Testable.

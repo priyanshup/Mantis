@@ -14,7 +14,7 @@ import inbox_outcomes as io
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
-        self._old = (io.INBOX, io.CONFIG); io.INBOX = root / "00_inbox"; io.CONFIG = root / "config" / "inbox.json"; io.INBOX.mkdir()
+        self._old = (io.INBOX, io.CONFIG); io.INBOX = root / "00_inbox"; io.CONFIG = root / "config" / "inbox.json"; io.INBOX.mkdir(); io._confirmed.clear()
 
     def tearDown(self):
         io.INBOX, io.CONFIG = self._old; self.tmp.cleanup()
@@ -44,6 +44,47 @@ class Outcomes(Base):
         self.put("a.md", "v2")
         self.assertEqual(io.needs_decision(), ["a.md"])
         self.assertIn("changed", io.load()["items"]["a.md"]["note"])
+
+    def _edit_same_size_same_mtime(self, name, text):
+        import os
+        p = io.INBOX / name; st = p.stat()
+        p.write_text(text, encoding="utf-8"); os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns))
+        self.assertEqual((p.stat().st_size, p.stat().st_mtime_ns), (st.st_size, st.st_mtime_ns))
+
+    def test_a_same_size_edit_with_the_timestamp_restored_is_still_detected(self):
+        for state in ("dismissed", "reference", "snoozed"):
+            n = f"{state}.md"; self.put(n, "aaaa")
+            if state == "reference":
+                io.decide([n], state, link={"kind": "task", "label": "T1"})
+            else:
+                io.decide([n], state, until=(date.today() + timedelta(days=5)).isoformat() if state == "snoozed" else "")
+            self.assertNotIn(n, io.needs_decision())
+            self._edit_same_size_same_mtime(n, "bbbb")
+            self.assertIn(n, io.needs_decision(), state)
+            it = io.load()["items"][n]; self.assertEqual(it["state"], "pending"); self.assertIn("changed since you decided", it["note"])
+            self.assertNotIn("until", it)
+
+    def test_unchanged_content_stays_decided_on_a_full_scan_and_the_fast_scan_skips_big_files_only(self):
+        self.put("a.md", "aaaa"); io.decide(["a.md"], "dismissed")
+        io.refresh(); self.assertEqual(io.needs_decision(), [])
+        big = "x" * (io.SMALL_FILE + 1); self.put("big.md", big); io.decide(["big.md"], "dismissed"); io.refresh()   # a clean full scan confirms the content
+        self._edit_same_size_same_mtime("big.md", "y" * len(big))
+        self.assertEqual(io.needs_decision(fast=True), [], "the cheap poll trusts metadata for a big file")
+        self.assertEqual(io.needs_decision(), ["big.md"], "the full scan hashes it")
+        self._edit_same_size_same_mtime("a.md", "bbbb")
+        self.assertIn("a.md", io.needs_decision(fast=True), "small files are always hashed")
+
+    def test_the_fast_poll_catches_a_changed_big_file_once_the_trust_has_run_out_and_keeps_catching_it(self):
+        big = "x" * (io.SMALL_FILE + 1); self.put("big.md", big); io.decide(["big.md"], "dismissed"); io.refresh()   # a clean full scan confirms the content
+        self._edit_same_size_same_mtime("big.md", "y" * len(big))
+        self.assertEqual(io.needs_decision(write=False, fast=True), [], "inside the trust time the poll skips the hash")
+        old = io.VERIFY_EVERY; io.VERIFY_EVERY = 0
+        try:
+            self.assertEqual(io.needs_decision(write=False, fast=True), ["big.md"], "after the trust time the poll hashes it again")
+            self.assertEqual(io.needs_decision(write=False, fast=True), ["big.md"], "still counted on the next poll: nothing was written, so it is not marked confirmed")
+        finally:
+            io.VERIFY_EVERY = old
+        self.assertEqual(io.load()["items"]["big.md"]["state"], "dismissed", "the poll wrote nothing")
 
     def test_the_same_content_under_another_name_stays_dismissed(self):
         self.put("a.md", "same"); io.decide(["a.md"], "dismissed")

@@ -11,7 +11,7 @@ Follow `docs/rules/workflow/drafting.md`. Template: `mantis/TEMPLATES/prd-review
 
 1. Problem and who has it, with evidence. 2. Persona and primary job (`pm-personas`, `pm-jtbd`). 3. Outcome and measure: baseline, target, guardrail, decision rule (`pm-success-metrics`).
 4. Scope: in, out, no-gos. 5. Requirements that can be tested: behaviour, data, rules, acceptance. 6. Edge cases and failure paths (`pm-edge-cases`). 7. Dependencies, owners, dates.
-8. Risks and open questions with owners. 9. Terms: match the glossary and product names (`mantis/knowledge/glossary.md`).
+8. Risks and open questions with owners. 9. Every technical or product recommendation: status (proposed or approved, by whom), alternatives on one measure, what would change it; unsourced cost, ROI or dates are findings. 10. Terms: match the glossary and product names (`mantis/knowledge/glossary.md`).
 
 ## Compare with Mantis
 

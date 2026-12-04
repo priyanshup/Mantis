@@ -5,7 +5,7 @@ description: Make product documents easy to read, non-repetitive and plain. Use 
 
 # Plain writing
 
-1. **Point first.** The first line of the page and of each section gives the answer or decision.
+1. **Point first.** The first line of the page and of each section gives the answer, its business implication and the decision or action wanted. A senior reader should follow the logic in one pass; keep material uncertainty beside the claim it limits.
 2. **Say it once.** Each fact lives in one section. Elsewhere, refer to it. Delete recaps, "key takeaways" and repeated status. There is no word limit: cut repetition, not substance.
 3. **Short sentences.** Split any sentence over 25 words. One idea per bullet.
 4. **Plain words.** Write "buy" not "purchase", "help" not "assist", "use" not "leverage". Spell out acronyms or link the glossary.

@@ -10,9 +10,9 @@ the work: for already-approved or mandatory work, lines 3 to 5 shrink to one lin
 5. Outcome wanted: <what changes>; cost of doing nothing: <...>
 6. Persona and primary job: <who>, <assumed or interviewed>; When <situation>, I want to <action>, so I can <outcome>
 7. Measurement: <primary metric>, baseline <value or unknown, from where>, target <value, sourced or proposed>, guardrail <...>, decision rule <...> (mandatory work: obligation, acceptance, evidence)
-8. Options considered: <including doing nothing or a process change>
+8. Options considered: <including doing nothing or a process change>, each with its trade-off on the same measure
 9. MVP scope / out of scope: <jobs in> / <no-gos>
 10. Riskiest edge cases: <two or three>
 11. Contradictions found: <⚠️ item or "none">
-12. Recommendation: <discover first / validate / build / defer / reject>, because <...>; what would change it: <...>
+12. Recommendation (Proposed until approved): <discover first / validate / build / defer / reject>, because <...>; what would change it: <a result, date or fact>; owner and next step: <or "no owner yet">
 13. Open questions I need you to answer: <list>

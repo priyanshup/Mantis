@@ -14,7 +14,7 @@ Follow `docs/rules/workflow/drafting.md`. Template: `mantis/TEMPLATES/stakeholde
 
 ## Write
 
-Answer first (one sentence: on track, at risk or blocked, and why). Then at most three points, each *what changed · what it means for them · source and date*.
+Answer first (one sentence: on track, at risk or blocked, and why, with the decision or action wanted if there is one). Then at most three points, each *what changed · what it means for them (customer, cost, risk or timing, only if a source says; else unknown) · source and date*. Pitch it to the reader's lens (`executive-one-pager`, "Reader lens"). Put a material uncertainty next to the claim it limits.
 Then **Decisions needed** (what, by whom, by when) and **Risks** with an owner. No internal IDs or file paths; name sources the reader knows. A section with nothing goes.
 Anything not stated by a source is **Assumed** or left out. A date or number without a source is not written.
 

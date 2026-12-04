@@ -16,7 +16,7 @@
     "feature-card.md",
     "brief.md"
    ],
-   "checksum": "0c69623fbca799d2ea8a171147e0e70ad9647ddc9af4b9c5c9e393760e076139",
+   "checksum": "f62dc7bd7c72b32ec2205b398ea9a771ff75907d26733b037dea4cc69829a130",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -89,7 +89,7 @@
     "epic.md",
     "user-story.md"
    ],
-   "checksum": "4dcc5f2e87ec3867fa1da39d4efa6444d94e2f61def69b39d80f28c7879ea453",
+   "checksum": "7d02801d7a66803a0cc0e270d4c3d568d577e7cd5072f6f23384f8a6bbcb07f1",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -123,7 +123,7 @@
    "local_changes": "none",
    "trigger": "every page, epic, story, PRD, answer, summary, slide, deck, talk, leadership message, plan or meeting preparation, before the humanizer",
    "templates": [],
-   "checksum": "c1ff5580db66e8bb5dccd84c2e2f41877fb40682cc765f471435ba903185bce0",
+   "checksum": "739fdbc63754e69342f02a8b48796e068c1ce005b3af40e6e50f437f33dc72bc",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -239,7 +239,7 @@
    "templates": [
     "decision-entry.md"
    ],
-   "checksum": "bb27a5c61e4a654022f3cff3a928ee7e548d267e33ed40cc463a6b09cfd45946",
+   "checksum": "f381bf742e6d3c317cf4a4cf309f8fe697f9b69d39dedb88eebbd691bbe2c243",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -257,7 +257,7 @@
    "templates": [
     "stakeholder-update.md"
    ],
-   "checksum": "11670d2e52a06a0d79c819f611da0d8467c371ecd1ad170afbb99ceb3a35c310",
+   "checksum": "9483544f1a0f0ebb3b76171001ebe3bdd716dd4c2005bbf22272f682b0f936bb",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -275,7 +275,7 @@
    "templates": [
     "one-pager.md"
    ],
-   "checksum": "f0a00cf20e91d3eff7e74f51426cdab71dda2a24bd467fc9ef15dfc3d9f40f74",
+   "checksum": "fdaa96ad292ab8a5c1c3d634ee33df757c565c8b5738fe25cb40041fd2cb0a3e",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -293,7 +293,7 @@
    "templates": [
     "prd-review.md"
    ],
-   "checksum": "2c4dad5955b64b91a6f0ae41d85125d3276d3105ac11d73dbdc5f8830350a41c",
+   "checksum": "87f581f500206c2c6dfecd906d69010c39acd2b2fa8e2a0e23cc6e0b14483f03",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -311,7 +311,7 @@
    "templates": [
     "premortem.md"
    ],
-   "checksum": "e01a33d1df0078c1bd0d83bf1b593efb151a6810f2fe21e870f8b38fdf7e6feb",
+   "checksum": "a7210cf55be7dd8dec1f0509dfee9ca8133a71f4def40f3ea2c8723c6da05f21",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -329,7 +329,7 @@
    "templates": [
     "stakeholder-map.md"
    ],
-   "checksum": "6062ac8b618a1e6cb58f74d55b2acb527b26cb220c96b76dabc44ad0f63dde5b",
+   "checksum": "f1f8636f969add6e864d638e93c3265678d90217734c9a1809c47292fa972d11",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },

@@ -18,6 +18,6 @@ The feature card (status, `review_on`, measurement, gaps, conflicts), its open q
    the metric does not move, a market or distributor surprise, rollback is hard. Rank by likelihood × harm, as a judgement labelled as one.
 2. **Readiness checks**, each *ready · not ready · unknown*, with the evidence line or "no evidence in Mantis": scope agreed, acceptance and test evidence, data and migration, measurement plan
    with baseline and `review_on`, support and training, communication, rollout and rollback, owners named.
-3. **Recommendation** (go, go with conditions, hold), labelled as a recommendation, with the conditions and what would change it. The owner decides.
+3. **Recommendation** (go, go with conditions, hold), labelled Proposed, with the conditions, each with an owner or "no owner yet", and the trigger that would change it (a result or date, not a general caveat). Compare hold and go-with-conditions on the same measure. The owner decides; the draft records no decision.
 
 Missing evidence is reported as missing, never filled in. At most 5 questions. Offer a follow-up or task for each condition; the owner approves each one before it exists.

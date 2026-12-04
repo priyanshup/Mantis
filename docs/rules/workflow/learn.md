@@ -8,9 +8,10 @@ filed automatically, and an unattended job never files anything.
 ## Offering a pattern
 
 Mantis may notice that the owner has made the same kind of correction more than once (for example, leading with the audience's question, a clear
-recommendation, plainer words). It then offers it once, at the end of the task, in a line with the concrete example, and asks whether to keep it as a
-lesson or preference. Rejection ends it; the same offer is not repeated. A single correction or a minor edit gets no offer. An offer files nothing: the steps
-below start only when the owner says yes, and stakeholder assumptions, company facts and sensitive details are never offered as patterns.
+recommendation, plainer words) across drafts, and that a lesson would help. It then offers it once, at the end of the task, and asks whether to keep it. The
+offer shows the exact proposed wording, the evidence (the repeated corrections, in a line each) and the target file from the table below. Rejection ends it;
+the same offer is not repeated. A single correction or a minor edit gets no offer. An offer files nothing: the steps below start only when the owner says
+yes. Stakeholder assumptions, company facts, ratings, manager or colleague details and other sensitive details are never offered as patterns.
 
 ## Steps
 

@@ -16,4 +16,6 @@ Follow `docs/rules/workflow/drafting.md`. Template: `mantis/TEMPLATES/decision-e
 4. Add the **Who decided** and **Date** only if the source states them; otherwise **Unknown**.
 5. Show the draft. Only after the owner approves: `python tools/entry.py next dec`, then `python tools/entry.py add dec FILE`. Claim the ID at that moment, never earlier.
 
+A recommendation in a draft, one-pager or chat is **Proposed**, not a decision; only a source that says someone decided makes an entry.
+
 Never record a decision nobody made, a date nobody gave or a reason inferred from silence. Ask at most 3 questions, for example "who decided this?".

@@ -158,8 +158,10 @@ its feature. A page with no feature card shows in the site's Library.
 - Never invent facts, owners, dates, metric baselines or acronym meanings. Write [TBC] or
   [define]. Where a section needs a judgement the sources lack (RICE scores, metric
   targets), propose a value, label it Proposed and ask the owner to confirm.
-- Cross-check the draft against field notes and digests. Put any contradiction in a ⚠️
-  callout near the top, and record it as a conflict entry (`python tools/entry.py add cfl`) if it is new.
+- Cross-check the draft against field notes and digests. Check and label claims as `workflow/drafting.md` ("Evidence") says. Put any material
+  contradiction in a ⚠️ callout near the top, and record it as a conflict entry (`python tools/entry.py add cfl`) if it is new.
+- Do not copy company information, ratings, manager details or personal preferences into an output for outside readers beyond what they need. An output
+  shown outside the owner's circle carries no internal labels or private notes.
 - Resolve garbled names against the repo (`knowledge/user_knowledge.md`, `entities.md`).
   Ask the owner when unsure.
 

@@ -20,7 +20,7 @@ the source.
 
 ## How to apply
 
-1. Draft with the facts and citations first. Meaning and sources never change in the rewrite.
+1. Draft with the facts and citations first. Meaning and sources never change in the rewrite. For senior readers the rewrite also keeps the conclusion and the ask first, and never trades a stated uncertainty or "Unknown" for a confident line.
 2. Run the rewrite, then check that every cited claim still carries its citation.
 3. For a personal voice, give it two or three writing samples from the owner and add them below.
 

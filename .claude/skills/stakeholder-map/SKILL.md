@@ -15,7 +15,7 @@ The feature card's people and systems, `python tools/people.py show "<name>"` fo
 ## Write
 
 One row per person or team: *who · role (source) · what they own or decide on this (source) · what they need from the owner and what the owner needs from them · open items between them · suggested order*.
-Influence, interest or stance is written only when a source says it, quoted and dated; otherwise **Assumed** or left out. Never label someone a blocker or an ally without a source.
+Influence, interest or stance is written only when a source says it, quoted and dated; otherwise **Assumed** or left out. Never label someone a blocker or an ally without a source, and never write a person's priorities, motives or opinions that no source records. Keep ratings, manager details and private notes out of the map. Open the source behind each role or ownership claim; a search hit is not enough.
 Then a short **alignment order** (a recommendation: who first, why, which ask) and **Gaps** (roles the sources imply but name nobody for).
 
 Names and roles come only from Mantis. Use they/them when a person's pronouns are not stated. Offer follow-ups (`followups.py add`) for the asks; each is added only after the owner approves it.

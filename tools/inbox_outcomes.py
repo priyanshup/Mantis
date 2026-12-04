@@ -104,30 +104,49 @@ def _log(d, name, was, now, reason=""):
     del d["log"][:-500]
 
 
-def refresh(d=None, write=True):
+# (mtime, size) cannot prove a file is unchanged: a same-length edit, a restored timestamp or a sync tool leaves both as they were.
+# So the content hash is the check. Files up to SMALL_FILE are always hashed (microseconds). Larger files are hashed on every normal scan
+# (the pull, session start, the Inbox page, a decision); only the cheap repeated poll that feeds counts passes fast=True and trusts the
+# metadata for them, but only until VERIFY_EVERY seconds have passed since that file's content was last confirmed in this process: then the
+# poll hashes it again, so a changed large file shows in the counter within that time without a manual full scan. A file found changed is
+# not marked confirmed, so every poll keeps hashing it until a normal scan records the change.
+SMALL_FILE = 1 << 20
+VERIFY_EVERY = 300   # seconds
+_confirmed = {}      # name -> (mtime_ns, size, monotonic time of the last clean hash); lives only in this process
+
+
+def _trusted(name, st):
+    c = _confirmed.get(name)
+    return bool(c) and c[0] == st.st_mtime_ns and c[1] == st.st_size and time.monotonic() - c[2] < VERIFY_EVERY
+
+
+def refresh(d=None, write=True, fast=False):
     """Reconcile the record with the folder. New files are pending; a changed file is pending again; a snooze that has run out is pending;
-    a pending or digest file that is gone was moved out by a pull and is recorded as digested. Returns the record."""
+    a pending or digest file that is gone was moved out by a pull and is recorded as digested. Returns the record. Reads files, never changes them."""
     d = d or load()
     items, changed = d["items"], False
     names = [n for n in _disk_names() if not _is_ignored(n, d["ignore"])]
     for n in names:
         p = INBOX / n; st = p.stat(); r = items.get(n)
-        if r and r.get("mtime") == st.st_mtime_ns and r.get("size") == st.st_size:
+        if r and r.get("mtime") == st.st_mtime_ns and r.get("size") == st.st_size and fast and st.st_size > SMALL_FILE and _trusted(n, st):
             pass
         else:
             h = _hash(p)
             if r and r.get("hash") == h:
-                r.update(mtime=st.st_mtime_ns, size=st.st_size)
-            elif r and r.get("state") in HIDDEN + ("digest",):
-                _log(d, n, r["state"], "pending", "the content changed"); r.update(hash=h, state="pending", at=_now(), mtime=st.st_mtime_ns, size=st.st_size, note="changed since you decided"); r.pop("until", None)
-            elif r:
-                r.update(hash=h, mtime=st.st_mtime_ns, size=st.st_size)
+                _confirmed[n] = (st.st_mtime_ns, st.st_size, time.monotonic())
+                if r.get("mtime") != st.st_mtime_ns or r.get("size") != st.st_size:   # only metadata moved: record it, nothing else changed
+                    r.update(mtime=st.st_mtime_ns, size=st.st_size); changed = True
             else:
-                same = next((o for o in items.values() if o.get("hash") == h and o.get("state") in ("dismissed", "reference")), None)
-                items[n] = r = {"hash": h, "state": same["state"] if same else "pending", "first_seen": _now(), "at": _now(), "mtime": st.st_mtime_ns, "size": st.st_size}
-                if same:
-                    r.update(reason=same.get("reason", ""), link=same.get("link"), links=list(same.get("links") or []), note="same content as a file you already decided")
-            changed = True
+                if r and r.get("state") in HIDDEN + ("digest",):
+                    _log(d, n, r["state"], "pending", "the content changed"); r.update(hash=h, state="pending", at=_now(), mtime=st.st_mtime_ns, size=st.st_size, note="changed since you decided"); r.pop("until", None)
+                elif r:
+                    r.update(hash=h, mtime=st.st_mtime_ns, size=st.st_size)
+                else:
+                    same = next((o for o in items.values() if o.get("hash") == h and o.get("state") in ("dismissed", "reference")), None)
+                    items[n] = r = {"hash": h, "state": same["state"] if same else "pending", "first_seen": _now(), "at": _now(), "mtime": st.st_mtime_ns, "size": st.st_size}
+                    if same:
+                        r.update(reason=same.get("reason", ""), link=same.get("link"), links=list(same.get("links") or []), note="same content as a file you already decided")
+                changed = True
         r = items[n]
         if r["state"] == "snoozed" and r.get("until", "") <= _today():
             _log(d, n, "snoozed", "pending", "the snooze ended"); r.update(state="pending", at=_now()); r.pop("until", None); changed = True
@@ -139,9 +158,9 @@ def refresh(d=None, write=True):
     return d
 
 
-def waiting_names(d=None, write=True):
+def waiting_names(d=None, write=True, fast=False):
     """File names a pull reads: pending (undecided, so the default) and digest. write=False only reads: the pull, the counts and the session hook never write."""
-    d = refresh(d, write)
+    d = refresh(d, write, fast)
     return sorted(n for n in _disk_names() if n in d["items"] and d["items"][n]["state"] in ("pending", "digest") and not _is_ignored(n, d["ignore"]))
 
 
@@ -155,8 +174,8 @@ def _deferred():
         return set()
 
 
-def needs_decision(d=None, write=True):
-    d = refresh(d, write); skip = _deferred()
+def needs_decision(d=None, write=True, fast=False):
+    d = refresh(d, write, fast); skip = _deferred()
     return sorted(n for n, r in d["items"].items() if r["state"] == "pending" and n not in skip and (INBOX / n).exists() and not _is_ignored(n, d["ignore"]))
 
 

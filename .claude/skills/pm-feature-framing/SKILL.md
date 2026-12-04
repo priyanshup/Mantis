@@ -32,9 +32,11 @@ Match the depth to the decision, not to the template.
 3. **Outcome.** The one change for users or the business this should bring, cited or marked
    *Proposed*. If you can't name one, say so: that is the finding.
 4. **Options.** One or two other ways to reach the outcome, including doing nothing, a process
-   change, an existing capability or a spreadsheet. Say why this one, or that another is better.
-5. **Recommendation:** discover first, validate (a cheap test), build, defer or reject, with the
-   uncertainty that could change it. When the problem is unclear, recommend focused discovery
+   change, an existing capability or a spreadsheet. Compare them on the same measure, each with its
+   real trade-off. Say why this one, or that another is better.
+5. **Recommendation:** discover first, validate (a cheap test), build, defer or reject, marked
+   Proposed until someone approves it (cite who and the decision entry), with the trigger that
+   could change it (a result, a date, a fact), not a general caveat. When the problem is unclear, recommend focused discovery
    instead of an implementation-ready spec. Disagree with the request when the evidence says so;
    say it once, plainly, and leave the decision to the owner.
 6. **Scope.** Set the appetite (how much it is worth), split jobs into MVP, Later and Out
@@ -47,6 +49,8 @@ Match the depth to the decision, not to the template.
 Only when the owner is choosing between features: RICE (Reach × Impact × Confidence / Effort)
 can help. Use it only with values from sources, or values marked *Proposed* with a reason for the
 owner to confirm. Never invent scores to look rigorous; when the inputs are guesses, explain the
-trade-off in words and name the assumption that would change the ranking.
+trade-off in words and name the assumption that would change the ranking. A priority order keeps
+commitments, suggestions and estimates apart and gives its reason (dependency, capacity or outcome)
+only as far as a source supports it; no cost, ROI or date without one ("not yet estimated", plus how to get it).
 
 Methods: opportunity solution tree, Teresa Torres (https://www.producttalk.org/opportunity-solution-trees/). Shape Up pitch: problem, appetite, solution, rabbit holes, no-gos (https://basecamp.com/shapeup/1.5-chapter-06). RICE, Intercom (https://www.intercom.com/blog/rice-simple-prioritization-for-product-managers/).

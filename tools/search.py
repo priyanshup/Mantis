@@ -214,6 +214,37 @@ def partner_passages(con, picked, query, words=(), partners=None, cap=2):
     return [(doc, title, text) for doc, (overlap, score, title, text) in best]
 
 
+def topic_conflict_passages(con, picked, query, words=(), folder=None, cap=3):
+    """The sources of the one recorded conflict whose Topic the question is about, each with its best passage for this question,
+    for those not already picked. Newer same-topic digests can fill every slot and crowd out a conflict's own sources even though
+    neither side is picked, so partner_passages (which needs one side picked) never fires (evaluation case K10, 2026-11-30).
+    Only a conflict that shares at least 3 distinct question words (or all of them, for a short question) and at least 60% of them counts."""
+    keys = list(dict.fromkeys(w[:5] for w in words if len(w) >= 4))
+    folder = Path(folder) if folder else K / "registers" / "conflicts"
+    if len(keys) < 2 or not folder.is_dir():
+        return []
+    need = max(min(3, len(keys)), -(-len(keys) * 3 // 5))
+    best = None
+    for f in sorted(folder.glob("MANTIS-CFL-*.md")):
+        text = f.read_text(encoding="utf-8")
+        m, t = re.search(r"\*\*Digests affected:\*\*\s*(.*)", text), re.search(r"\*\*Topic:\*\*\s*(.*)", text)
+        if not (m and t):
+            continue
+        overlap = len(set(keys) & {x[:5] for x in re.findall(r"[a-z0-9]+", t.group(1).lower()) if len(x) >= 4})
+        if overlap >= need and (best is None or overlap > best[0]):
+            best = (overlap, list(dict.fromkeys(re.findall(r"MANTIS-DOC-\d{4}", m.group(1)))))
+    have = {d for d, _, _ in picked}
+    out = []
+    for doc in (best[1] if best else []):
+        if doc in have or len(out) >= cap:
+            continue
+        r = con.execute("SELECT text, title FROM chunks WHERE chunks MATCH ? AND doc = ? AND kind = 'source' "
+                        "ORDER BY bm25(chunks, 1.0, 0.4) LIMIT 1", (query, doc)).fetchone()
+        if r:
+            out.append((doc, r[1], r[0]))
+    return out
+
+
 def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None):
     """Ranked evidence for a question: (passages, card lines, relations). words: the expanded question words."""
     con = con or connect()
@@ -243,6 +274,7 @@ def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None
             per[doc] = per.get(doc, 0) + 1
         if len(picked) == n_passages:
             break
+    picked += topic_conflict_passages(con, picked, q, words)   # the sources of the conflict the question is about, if crowded out
     picked += partner_passages(con, picked, q, words)   # a source in a known conflict brings its counterpart
     qset = set(words)
     rels = []
