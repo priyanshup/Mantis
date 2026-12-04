@@ -139,6 +139,8 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `context.py` | Where do things stand on a subject? A few hundred tokens instead of the card and its digests (IMP-109). | standard library |
 | `corefresh.py` | Core files stay current (improvement plan, IMP-121 step 5). | standard library |
 | `datafile.py` | Reading and writing the owner's own data files (tasks, follow-ups, Growth, schedule, focus, the Atlassian settings). IMP-112 item 6. | standard library |
+| `diagramdraft.py` | Draw a diagram DRAFT from one card: code gathers the evidence and checks structure and source links, Claude writes the content. | standard library |
+| `diagramrender.py` | Draw a validated diagram spec (flow, sequence or context) as Mermaid source and as an inline SVG. | standard library |
 | `digesthealth.py` | The digest-health report (IMP-109): is the knowledge staying cheap to read? | standard library |
 | `docdate.py` | When was the document written, not when did Mantis add it? (IMP-055) | standard library |
 | `focus_rank.py` | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Read-only: it changes no task and no list. | standard library |

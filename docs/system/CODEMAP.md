@@ -39,6 +39,8 @@ csskit.py | 79 | A small CSS walker (stdlib only): list a stylesheet's rules wit
 datafile.py | 57 | Reading and writing the owner's own data files (tasks, follow-ups, Growth, schedule, focus, the Atlassian settings). IMP-112 item 6. | 
 deadlines.py | 139 | Suggested deadlines for undated tasks (MANTIS-IMP-041). | people, schedule, steps, tasks_store
 decisions.py | 146 | Decisions know what they rest on (MANTIS-IMP-080). | frontmatter, textcache
+diagramdraft.py | 420 | Draw a diagram DRAFT from one card (MANTIS-IMP-115): code gathers the evidence and checks structure and source links, Claude writes the content. | diagramrender, frontmatter
+diagramrender.py | 678 | Draw a validated diagram spec (flow, sequence or context) as Mermaid source and as an inline SVG (stdlib only, pure, deterministic). | 
 digesthealth.py | 132 | The digest-health report (IMP-109): is the knowledge staying cheap to read? | textcache
 docdate.py | 98 | When was the document written, not when did Mantis add it? (IMP-055) | 
 edit_common.py | 63 | Shared by build_site.py and apply_edits.py: what part of an output file the owner can edit. | 
@@ -254,4 +256,4 @@ pages/js/whats-new.js | 42 | whats-new: visits and What's new.
 
 ## Over budget (600 lines)
 
-app/app.css (678)
+diagramrender.py (678), app/app.css (678)

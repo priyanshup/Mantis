@@ -66,6 +66,12 @@ and recommend discovery rather than writing a build-ready spec.
    (`assets.py new <hash>`, opening that one image full size to write its cited description,
    then `entry.py add ast`). Draw a new diagram only when nothing fits, or the owner asks for a
    new one (for example a simpler version for executives).
+   **Diagram draft from one card** (`tools/diagramdraft.py`, no model call): `gather <card> --question "..."`
+   prints the evidence and a suggested kind (flow, sequence or context). You write a spec JSON in which each solid
+   box or line cites a source linked to the card; a proposal, assumption or unknown carries its basis and draws dashed;
+   a disputed element names the open conflict. `check <spec>` checks structure and source links only (a solid part must cite a digest linked to the card, a conflict must be open on it; it warns when a named actor or system is absent from the card). It does not check that a source supports the assertion, so you read each solid box against its source before the draft goes anywhere. `draft <spec>` saves
+   `mantis/outputs/prep/<card>-<kind>-diagram.md` with the SVG preview, editable Mermaid, sources and open questions.
+   It never overwrites an existing or approved file and changes no knowledge.
 4. **Self-check** (below), then run the `humanizer` skill (`docs/rules/WRITING_STYLE.md`), then
    `python tools/repeats.py <file>`: fix every repeat it lists.
 5. **Save** it where the site picks it up (table below), with the template's front matter
