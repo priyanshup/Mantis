@@ -24,7 +24,7 @@ def page_people(built):
                     f'<span class="pr-name">{esc(p["name"])}</span><span class="pr-sub">{esc(sub or "Role not recorded")}</span>'
                     f'<span class="pp-n nocopy" hidden></span><span class="pr-chev" aria-hidden="true"></span></button></li>')
     body = f"""<div class="page-h"><div><h1>People</h1><p class="lead">Everyone you work with. A row opens their open follow-ups, meetings and profile in a side panel.</p></div>
-<div class="toolbar"><input type="search" id="pp-filter" placeholder="Filter people…" aria-label="Filter people"></div></div>
+<div class="toolbar"><input type="search" id="pp-filter" placeholder="Filter people…" aria-label="Filter people"><button type="button" class="act" id="pp-open" aria-pressed="false">With open items</button><span class="muted" id="pp-count" role="status" aria-live="polite"></span></div></div>
 <script type="application/json" id="draft-data">{json.dumps(DRAFTS, ensure_ascii=False).replace("</", "<\\/")}</script>
 <ul class="people-grid">{"".join(rows) or '<li class="empty">No people yet. Add them to mantis/knowledge/people.md.</li>'}</ul>
 <div class="empty" id="pp-empty" role="status" hidden><p>No one matches that name or role.</p><button type="button" class="act" id="pp-clear">Clear the filter</button></div>"""

@@ -17,7 +17,13 @@ MODES = ("light", "dark")
 
 # (text token, background token, minimum ratio): the pairs people actually read. 4.5 is WCAG AA for body text.
 PAIRS = [("--ink", "--bg", 4.5), ("--ink", "--surface", 4.5), ("--ink-2", "--surface", 4.5), ("--muted", "--bg", 4.5), ("--muted", "--surface", 4.5),
-         ("--accent-text", "--surface", 4.5), ("--accent-text", "--bg", 4.5), ("--faint", "--surface", 3.0)]
+         ("--accent-text", "--surface", 4.5), ("--accent-text", "--bg", 4.5), ("--faint", "--surface", 3.0),
+         # layers added 2026-12: selected, menus and drawers (raised), the navigation, tables, forms, charts, disabled and focus
+         ("--ink", "--selected", 4.5), ("--accent-text", "--selected", 4.5), ("--ink", "--raised", 4.5), ("--muted", "--raised", 4.5), ("--accent-text", "--raised", 4.5),
+         ("--muted", "--nav-bg", 4.5), ("--accent-text", "--nav-bg", 4.5), ("--muted", "--top-bg", 4.5), ("--ink", "--table-head", 4.5), ("--muted", "--table-head", 4.5),
+         ("--accent-ink", "--accent", 4.5), ("--accent-ink", "--accent-hover", 4.5), ("--disabled-ink", "--disabled-bg", 3.0),
+         ("--ctl-line", "--surface", 3.0), ("--ctl-line", "--bg", 3.0), ("--accent", "--surface", 3.0), ("--accent", "--raised", 3.0), ("--accent", "--bg", 3.0),
+         ("--chart-1", "--surface", 3.0), ("--chart-2", "--surface", 3.0), ("--chart-3", "--surface", 3.0), ("--chart-4", "--surface", 3.0)]
 
 
 def load():

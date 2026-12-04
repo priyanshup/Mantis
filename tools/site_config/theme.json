@@ -63,8 +63,7 @@
   "--go-c": "#14966b",
   "--go-d": "#0a6a4b",
   "--go-e": "#6fe3b4",
-  "--go-shadow": "#064e37",
-  "--table-line": "#c1c7d0"
+  "--go-shadow": "#064e37"
  },
  "light": {
   "--bg": "#f4f5f7",
@@ -114,7 +113,7 @@
   "--tech-bg": "#e2e2ef",
   "--tech-edge": "#6a6ab0",
   "--ctl": "#ffffff",
-  "--ctl-line": "#8a929c",
+  "--ctl-line": "#838b95",
   "--key-edge": "#0a0a0a",
   "--t-system": "#0a64cc",
   "--t-person": "#8a3cc2",
@@ -138,7 +137,23 @@
   "--accent-deep": "#164d3c",
   "--selected": "#e8f1ed",
   "--night-ink": "#202124",
-  "--night-muted": "#46515c"
+  "--night-muted": "#46515c",
+  "--nav-bg": "#f8f9fb",
+  "--top-bg": "#ffffff",
+  "--hover": "rgba(32,33,36,.05)",
+  "--pressed": "rgba(32,33,36,.10)",
+  "--disabled-ink": "#6b747e",
+  "--disabled-bg": "#eef0f3",
+  "--disabled-line": "#cdd2d8",
+  "--table-head": "#f1f3f5",
+  "--table-line": "#c1c7d0",
+  "--chart-1": "#206a53",
+  "--chart-2": "#2c5a8a",
+  "--chart-3": "#8a5a00",
+  "--chart-4": "#5b3a8a",
+  "--chart-grid": "#d3d8de",
+  "--chart-track": "#dfe3e8",
+  "--scrim": "rgba(20,24,30,.35)"
  },
  "dark": {
   "--bg": "#0c1015",
@@ -212,7 +227,23 @@
   "--accent-deep": "#35a97f",
   "--selected": "#173328",
   "--night-ink": "#f0f2f4",
-  "--night-muted": "#a9b2bc"
+  "--night-muted": "#a9b2bc",
+  "--nav-bg": "#0f141a",
+  "--top-bg": "#141a21",
+  "--hover": "rgba(255,255,255,.06)",
+  "--pressed": "rgba(255,255,255,.11)",
+  "--disabled-ink": "#7b8591",
+  "--disabled-bg": "#12171d",
+  "--disabled-line": "#333c47",
+  "--table-head": "#1b222b",
+  "--table-line": "#38424e",
+  "--chart-1": "#4cc79a",
+  "--chart-2": "#8ab8e6",
+  "--chart-3": "#e9b65a",
+  "--chart-4": "#c8b2ec",
+  "--chart-grid": "#2f3843",
+  "--chart-track": "#2c3541",
+  "--scrim": "rgba(0,0,0,.55)"
  },
  "aliases": {
   "--font-display": "var(--display)",

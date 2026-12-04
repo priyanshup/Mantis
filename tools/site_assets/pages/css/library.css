@@ -48,3 +48,6 @@
 /*@2145*/ .lib-t::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: var(--sp-2); border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: translateY(-2px) rotate(45deg); }
 /*@2146*/ .lib-row[open] .lib-t::after { transform: translateY(1px) rotate(-135deg); }
 /*@2144*/ @media (prefers-reduced-motion: no-preference) { .lib-fbody { animation: lib-in .16s var(--ease-out); } @keyframes lib-in { from { opacity: 0; transform: translateY(-4px); } } }
+
+/* ---- section counts: quiet, tabular, in the interface font ---- */
+.lib-h .lib-n { font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: var(--sp-2); }

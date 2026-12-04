@@ -55,7 +55,7 @@ def page_library(items, built):
     internal = [it for it in items if it["kind"] not in DELIVERABLE]
 
     def grp(cat, head, hint, rows):
-        return (f'<section class="lib-grp" data-cat="{cat}"><h2 class="lib-h">{head}</h2><p class="muted small">{hint}</p>'
+        return (f'<section class="lib-grp" data-cat="{cat}"><h2 class="lib-h">{head} <span class="lib-n">{len(rows)}</span></h2><p class="muted small">{hint}</p>'
                 f'<div class="lib-rows">{"".join(doc_row(it, behind) for it in rows)}</div></section>') if rows else ""
     docs = (grp("deliverable", "Company deliverables", "Pages, epics and stories written to be reused in Confluence and Jira.", deliver)
             + grp("internal", "Mantis documentation", "Internal notes kept in Mantis; not company deliverables.", internal)) or '<p class="empty">Nothing written yet.</p>'

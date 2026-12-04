@@ -58,7 +58,7 @@ frontmatter.py | 37 | The one front-matter reader for Mantis files (MANTIS-IMP-0
 glossary.py | 82 | Look up glossary terms instead of reading the whole glossary (IMP-100). | local_config
 graph.py | 103 | Query the Mantis entity graph (built by build_map.py into map/entities.json). | 
 growth.py | 436 | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | datafile, people, steps, tasks_store
-guard.py | 215 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
+guard.py | 218 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
 guard_browser.py | 144 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
 healthstate.py | 149 | Health history: what is wrong now, what stopped being wrong, what could not be checked. Stdlib only. | textcache
 inbox_outcomes.py | 342 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
@@ -72,7 +72,7 @@ layout.py | 88 | The layout: site_config/layout.json -> window.APP_LAYOUT, plus 
 leakcheck.py | 109 | Check that files bound for the public engine repo carry no knowledge (MANTIS-IMP-036). | noconsole
 learn.py | 314 | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. Stdlib only. | 
 local_config.py | 39 | Read this instance's local settings (mantis/config/settings.json). Never committed (MANTIS-IMP-036). | 
-maintain.py | 401 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, cards, citations, classify, corefresh, digesthealth
+maintain.py | 403 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, cards, citations, classify, corefresh, digesthealth
 meetingnotes.py | 205 | Recurring-meeting notes without a full source and digest each time (IMP-105). | brief, noconsole, schedule
 mishear.py | 56 | Mishearings: words speech-to-text gets wrong (MANTIS-IMP-051). Stdlib only. | 
 noconsole.py | 54 | No console windows from background work (Windows). | 
@@ -109,7 +109,7 @@ tasks.py | 164 | Add to or read the owner's task list from the command line (Cla
 tasks_store.py | 273 | The owner's task list (MANTIS-IMP-018): storage, validation and the daily rollover. | datafile
 tempcheck.py | 101 | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | noconsole
 textcache.py | 97 | Cached file reads for the rebuild (MANTIS-IMP-016). Stdlib only. | 
-theme.py | 98 | The theme: site_config/theme.json -> assets/tokens.css, plus checks (stdlib only; MANTIS-IMP-107). | 
+theme.py | 104 | The theme: site_config/theme.json -> assets/tokens.css, plus checks (stdlib only; MANTIS-IMP-107). | 
 thinking.py | 173 | How Mantis thinks: one read-only Health section that answers five questions from files that already exist. | backup, corefresh, evaluate, focus_rank, jobs, local_config, skillscan, vault
 toollist.py | 103 | Write tools/README.md, the one list of tools, from each tool's own first help line (MANTIS-IMP-062). | 
 topicmap.py | 65 | The file-to-topic map (IMP-109): for every feature and topic card, which files hold its knowledge and what each costs to read. | textcache
@@ -165,7 +165,7 @@ atlassian/ticketsuggest.py | 93 | Which card should the tickets no card owns go 
 file | lines | purpose
 ---|---|---
 app/agenda-calendar.js | 15 | v9: rest-of-the-week agenda, calendar with meeting and due dots, type-to-filter pickers
-app/app.css | 678 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
+app/app.css | 673 | The app's styles. Colours, type, radii and motion come from tokens.css (site_config/theme.json); nothing here may define a colour.
 app/behaviour-agenda.js | 17 | v9 behaviour
 app/behaviour-controls.js | 32 | v8 controls behaviour
 app/behaviour-core.js | 75 | behaviour: motion, toasts, delegated clicks, drawers, search
@@ -189,7 +189,7 @@ app/feature-reader.js | 66 | feature.js (2026-11-11): a feature's page, from the
 app/group-ranking.js | 20 | v15: a group ranks by its most urgent task; the order is recomputed when priorities change, not when tasks are ticked off
 app/groups-refill.js | 26 | v14: groups that refill from "more", expanded groups, and a plain "nothing left" state
 app/live-data.js | 181 | live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE (the live end
-app/motion-delight.js | 16 | motion-delight.js: the tab underline and a few small things. Transform and opacity only; durations come from the motion tokens.
+app/motion-delight.js | 19 | motion-delight.js: the tab underline and a few small things. Transform and opacity only; durations come from the motion tokens.
 app/motion-indicators-peek.js | 55 | motion-indicators-peek.js: the tab underline, rows that move to their new place, meeting previews, a drawer that can be pulled away, back to
 app/platform.js | 132 | platform.js: what every feature builds on. A feature never fetches, builds a dialog or binds a click by itself. Api requests that fail with 
 app/save-live.js | 141 | post.js (2026-11-11): after all of the mock's scripts. Saves what you change through the live APIs, and sends People, Library and the theme 
@@ -205,13 +205,13 @@ app/ui.js | 40 | ui.js: the small component library and the layout engine. Load 
 app/week-view.js | 21 | v10: full week view, plain copy, sources on topics
 app/widgets-features.js | 14 | widgets-features.js: the widgets on Features (the list) and on a feature's page, and both screens. layout.json decides where each one sits.
 app/widgets-growth.js | 12 | widgets-growth.js: the widgets on Growth, and the screen. layout.json decides where each one sits.
-app/widgets-meetings-questions.js | 45 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
+app/widgets-meetings-questions.js | 46 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
 app/widgets-sources.js | 22 | widgets-sources.js: the widgets on Sources, and the screen. layout.json decides where each one sits.
 app/widgets-today.js | 97 | widgets-today.js: the widgets on Today and the Tasks screen. Each returns what goes inside its card; layout.json decides where it sits. Toda
-app/work.css | 158 | work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css. Rules here us
-chrome.css | 193 | chrome.css: the shared surface and control layer of the app and every content page (loaded last). Design 05 (2026-12-02): quiet neutral surf
-header.css | 112 | header.css: the shared shell of the app and the content pages (tools/site_chrome.py writes the markup). Design 05, 2026-12-02. Wide screens:
-nav.js | 40 | nav.js: shared by the app and the content pages. 1. The navigation can collapse to an icon rail. The choice is remembered in this browser (l
+app/work.css | 199 | work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css. Rules here us
+chrome.css | 197 | chrome.css: the shared surface and control layer of the app and every content page (loaded last). Design 05 (2026-12-02): quiet neutral surf
+header.css | 116 | header.css: the shared shell of the app and the content pages (tools/site_chrome.py writes the markup). Design 05, 2026-12-02. Wide screens:
+nav.js | 49 | nav.js: shared by the app and the content pages. 1. The navigation can collapse to an icon rail. The choice is remembered in this browser (l
 pages/css/base.css | 20 | base.css: fonts, keyframes and other at-rules every page needs. Every rule starts with /*@n
 pages/css/changes.css | 41 | changes.css: rules used only by: changes. Every rule starts with /*@n
 pages/css/common.css | 506 | common.css: rules every content page uses. Every rule starts with /*@n
@@ -220,8 +220,8 @@ pages/css/document-feature.css | 32 | document-feature.css: rules used only by: 
 pages/css/feature-topic.css | 52 | feature-topic.css: rules used only by: feature, topic. Every rule starts with /*@n
 pages/css/feature.css | 38 | feature.css: rules used only by: feature. Every rule starts with /*@n
 pages/css/library-people-work.css | 13 | library-people-work.css: rules used only by: library, people, work. Every rule starts with /*@n
-pages/css/library.css | 51 | library.css: rules used only by: library. Every rule starts with /*@n
-pages/css/people.css | 18 | people.css: rules used only by: people. Every rule starts with /*@n
+pages/css/library.css | 54 | library.css: rules used only by: library. Every rule starts with /*@n
+pages/css/people.css | 24 | people.css: rules used only by: people. Every rule starts with /*@n
 pages/css/person-panel.css | 36 | person-panel.css: the side panel's person detail, on every content page (the panel and its follow-up rows come from drawer.js and people-fol
 pages/css/reserve.css | 165 | reserve.css: rules for classes no page of the current data writes; kept for data-dependent output (unusedcss.py prunes what is truly dead). 
 pages/css/topic.css | 11 | topic.css: rules used only by: topic. Every rule starts with /*@n
@@ -237,14 +237,14 @@ pages/js/drafts.js | 37 | drafts: Draft a message to whoever can answer.
 pages/js/drawer.js | 111 | drawer: the People and Library side panel.
 pages/js/editor.js | 188 | editor: edit pages, epics and stories; rich text in, Markdown out.
 pages/js/jobs.js | 122 | jobs: buttons that run background jobs.
-pages/js/library-chips.js | 45 | library-chips: the Library page's view switch (Documents, Diagrams, Decisions), search and independent filters.
+pages/js/library-chips.js | 49 | library-chips: the Library page's view switch (Documents, Diagrams, Decisions), search and independent filters.
 pages/js/menus.js | 26 | menus: details.pop menus close on an outside click or Esc.
 pages/js/palette.js | 93 | palette: search or ask over any page (Ctrl K).
 pages/js/people-brief.js | 39 | people-brief: the brief and handover links shown under a person, and the viewer that opens one.
 pages/js/people-data.js | 8 | people-data: what the drawer and the palette take from the people modules, in one place.
 pages/js/people-follow.js | 48 | people-follow: follow-up rows with one Actions menu, and the People page's open counts.
 pages/js/people-live.js | 26 | people-live: the live data behind People, follow-ups and briefs (GET /api/extra), and the one way to change it.
-pages/js/people-page.js | 16 | people-page: the People directory's filter, its empty state and the jump to a person from a link.
+pages/js/people-page.js | 24 | people-page: the People directory's filter, its empty state and the jump to a person from a link.
 pages/js/person-card.js | 14 | person-card: a person's card stays short.
 pages/js/reload.js | 15 | reload: live reload when served.
 pages/js/scroll-lock.js | 10 | scroll-lock: lock scrolling while the search or shortcuts sheet is open.
@@ -257,4 +257,4 @@ pages/js/whats-new.js | 42 | whats-new: visits and What's new.
 
 ## Over budget (600 lines)
 
-diagramrender.py (678), app/app.css (678)
+diagramrender.py (678), app/app.css (673)

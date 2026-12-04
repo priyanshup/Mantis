@@ -142,12 +142,12 @@ def health_groups_json():
             uncited.append(full)
             continue
         head = re.split(r"(?<=[.!?])\s|;\s| Run | python | Check the card", full)[0].strip(" .")
-        row = {"area": it.get("area", ""), "text": _plain(head, 150) + ".", "detail": full}
+        row = {"area": it.get("area", ""), "text": _plain(head, 150) + ".", "detail": full, "state": it.get("state", "")}
         if review and re.match(r"[\w./#?=&%-]+$", str(it.get("link", ""))):
             row["link"] = it["link"]   # site-relative only
         out["needs" if review else HEALTH_GROUP.get(it.get("area", ""), "quality")].append(row)
     if uncited:
-        out["quality"].append({"area": "Cards", "text": f"{len(uncited)} cards list sources they never cite.", "detail": " | ".join(uncited)})
+        out["quality"].append({"area": "Cards", "text": f"{len(uncited)} cards list sources they never cite.", "detail": " | ".join(uncited), "state": "info"})
     return [{"group": g, "items": out[g]} for g in ("needs", "quality", "system") if out[g]]
 
 

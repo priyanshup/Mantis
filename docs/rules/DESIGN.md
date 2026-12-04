@@ -57,6 +57,8 @@ at first, and make sure only one thing answers.
 20. **Every shortcut is on the sheet.** Press ? for the list. A new shortcut is added there in the same change.
 21. **Restrained clay (2026-12-01).** Surfaces are gently raised (`--clay-raise`), controls lighter (`--clay-raise-sm`), inputs and selected or pressed states inset (`--clay-press`), dialogs, panels and menus the strongest (`--clay-pop`). The tokens are in `theme.json`; the one layer that applies them is the bottom of `assets/chrome.css`. Primary is the accent button, secondary is raised, destructive is red text with an outline. Selected is pressed in and heavier, never colour alone. Long titles wrap; nothing is clipped. Still no card inside a card.
 
+22. **Layers and states (2026-12-04).** Page `--bg`, navigation `--nav-bg`, top bar `--top-bg`, cards `--surface`, and menus, dialogs, drawers and the search box `--raised` (the top layer, in both themes). Hover is `--hover`, pressed `--pressed`, selected `--selected`, disabled `--disabled-bg`/`--disabled-ink`/`--disabled-line`, tables `--table-head`/`--table-line`, charts `--chart-1..4`/`--chart-track`, the dark overlay `--scrim`. A screen reloaded or redrawn does not replay its entrance.
+
 ## Working on a screen
 
 Critique against these rules first and propose numbered changes; show a static mock beside the current

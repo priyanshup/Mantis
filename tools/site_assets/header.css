@@ -5,7 +5,7 @@
 body { min-width: 0; }
 
 /* ---- the top bar ---- */
-.top { position: sticky; top: 0; z-index: 20; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+.top { position: sticky; top: 0; z-index: 20; background: var(--top-bg); box-shadow: 0 1px 0 var(--line); }
 .top::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent) no-repeat; background-size: 30% 100%; background-position: 140% 0; opacity: 0; }
 .top.run::after { opacity: 1; animation: sweep 1.05s ease-in-out infinite; }   /* only while something is loading or running */
 .top-in { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: var(--top-h); display: flex; align-items: center; gap: 12px; }
@@ -16,7 +16,7 @@ body { min-width: 0; }
 .brand-top { display: none; }
 
 .find { display: flex; align-items: center; gap: 10px; flex: 0 1 380px; min-width: 0; height: 40px; padding: 0 8px 0 12px; border-radius: var(--r-sm); background: var(--ctl); box-shadow: inset 0 0 0 1px var(--ctl-line); color: var(--muted); border: 0; cursor: pointer; text-align: left; transition: background .12s; }
-.find:hover { background: var(--fill); color: var(--ink); }
+.find:hover { background: var(--hover); color: var(--ink); }
 .find-i svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; display: block; }
 .find-t { flex: 1; min-width: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .find kbd { font-family: var(--font); font-size: 12px; padding: 2px 7px; border-radius: var(--r-tag); background: var(--fill); color: var(--muted); }
@@ -26,10 +26,11 @@ body { min-width: 0; }
 
 .ic { position: relative; width: 40px; height: 40px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); border: 0; background: none; cursor: pointer; transition: background .12s, color .12s; list-style: none; }
 .ic::-webkit-details-marker { display: none; }
-.ic:hover, details[open] > .ic { background: var(--fill); color: var(--ink); }
+.ic:hover, details[open] > .ic { background: var(--hover); color: var(--ink); }
+.ic:active { background: var(--pressed); }
 .ic svg { stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; width: 19px; height: 19px; }
 /* Scoped to the header: a content page has its own small ".badge" (pages/css/common.css) that would otherwise turn this one into plain text. */
-.top .badge { position: absolute; min-width: 17px; height: 17px; padding: 0 4px; margin: 0; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; letter-spacing: normal; display: grid; place-items: center; top: 3px; right: 1px; }
+.top .badge { position: absolute; min-width: 18px; height: 18px; padding: 0 4px; margin: 0; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; letter-spacing: normal; display: grid; place-items: center; top: 1px; right: -2px; box-shadow: 0 0 0 2px var(--top-bg); }
 .top .badge[hidden] { display: none; }
 .kn { font-family: var(--font); font-size: 12px; color: var(--muted); padding: 2px 8px; border-radius: var(--r-xs); border: 1px solid var(--line); }
 
@@ -37,22 +38,25 @@ body { min-width: 0; }
 .util { position: relative; }
 .util::details-content { opacity: 0; transition: opacity var(--dur-1) var(--ease-exit), content-visibility var(--dur-1) allow-discrete; }
 .util[open]::details-content { opacity: 1; }   /* the settings menu fades out when it closes (browsers without ::details-content close it at once) */
-.utilmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 6px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--clay-pop); animation: menuin var(--dur-1) var(--ease-std); }
+.utilmenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 230px; padding: 6px; background: var(--raised); border-radius: var(--r-sm); box-shadow: var(--clay-pop); animation: menuin var(--dur-1) var(--ease-std); }
 .urow, .uitem { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 40px; padding: 0 10px; border: 0; background: none; border-radius: var(--r-xs); color: var(--ink); font: inherit; font-size: 14px; text-align: left; text-decoration: none; cursor: pointer; }
-.uitem:hover { background: var(--fill); }
+.uitem:hover { background: var(--hover); }
+.uitem:active { background: var(--pressed); }
+.uitem[aria-current="page"] { background: var(--selected); font-weight: 650; }
 
 /* ---- the navigation column (wide screens) ---- */
 .appnav { display: none; }
 /* Group headings are labels, not options: small, muted, tracked capitals with room above them, never hoverable. Destinations are larger, in full ink, with an icon. */
-.nl { margin: 0; padding: 16px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); cursor: default; user-select: none; }
+.nl { margin: 0; padding: 18px 10px 6px; font-size: 12px; font-weight: 650; letter-spacing: .01em; text-transform: none; color: var(--muted); cursor: default; user-select: none; }
 .ng:first-child .nl, .menu section:first-child .nl { padding-top: 4px; }
-.ng + .ng { margin-top: 10px; border-top: 1px solid var(--line); }
+.ng + .ng { margin-top: 8px; border-top: 1px solid var(--line); }
 .ng a, .menu a { display: flex; align-items: center; gap: 11px; text-decoration: none; color: var(--ink); }
-.ng a { position: relative; min-height: 38px; padding: 0 10px; margin: 2px 0; border-radius: var(--r-sm); font-size: 14.5px; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
+.ng a { position: relative; min-height: 40px; padding: 0 10px; margin: 2px 0; border-radius: var(--r-sm); font-size: 14.5px; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
 .ni { display: grid; place-items: center; flex: none; width: 20px; height: 20px; color: var(--muted); transition: color var(--dur-1) var(--ease-std); }
 .ni svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .nt { flex: 1; min-width: 0; }
-.ng a:hover, .menu a:hover { background: var(--fill); }
+.ng a:hover, .menu a:hover { background: var(--hover); }
+.ng a:active, .menu a:active { background: var(--pressed); }
 .ng a:hover .ni, .menu a:hover .ni { color: var(--ink); }
 .ng a:focus-visible, .menu a:focus-visible, .uitem:focus-visible, .urow:focus-visible, .navtoggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .ng a[aria-current="page"], .menu a.on, .menu a[aria-current="page"] { background: var(--selected); color: var(--ink); font-weight: 650; }
@@ -61,7 +65,7 @@ body { min-width: 0; }
 .ng a[aria-current="page"]::before, .menu a.on::before, .menu a[aria-current="page"]::before { transform: scaleY(1); }
 .n { font-family: var(--font); font-size: 12px; color: var(--muted); }
 .navtoggle { display: flex; align-items: center; gap: 11px; margin-top: auto; min-height: 38px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: none; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; transition: background-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std); }
-.navtoggle:hover { background: var(--fill); color: var(--ink); }
+.navtoggle:hover { background: var(--hover); color: var(--ink); }
 .navtoggle .nt { text-align: left; }
 .navtoggle svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .navtoggle svg + svg, .navtoggle[aria-pressed="true"] svg:first-of-type { display: none; }
@@ -69,7 +73,7 @@ body { min-width: 0; }
 
 @media (min-width: 960px) {
   body { padding-left: var(--appnav-w); }
-  .appnav { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 21; left: 0; top: 0; bottom: 0; width: var(--appnav-w); padding: 14px 12px; overflow-y: auto; background: var(--surface-2); box-shadow: 1px 0 0 var(--line); }
+  .appnav { display: flex; flex-direction: column; gap: 4px; position: fixed; z-index: 21; left: 0; top: 0; bottom: 0; width: var(--appnav-w); padding: 14px 12px; overflow-y: auto; background: var(--nav-bg); box-shadow: 1px 0 0 var(--line); }
   .appnav .brand { padding: 4px 8px 12px; }
   .burger, .menu { display: none !important; }
   /* collapsed: an icon rail. The labels stay in the page for screen readers and become tooltips. */
@@ -89,7 +93,7 @@ body { min-width: 0; }
 }
 
 /* ---- the narrow menu: the same groups, labelled ---- */
-.menu { position: fixed; left: 0; right: 0; top: var(--top-h); z-index: 19; max-height: calc(100dvh - var(--top-h)); overflow-y: auto; overscroll-behavior: contain; background: var(--surface-2); box-shadow: var(--clay-pop); padding: 4px 12px 16px; animation: menuin var(--dur-2) var(--ease-std); transition: opacity var(--dur-1) var(--ease-exit), display var(--dur-1) allow-discrete; }
+.menu { position: fixed; left: 0; right: 0; top: var(--top-h); z-index: 19; max-height: calc(100dvh - var(--top-h)); overflow-y: auto; overscroll-behavior: contain; background: var(--nav-bg); box-shadow: var(--clay-pop); padding: 4px 12px 16px; animation: menuin var(--dur-2) var(--ease-std); transition: opacity var(--dur-1) var(--ease-exit), display var(--dur-1) allow-discrete; }
 .menu[hidden] { display: none; opacity: 0; pointer-events: none; }   /* it fades out before it goes; focus has already moved back to the burger */
 .menu .nl { padding: 16px 10px 4px; }
 .menu a { position: relative; min-height: 44px; padding: 0 10px; border-radius: var(--r-sm); font-size: 16px; transition: background-color var(--dur-1) var(--ease-std); }

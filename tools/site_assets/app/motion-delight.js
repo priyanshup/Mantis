@@ -13,3 +13,6 @@ document.addEventListener("click",e=>{ const t=e.target; let b;
 setInterval(()=>updCd(),30000);
 /* 7. small things */
 { let s=false; addEventListener("scroll",()=>{ const n=s?scrollY>6:scrollY>28; if(n!==s){ s=n; $(".top").classList.toggle("scrolled",s); } },{passive:true}); }
+/* 5. no entrance replay: main.enter plays when the screen changes (a different hash), not when the same screen is drawn again (a filter, a refresh of the data). */
+{ let shownHash=null, done=0; const m=document.querySelector("main");
+  if(m) new MutationObserver(()=>{ if(!m.classList.contains("enter")) return; const h=location.hash||"#today"; if(shownHash===h) m.classList.remove("enter"); else { clearTimeout(done); done=setTimeout(()=>m.classList.remove("enter"),600); } shownHash=h; }).observe(m,{attributes:true,attributeFilter:["class"]}); }

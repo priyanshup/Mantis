@@ -121,13 +121,13 @@ def freshness_health(add, skipped, root=None):
         label = f.get("label") or f.get("item", "")
         msg = (f"{label} depends on {what}, which changed since it was last reviewed. {f.get('reason', '')} "
                f"Open {f.get('link', '')} and check it. When done: `python tools/freshness.py review {f.get('item', '')} no_change|updated`.")
-        add("todo", FRESH_AREA, " ".join(msg.split()), key=f["key"], link=f.get("link", ""))
+        add("todo", FRESH_AREA, " ".join(msg.split()), key=f["key"], link=f.get("link", ""), state="pending")
     if unassessed:
         add("info", FRESH_AREA, f"Freshness not assessed for {unassessed} tracked item(s): a baseline was recorded, so their present content is not confirmed current. "
-                                "`python tools/freshness.py review <item> no_change|updated` marks one reviewed.", key="freshness:baseline")
+                                "`python tools/freshness.py review <item> no_change|updated` marks one reviewed.", key="freshness:baseline", state="unverified")
     if gaps:
         add("info", FRESH_AREA, f"{len(gaps)} dependency gap(s) in freshness tracking. " + " ".join(gaps) +
-                                " Not every relationship is tracked. `python tools/freshness.py check` lists them.", key="freshness:gaps")
+                                " Not every relationship is tracked. `python tools/freshness.py check` lists them.", key="freshness:gaps", state="info")
 
 
 def report():
@@ -336,14 +336,14 @@ def report():
     try:   # the self-running safety net (tools/guard.py): failing or stale checks
         import guard
         for lvl, msg in guard.problems():
-            add("warn" if lvl == "warn" else "info", "Safety net", msg)
+            add("warn" if lvl == "warn" else "info", "Safety net", msg, state=("stale" if msg.startswith(guard.STALE_PREFIX) else "failed" if lvl == "warn" else "info"))
     except Exception as e:
         skipped("Safety net", f"Safety-net status skipped: {e}")
 
     try:   # skills the owner has not had scanned by SkillSpector, or that changed since (python tools/skillscan.py)
         import skillscan
         if not skillscan.installed():
-            add("warn", "Skills", "SkillSpector is not installed, so no skill can be checked. The install command is in tools/skillscan.py.")
+            add("warn", "Skills", "SkillSpector is not installed, so no skill can be checked. The install command is in tools/skillscan.py.", state="unverified")
             unverified_areas.add("Skills")   # no scan ran: earlier "not cleared" findings stay visible, not resolved
         else:
             bad = skillscan.problems()
@@ -353,6 +353,8 @@ def report():
     except Exception as e:
         skipped("Skills", f"Skill check skipped: {e}")
 
+    for i in items:   # presentation state for the site, additive: pending (the owner can act), failed, stale (an earlier result), unverified (not checked), info
+        i.setdefault("state", "info" if i["level"] == "info" else "pending")
     order = {"warn": 0, "todo": 1, "info": 2}
     items.sort(key=lambda i: order[i["level"]])
     MAP.mkdir(parents=True, exist_ok=True)

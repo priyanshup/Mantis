@@ -3,10 +3,11 @@ const DAY_NAME = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursd
 const meetFilter = () => ({ day: ST.mday || "All", q: (ST.mq || "").trim().toLowerCase() });
 const meetShown = (m) => { const f = meetFilter(); return (f.day === "All" || (f.day === "Prep" ? m.ag.length > 0 : m.d === f.day)) && (!f.q || `${m.n} ${m.why} ${(m.w || []).join(" ")}`.toLowerCase().includes(f.q)); };
 const meetRow = (m, i, cur) => `<button class="mrow" data-mi="${i}" aria-pressed="${i === cur}"><span class="dy">${m.d}</span><span class="tm">${m.t}</span><span class="nm">${esc(m.n)}<small>${m.w.length} ${m.w.length === 1 ? "person" : "people"}${m.ag.length ? " · " + m.ag.length + (m.ag.length === 1 ? " item" : " items") : " · no agenda recorded"}</small></span>${m.next ? '<span class="chip">Next</span>' : ""}${m.ag.length ? '<span class="pip"></span>' : ""}</button>`;
-function meetChips() {   // Mon to Fri are always there, so a day with no meeting is a choice that says so instead of a missing button
-  const f = meetFilter();
-  const chip = (d, n) => `<button type="button" class="chipf${n === 0 ? " none" : ""}" data-act="meeting-day" data-day="${d}" aria-pressed="${f.day === d}"${n === 0 ? ` aria-label="${DAY_NAME[d]}, no meetings"` : ""}>${d}</button>`;
-  return chip("All", -1) + `<button type="button" class="chipf" data-act="meeting-day" data-day="Prep" aria-pressed="${f.day === "Prep"}" title="Only meetings with something to raise">To raise</button>` + WEEK.map((d) => chip(d, MEET.filter((m) => m.d === d).length)).join("");
+function meetChips() {   // Mon to Fri are always there, so a day with no meeting is a choice that says so instead of a missing button; each option carries its count, which follows the search box
+  const f = meetFilter(), hit = (m) => !f.q || `${m.n} ${m.why} ${(m.w || []).join(" ")}`.toLowerCase().includes(f.q), pool = MEET.filter(hit);
+  const opt = (d, label, n, extra = "") => `<button type="button" class="${n === 0 ? "none" : ""}" data-act="meeting-day" data-day="${d}" aria-pressed="${f.day === d}"${extra}>${label}<span class="m">${n}</span></button>`;
+  return opt("All", "All", pool.length) + opt("Prep", "To raise", pool.filter((m) => m.ag.length > 0).length, ' title="Only meetings with something to raise"')
+    + WEEK.map((d) => { const n = pool.filter((m) => m.d === d).length; return opt(d, d, n, n === 0 ? ` aria-label="${DAY_NAME[d]}, ${f.q ? "no matching meetings" : "no meetings"}"` : ""); }).join("");
 }
 function meetListHtml(cur) {
   if (!MEET.length) return UI.empty("No regular meetings yet. Add one with New meeting.");
@@ -22,7 +23,7 @@ function meetListHtml(cur) {
     return `<div class="day-l cap ${d === TODAY_D ? "today" : "muted"}">${d} ${DATES[d].split(" ")[0]}</div>${ms.length ? ms.map(([m, i]) => meetRow(m, i, cur)).join("") : `<p class="muted u-note">No meetings.</p>`}`;
   }).join("");
 }
-UI.widget("meetings.filter", () => `<div class="mfilter" id="mfilter"><div class="mchips" id="mchips">${meetChips()}</div><input type="search" id="mq" class="mq" placeholder="Search meetings" aria-label="Search meetings" value="${esc(ST.mq || "")}"></div>`);
+UI.widget("meetings.filter", () => `<div class="mfilter" id="mfilter"><div class="mchips seg" id="mchips" role="group" aria-label="Meetings to show">${meetChips()}</div><input type="search" id="mq" class="mq" placeholder="Search meetings" aria-label="Search meetings" value="${esc(ST.mq || "")}"></div>`);
 UI.widget("meetings.list", ({ cur }) => meetListHtml(cur));
 UI.widget("meetings.detail", ({ cur }) => (MEET[cur] ? meetDetail(cur) : UI.empty("No meeting is open. Pick one, or add the first with New meeting.")));
 

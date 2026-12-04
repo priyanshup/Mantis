@@ -18,7 +18,11 @@ Mantis.define("library-chips", ["core"], (m_core) => {
     const hit = (el) => el.dataset.q.includes(st.q) && act.every((k) => (k === "rev" ? el.dataset.rev === st.rev : el.dataset[k] === st[k]));
     let shown = 0;
     $$(`[data-view="${st.view}"][data-q]`).forEach((el) => { const ok = hit(el); el.hidden = !ok; if (ok) shown++; });
-    $$(".lib-grp").forEach((g) => (g.hidden = st.view !== "documents" || !$$(".lib-row:not([hidden])", g).length));
+    $$(".lib-grp").forEach((g) => {
+      const on = $$(".lib-row:not([hidden])", g).length, total = $$(".lib-row", g).length, c = $(".lib-n", g);
+      g.hidden = st.view !== "documents" || !on;
+      if (c) c.textContent = on === total ? String(total) : `${on} of ${total}`;   // the count follows the search and filters; a narrowed list says out of how many
+    });
     const n = act.length; count.hidden = !n; count.textContent = n ? ` (${n})` : "";
     const any = !!(st.q || n);
     empty.hidden = shown > 0 || !$$(`[data-view="${st.view}"][data-q]`).length; clear.hidden = !any || !empty.hidden;   // the empty state carries its own clear button

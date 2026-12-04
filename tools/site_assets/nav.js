@@ -18,6 +18,10 @@
   });
   paintNav();
 
+  /* System health lives in the settings menu, not the navigation: mark it as the current page while it is shown (app screen "#health"). */
+  const health = document.getElementById("u-health");
+  if (health && !root.dataset.kind) { const markHealth = () => { if (location.hash === "#health") health.setAttribute("aria-current", "page"); else health.removeAttribute("aria-current"); }; addEventListener("hashchange", markHealth); markHealth(); }
+
   const sys = matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => (root.dataset.theme || (sys.matches ? "dark" : "light")) === "dark";
   const paintTheme = () => document.querySelectorAll(".th").forEach((b) => { const label = `Switch to ${isDark() ? "light" : "dark"} theme`; b.setAttribute("aria-label", label); b.title = label; });
@@ -29,6 +33,11 @@
         sources the app starts from (read-only GETs): files waiting for the next pull (api/pull-brief, pending.files) plus answers waiting
         (api/answers/pending). It stays hidden until both are known, and while the count is 0. Where the server is not running it stays hidden. */
   const badge = document.getElementById("ibadge");
+  /* The Inbox link says how many are waiting, to a screen reader as well: the same on the app and on every content page. */
+  if (badge) {
+    const link = badge.closest("a"), say = () => { const n = badge.hidden ? "" : badge.textContent.trim(); if (link) link.setAttribute("aria-label", n && n !== "0" ? `Inbox, ${n} waiting` : "Inbox"); };
+    new MutationObserver(say).observe(badge, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden"] }); say();
+  }
   if (badge && root.dataset.kind) {
     const get = (u) => fetch((root.dataset.base || "") + u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
     Promise.all([get("api/pull-brief"), get("api/answers/pending")]).then(([brief, ans]) => {

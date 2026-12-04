@@ -168,6 +168,9 @@ def due_full(hours=24):
     return not last or (datetime.now() - datetime.fromisoformat(last)).total_seconds() > hours * 3600
 
 
+STALE_PREFIX = "Earlier result, may no longer apply: "   # an older failing run is history until it is run again; maintain.py marks such an item state "stale"
+
+
 def problems():
     """For Health and session start: [(level, message)]. A failing run is a warning; no recent full run is a note."""
     state, out = load(), []
@@ -175,7 +178,7 @@ def problems():
     for level in ("quick", "full"):
         r = state.get(level)
         if r and r.get("failed"):   # the newest run is the current result; an older failing run is history until it is run again
-            when = "Current: " if r["ran_at"] == newest else "Earlier result, may no longer apply: "
+            when = "Current: " if r["ran_at"] == newest else STALE_PREFIX
             out.append(("warn", f"{when}{level} checks failed on {r['ran_at'][:16]}: " + "; ".join(f"{c['name']} ({c['detail'][:90]})" for c in r["checks"] if c["ok"] is False)[:420]
                         + ". Run python tools/guard.py " + level + " to see it."))
     last = state.get("full", {}).get("ran_at")

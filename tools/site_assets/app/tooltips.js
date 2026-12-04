@@ -17,7 +17,7 @@
   };
   const hide = () => { clearTimeout(timer); clearInterval(watch); if (cur) lastHide = Date.now(); cur = null; if (tip) tip.classList.remove("on"); };
   const show = (el) => {
-    const s = textOf(el); if (!s || !el.isConnected || !el.matches(":hover")) return;
+    const s = textOf(el); if (!s || !el.isConnected || !(el.matches(":hover") || el.matches(":focus-visible")) || (el.tagName === "SUMMARY" && el.parentElement.open)) return;   // an open menu's own button needs no tip over its menu
     if (el.hasAttribute("title")) { el.dataset.tip = el.getAttribute("title"); el.removeAttribute("title"); }
     cur = el; const d = box(); d.textContent = s; d.classList.remove("on"); d.style.left = "0px"; d.style.top = "0px";
     const r = el.getBoundingClientRect(), w = d.offsetWidth, h = d.offsetHeight;

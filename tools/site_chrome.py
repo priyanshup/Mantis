@@ -21,7 +21,7 @@ def head_links(base="", fonts=FONTS):
     pre = "".join(f'<link rel="preload" href="{base}assets/fonts/{f}.woff2" as="font" type="font/woff2" crossorigin>' for f in fonts)
     return (f'<meta name="theme-color" content="{light}" media="(prefers-color-scheme: light)"><meta name="theme-color" content="{dark}" media="(prefers-color-scheme: dark)">'
             f'<link rel="icon" type="image/svg+xml" href="{base}assets/mark.svg?v=4"><link rel="icon" type="image/png" sizes="192x192" href="{base}assets/mark.png?v=4"><link rel="apple-touch-icon" href="{base}assets/mark.png?v=4">'
-            '<script>try{var m=localStorage.getItem("mantis-theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;if(localStorage.getItem("mantis-nav")==="collapsed")document.documentElement.dataset.nav="collapsed"}catch(e){}</script>' + pre)
+            '<script>try{var m=localStorage.getItem("mantis-theme");if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;if(localStorage.getItem("mantis-nav")==="collapsed")document.documentElement.dataset.nav="collapsed"}catch(e){}try{var n=performance.getEntriesByType("navigation")[0];if(n&&n.type!=="navigate")document.documentElement.dataset.still="1"}catch(e){}</script>' + pre)
 
 
 def stylesheets(base, page_css, header=True):

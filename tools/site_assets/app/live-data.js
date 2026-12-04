@@ -122,7 +122,7 @@ window.rebuildLive = function () {
   const fetchedN = PS ? (PS.fetched.jira || 0) + (PS.fetched.confluence || 0) : 0;
   /* Tickets no card owns: this page has no control to map them (the full pull in chat suggests a card for each), so it says so and offers the chat command instead of pointing at a control that is not here. */
   const loose = (n) => /belong to no card|no card owns/i.test(n);
-  const attnOf = (arr) => arr.length ? `<ul class="rows">${arr.map((n) => loose(n) ? `<li class="attn"><span class="t">${esc(n.replace(/:?\s*map them to a card or skip them on Sources\.?$/i, "."))}<small>Not digested. Mapping them to a card is done in the full pull in chat, not on this page.</small></span><button class="link" data-act="pull-copy-chat">Copy chat command</button></li>` : `<li class="attn"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "";
+  const attnOf = (arr) => arr.length ? `<ul class="rows">${arr.map((n) => loose(n) ? `<li class="attn"><span class="t">${esc(n.replace(/:?\s*map them to a card or skip them on Sources\.?$/i, "."))}<small>Not digested. Mapping them to a card is done in the full pull in chat, not on this page.</small></span><button class="link" data-act="pull-copy-chat">Copy chat command</button></li>` : `<li class="${/so say if you want|behind their cards/i.test(n) ? "note" : "attn"}"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "";
   LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2></div>`
     + `<ol class="pstep" aria-label="Pull steps">${steps}</ol>`
     + `<p class="pstate ${phase.startsWith("fetch_") ? "bad" : phase === "attention" || phase === "in_progress" ? "attn" : ""}" role="status"><b>${PHASE[phase][0]}</b><span class="muted">${PHASE[phase][1]}</span></p>`
@@ -141,7 +141,7 @@ window.rebuildLive = function () {
   const HG = { needs: "Needs you", quality: "Data quality", system: "System maintenance" }, groupsH = S0.health_groups || [], nHealth = groupsH.length ? groupsH.reduce((n, g) => n + g.items.length, 0) : health.length;
   LV.nHealth = nHealth;
   LV.healthHtml = nHealth ? `<div class="hist rise" style="--i:3"><button class="gh hh" data-hh><span class="pulse"></span><span class="nm">${plural(nHealth, "thing needs", "things need")} a look</span>${CHEV}</button><div class="acc"><div class="in">`
-    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}${h.link ? ` <a href="${esc(h.link)}">Open</a>` : ""}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
+    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li${h.state ? ` class="h-${esc(h.state)}"` : ""}><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}${h.link ? ` <a href="${esc(h.link)}">Open</a>` : ""}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
     + `</div></div></div>` : "";
 
   // ---- growth ----
