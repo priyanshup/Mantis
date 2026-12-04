@@ -32,7 +32,7 @@ classify.py | 208 | Classify a new document against the corpus before ingest (MA
 codemap.py | 82 | Write docs/system/CODEMAP.md: every tool and front-end file with its one-line purpose, size and neighbours (stdlib only). | 
 consolidate.py | 159 | Consolidation proposals and safe archiving of digests (IMP-109). Nothing is ever deleted: originals move to mantis/03_archive and each move is logged. | classify, digesthealth, textcache
 context.py | 232 | Where do things stand on a subject? A few hundred tokens instead of the card and its digests (IMP-109). | cardkeys
-contradictions.py | 152 | Contradiction check (MANTIS-IMP-047): what to compare when a source arrives or a summary is refreshed. | classify
+contradictions.py | 153 | Contradiction check (MANTIS-IMP-047): what to compare when a source arrives or a summary is refreshed. | classify
 corefresh.py | 246 | Core files stay current (improvement plan, IMP-121 step 5). Stdlib only. | 
 csskit.py | 79 | A small CSS walker (stdlib only): list a stylesheet's rules with their positions, and rewrite it keeping only the rules a test keeps. | 
 datafile.py | 57 | Reading and writing the owner's own data files (tasks, follow-ups, Growth, schedule, focus, the Atlassian settings). IMP-112 item 6. | 
@@ -42,9 +42,10 @@ digesthealth.py | 132 | The digest-health report (IMP-109): is the knowledge sta
 docdate.py | 98 | When was the document written, not when did Mantis add it? (IMP-055) | 
 edit_common.py | 63 | Shared by build_site.py and apply_edits.py: what part of an output file the owner can edit. | 
 entities.py | 126 | Batch changes to the entity register in one call (MANTIS-IMP-057). Stdlib only. | 
-entry.py | 426 | Read and write Mantis registers: one file per entry (stdlib only). | answered, textcache
+entry.py | 427 | Read and write Mantis registers: one file per entry (stdlib only). | answered, textcache
 estimates.py | 155 | Import the team's estimation sheet onto the roadmap cards (MANTIS-IMP-053). | build_site, local_config
 evaluate.py | 563 | Evaluation set: does Mantis still get known cases right? (MANTIS-IMP-077) | ask, classify, contradictions, support
+export.py | 469 | Turn a finished Mantis Markdown page into an editable Word file or slide deck, locally. No network, no AI, no skill. | noconsole
 extra.py | 209 | Live data for the Today and People pages: follow-ups, suggested deadlines, meetings, away, briefs. | brief, deadlines, focus_rank, followups, people, schedule, steps, tasks_store
 extract.py | 182 | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | mishear
 focus_rank.py | 248 | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Stdlib only. Read-only: it changes no task and no list. | 
@@ -71,7 +72,7 @@ meetingnotes.py | 205 | Recurring-meeting notes without a full source and digest
 mishear.py | 56 | Mishearings: words speech-to-text gets wrong (MANTIS-IMP-051). Stdlib only. | 
 noconsole.py | 54 | No console windows from background work (Windows). | 
 pagecheck.py | 88 | Static checks for the packages tools/pagebuild/ (page builders), tools/webserver/ (the site server) and tools/pullkit/ (the pull), run by selftest.py. | 
-peek.py | 97 | Read a digest in two tiers: the short form (title, confidence, open items and Summary), then one section at a time. | 
+peek.py | 98 | Read a digest in two tiers: the short form (title, confidence, open items and Summary), then one section at a time. | 
 people.py | 103 | People the owner works with (MANTIS-IMP-022), read from mantis/knowledge/people.md. | local_config
 peopleview.py | 32 | The people command line: list everyone, or show one person with their follow-ups (the part of tools/people.py that needs tools/followups.py). | followups, people
 pilot.py | 440 | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? Stdlib only. | ask, support
@@ -94,7 +95,7 @@ site_shell.py | 41 | The shell of the content pages (feature, topic, people, lib
 sitecache.py | 143 | Incremental site build (Phase 3, task 1). Stdlib only. | 
 skill_suggest.py | 198 | When to suggest a drafting skill: one line each, shown at most once a day, easy to dismiss, never run (docs/rules/workflow/drafting.md). | frontmatter, schedule
 skills.py | 214 | The skills Mantis relies on: one manifest, one command to restore them on a new machine (stdlib only). | 
-skillscan.py | 197 | Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12). | noconsole
+skillscan.py | 270 | Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12). | noconsole
 snapshots.py | 169 | Structure snapshots of the built pages: a change to markup shows up as a diff the owner can accept (IMP-112 item 1). | noconsole
 steps.py | 108 | Next steps on cards (MANTIS-IMP-023): read the "## Next steps" table from every card's curated part. | people, textcache
 stylelint.py | 125 | Style lint: keeps colour, type and layout in the theme, not in widgets (stdlib only; MANTIS-IMP-107). | csskit, theme

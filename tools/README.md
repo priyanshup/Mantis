@@ -34,6 +34,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `tasks.py` | Add to or read the owner's task list from the command line (Claude uses this on request). | standard library |
 | `followups.py` | Follow-ups per person: topics to raise with someone, or things waiting on them. | standard library |
 | `brief.py` | Meeting briefs: "I'm meeting Sam now, what should I discuss?" | standard library |
+| `export.py` | Turn a finished Mantis Markdown page into an editable Word file or slide deck, locally. No network, no AI, no skill. | python-docx, python-pptx |
 | `away.py` | Away planner and handover. | standard library |
 | `schedule.py` | The owner's recurring meetings and away periods. | standard library |
 | `deadlines.py` | Suggested deadlines for undated tasks. | standard library |
@@ -47,7 +48,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 
 | Tool | What it does | Needs |
 |---|---|---|
-| `extract.py` | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | markdownify, pypdf, python-docx |
+| `extract.py` | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | markdownify, pypdf, python-docx, python-pptx |
 | `mishear.py` | Mishearings: words speech-to-text gets wrong. | standard library |
 | `classify.py` | Classify a new document against the corpus before ingest. | standard library |
 | `entry.py` | Read and write Mantis registers: one file per entry. | standard library |

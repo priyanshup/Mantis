@@ -93,4 +93,5 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a name like Slowik with a stroke must not crash a lookup on a Windows console
     sys.exit(main(sys.argv[1:]))

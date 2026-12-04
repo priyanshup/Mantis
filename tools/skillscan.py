@@ -20,7 +20,7 @@ The pinned commit is release v2.13.4. Change PIN only after reading the new rele
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import noconsole; noconsole.install()   # no console windows from background work (tools/noconsole.py)
-import hashlib, json, os, subprocess, tempfile
+import hashlib, json, os, subprocess, tempfile, time
 from datetime import datetime
 from pathlib import Path
 
@@ -70,10 +70,78 @@ def load():
 
 
 def save(state):
+    """Write the whole record atomically: a tmp file private to this process, then os.replace. Callers that read-modify-write use update()."""
     STATE_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, STATE)
+    tmp = STATE.with_name(f"{STATE.name}.{os.getpid()}.tmp")
+    try:
+        tmp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
+        for attempt in range(20):   # Windows refuses a replace for a moment while a reader (guard, the site, a virus scanner) has the target open
+            try:
+                os.replace(tmp, STATE)
+                break
+            except PermissionError:
+                if attempt == 19:
+                    raise
+                time.sleep(0.05)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+class locked:
+    """Cross-process lock on the record: an operating-system lock on a small file. The system drops it the moment the holder exits or crashes, so a live holder's lock is never broken and a dead one's never lingers. The file is never deleted and its age means nothing."""
+    WAIT = 30
+
+    @staticmethod
+    def _try(fd):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except OSError:
+            return False
+
+    @staticmethod
+    def _release(fd):
+        if os.name == "nt":
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_UN)
+
+    def __enter__(self):
+        STATE_DIR.mkdir(parents=True, exist_ok=True)
+        self.path = STATE.with_name(STATE.name + ".lock")
+        self.fd = os.open(self.path, os.O_CREAT | os.O_RDWR)
+        deadline = time.time() + self.WAIT
+        while not self._try(self.fd):
+            if time.time() > deadline:
+                os.close(self.fd)
+                raise TimeoutError(f"{self.path} is held by another skillscan run")
+            time.sleep(0.05)
+        return self
+
+    def __exit__(self, *exc):
+        try:
+            self._release(self.fd)
+        finally:
+            os.close(self.fd)
+
+
+def update(change):
+    """Reload the record under the lock, let change(state) edit it, save. Only the edited entries change, so a long scan cannot overwrite an acceptance made meanwhile."""
+    with locked():
+        state = load()
+        out = change(state)
+        save(state)
+        return out
 
 
 def installed():
@@ -135,18 +203,20 @@ def carried_acceptance(old, fp, verdict):
 def run(names=None, everything=False):
     if not installed():
         sys.exit(f"SkillSpector is not installed. Run:\n  uv tool install --python 3.13 \"git+https://github.com/NVIDIA/SkillSpector.git@{PIN}\"")
-    state, done = load(), 0
+    done = 0
     for r in status():
         if names and r["name"] not in names:
             continue
         if not everything and not names and r["state"].startswith("ok"):
             continue
         res = scan(r["folder"])
-        old = state.get(r["name"], {})
-        keep_accept = carried_acceptance(old, fingerprint(r["folder"]), res["recommendation"])
-        state[r["name"]] = {**res, "scope": r["scope"], "fingerprint": fingerprint(r["folder"]), "version": VERSION,
-                            "scanned_at": datetime.now().isoformat(timespec="seconds"), **({"accepted": keep_accept} if keep_accept else {})}
-        save(state)
+        fp = fingerprint(r["folder"])
+
+        def record(st, r=r, res=res, fp=fp):
+            keep_accept = carried_acceptance(st.get(r["name"], {}), fp, res["recommendation"])
+            st[r["name"]] = {**res, "scope": r["scope"], "fingerprint": fp, "version": VERSION,
+                             "scanned_at": datetime.now().isoformat(timespec="seconds"), **({"accepted": keep_accept} if keep_accept else {})}
+        update(record)
         done += 1
         print(f"{res['recommendation']:<15} score {res['score']}  {r['name']} ({r['scope']})" + (f"  {res['error']}" if res["error"] else ""))
         for i in res["issues"][:6]:
@@ -155,19 +225,22 @@ def run(names=None, everything=False):
 
 
 def accept(name, reason):
-    state = load()
-    rec = state.get(name)
-    if not rec or rec.get("fingerprint") != fingerprint(dict((k, v[1]) for k, v in discover().items()).get(name, ".")):
-        sys.exit("Scan it first (the skill is unscanned or has changed since its last scan).")
-    if rec["recommendation"] == "SAFE":
-        sys.exit("Nothing to accept: the verdict is SAFE.")
-    # CAUTION or DO_NOT_INSTALL: only the owner may accept, with a reason; the acceptance is void as soon as the skill's files change
-    rec["accepted"] = {"reason": reason, "on": datetime.now().date().isoformat(), "verdict": rec["recommendation"], "score": rec.get("score")}
-    save(state)
+    def mark(state):
+        rec = state.get(name)
+        if not rec or rec.get("fingerprint") != fingerprint(dict((k, v[1]) for k, v in discover().items()).get(name, ".")):
+            sys.exit("Scan it first (the skill is unscanned or has changed since its last scan).")
+        if rec["recommendation"] == "SAFE":
+            sys.exit("Nothing to accept: the verdict is SAFE.")
+        # CAUTION or DO_NOT_INSTALL: only the owner may accept, with a reason; the acceptance is void as soon as the skill's files change
+        rec["accepted"] = {"reason": reason, "on": datetime.now().date().isoformat(), "verdict": rec["recommendation"], "score": rec.get("score")}
+    update(mark)
     print(f"Accepted {name}: {reason}")
 
 
 def main(argv):
+    if "--help" in argv or "-h" in argv:   # usage only: no scan, no read of skills, no write
+        print(__doc__)
+        return 0
     if "--check" in argv:
         bad = problems()
         for r in bad:

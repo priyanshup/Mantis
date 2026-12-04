@@ -142,6 +142,7 @@ def footer():
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # a name like Slowik with a stroke must not crash a lookup on a Windows console
     a = sys.argv[1:]
     if len(a) in (2, 3) and a[0] == "context" and a[1].startswith("MANTIS-DOC-"):
         context_doc(a[1], with_source="--with-source" in a)

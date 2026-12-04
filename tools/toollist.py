@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True
 T = Path(__file__).resolve().parent
 OUT = T / "README.md"
 GROUPS = [
-    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "away", "schedule", "deadlines", "people", "steps", "jobs", "inbox_outcomes", "skill_suggest"]),
+    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "export", "away", "schedule", "deadlines", "people", "steps", "jobs", "inbox_outcomes", "skill_suggest"]),
     ("Ingest and answers", ["extract", "mishear", "classify", "entry", "entities", "answers", "contradictions", "support", "estimates", "assets", "apply_edits"]),
     ("Look up", ["ask", "search", "peek", "graph", "readiness", "decisions"]),
     ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report"]),
@@ -22,7 +22,7 @@ GROUPS = [
     ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "site_chrome", "pagecheck", "sitecache", "csskit", "site_app", "site_v3", "cards", "changes", "index_gen", "kgraph", "tasks_store", "edit_common", "frontmatter",
                                         "buildlock", "textcache", "extra", "local_config"]),
 ]
-PACKAGES = {"pypdf": "pypdf", "PIL": "pillow", "markdown": "markdown", "openpyxl": "openpyxl", "markdownify": "markdownify", "docx": "python-docx"}
+PACKAGES = {"pypdf": "pypdf", "PIL": "pillow", "markdown": "markdown", "openpyxl": "openpyxl", "markdownify": "markdownify", "docx": "python-docx", "pptx": "python-pptx"}
 HEAD = """# tools
 
 Run every command from the project folder: `python tools/<name>.py`; each file's first lines
