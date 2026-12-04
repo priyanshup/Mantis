@@ -17,7 +17,7 @@ flowchart LR
   L5["Page builders<br/>24 modules"]
   L6["Pull and ingest<br/>22 modules"]
   L7["Server and jobs<br/>16 modules"]
-  L8["Shared helpers<br/>9 modules"]
+  L8["Shared helpers<br/>11 modules"]
   L0 -->|1| L3
   L0 -->|1| L4
   L0 -->|4| L5
@@ -50,18 +50,18 @@ flowchart LR
   L5 -->|1| L8
   L6 -->|6| L2
   L6 -->|1| L3
-  L6 -->|21| L4
+  L6 -->|23| L4
   L6 -->|1| L5
   L6 -->|8| L7
-  L6 -->|9| L8
+  L6 -->|10| L8
   L7 -->|1| L2
   L7 -->|3| L3
   L7 -->|8| L4
   L7 -->|4| L6
   L7 -->|3| L8
-  L8 -->|4| L4
+  L8 -->|7| L4
   L8 -->|3| L6
-  L8 -->|6| L7
+  L8 -->|7| L7
 ```
 
 ## Most depended on
@@ -69,8 +69,8 @@ flowchart LR
 module | layer | used by
 ---|---|---
 noconsole | Server and jobs | 21
-textcache | Knowledge data | 17
-frontmatter | Knowledge data | 16
+frontmatter | Knowledge data | 18
+textcache | Knowledge data | 18
 people | Knowledge data | 14
 pagebuild/registry | Page builders | 13
 pagebuild/text | Page builders | 13
@@ -91,7 +91,7 @@ schedule | Server and jobs | 8
 - **Page builders**: archgraph, assets, build_map, build_site, codemap, pagebuild/changes, pagebuild/day, pagebuild/decisions, pagebuild/diagrams, pagebuild/feature, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/library, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/people, pagebuild/registry, pagebuild/text, pagebuild/topic, pagebuild/work, site_pages, toollist
 - **Pull and ingest**: apply_edits, ask, classify, consolidate, entry, evaluate, extract, learn, maintain, pilot, prune_sources, pull, pulldraft, pullkit/apply, pullkit/appview, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/state, refresh_report, steps
 - **Server and jobs**: backup, buildlock, jobguard, jobs, local_config, noconsole, schedule, serve, webserver/cardlinks, webserver/config, webserver/focus, webserver/handler, webserver/inbox, webserver/lifecycle, webserver/routes, webserver/watching
-- **Shared helpers**: edit_common, export, inbox_outcomes, mishear, peopleview, queryterms, skill_suggest, skills, support
+- **Shared helpers**: cardreview, edit_common, export, healthstate, inbox_outcomes, mishear, peopleview, queryterms, skill_suggest, skills, support
 
 ## Two-way imports
 

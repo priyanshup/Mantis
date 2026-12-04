@@ -25,6 +25,8 @@ regenerated or was always temporary; archive what was knowledge; let the owner d
 
 ## Archive retention
 
+The health report keeps its history in `map/health-state.json` (`tools/healthstate.py`). The counts and the Fix, To do and Note lines are the current findings only. A finding that no longer occurs moves to "Resolved" in `health.md`, with its date, but only when the check that reports it ran successfully this time. If a check failed, was skipped or did not run, its earlier findings stay under "Not verified this run" and are never counted as resolved. Snapshots, blocked skills and core-file reviews stay current until the owner deals with them: nothing here accepts or clears them.
+
 `mantis/03_archive/` is never pruned automatically. The health report lists items older than
 90 days; the owner decides whether to keep, compress or delete them. Name new snapshot folders
 `<what>-<YYYY-MM-DD>/`. The layout is in `mantis/03_archive/README.md`.

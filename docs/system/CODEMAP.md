@@ -25,7 +25,8 @@ build_map.py | 567 | Build Mantis's navigation map and reference graph (stdlib o
 build_site.py | 175 | Build the read-only Mantis website from the Markdown files. | buildlock, layout, noconsole, pagebuild/changes, pagebuild/feature, pagebuild/frame, pagebuild/library, pagebuild/loaders
 buildlock.py | 57 | One build at a time (MANTIS-IMP-063): the site server, a background job and a chat session can all start one. | 
 cardkeys.py | 91 | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | textcache
-cards.py | 261 | Cards: the reading layer for every subject (MANTIS-IMP-014). Stdlib only, deterministic. | frontmatter
+cardreview.py | 140 | Record that a source was reviewed for one card and needs no change there (stdlib only). | backup, cards, frontmatter
+cards.py | 296 | Cards: the reading layer for every subject (MANTIS-IMP-014). Stdlib only, deterministic. | frontmatter
 changes.py | 358 | What changed, and which card summaries are behind (MANTIS-IMP-043, MANTIS-IMP-044). Stdlib only. | followups, frontmatter, schedule, steps, textcache
 citations.py | 137 | Citation checks that code can do (MANTIS-IMP-078): do the cited sources exist and belong where they are cited? | entry, frontmatter
 classify.py | 208 | Classify a new document against the corpus before ingest (MANTIS-IMP-005). Stdlib only. | frontmatter, kgraph, local_config, textcache
@@ -56,6 +57,7 @@ graph.py | 103 | Query the Mantis entity graph (built by build_map.py into map/e
 growth.py | 436 | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | datafile, people, steps, tasks_store
 guard.py | 215 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
 guard_browser.py | 144 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
+healthstate.py | 149 | Health history: what is wrong now, what stopped being wrong, what could not be checked. Stdlib only. | textcache
 inbox_outcomes.py | 342 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
 index_gen.py | 137 | Generate the knowledge index entries (registers/documents/<ID>.md) from digests (MANTIS-IMP-013). | textcache
 init.py | 166 | Create an empty Mantis knowledge base on a new machine (MANTIS-IMP-036). | 
@@ -67,7 +69,7 @@ layout.py | 88 | The layout: site_config/layout.json -> window.APP_LAYOUT, plus 
 leakcheck.py | 109 | Check that files bound for the public engine repo carry no knowledge (MANTIS-IMP-036). | noconsole
 learn.py | 314 | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. Stdlib only. | 
 local_config.py | 39 | Read this instance's local settings (mantis/config/settings.json). Never committed (MANTIS-IMP-036). | 
-maintain.py | 336 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, citations, classify, corefresh, digesthealth, entry
+maintain.py | 369 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, cards, citations, classify, corefresh, digesthealth
 meetingnotes.py | 205 | Recurring-meeting notes without a full source and digest each time (IMP-105). | brief, noconsole, schedule
 mishear.py | 56 | Mishearings: words speech-to-text gets wrong (MANTIS-IMP-051). Stdlib only. | 
 noconsole.py | 54 | No console windows from background work (Windows). | 

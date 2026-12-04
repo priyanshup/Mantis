@@ -102,9 +102,14 @@ def prune_asset_files():
 
 def report():
     sys.path.insert(0, str(Path(__file__).parent))
-    import entry
+    import entry, healthstate
     items = []  # (level, area, message)
-    add = lambda lvl, area, msg: items.append({"level": lvl, "area": area, "msg": msg})
+    add = lambda lvl, area, msg, key=None: items.append({"level": lvl, "area": area, "msg": msg, **({"key": key} if key else {})})
+    unverified_areas = set()   # areas whose check did not run: "nothing found" is not the same as "not checked" (tools/healthstate.py)
+
+    def skipped(area, msg):
+        add("info", area, msg)
+        unverified_areas.add(area)
 
     lint = entry.check()
     if lint:
@@ -157,7 +162,8 @@ def report():
     split = re.search(r"(?ms)^## Cards to split.*?\n\n(.*?)(?=^## |\Z)", cards_md)
     for line in (split.group(1).strip().splitlines() if split else []):
         if line.startswith("- "):
-            add("todo", "Cards", f"Too large to read cheaply, split into narrower cards (`parent:` in their front matter): {line[2:]}")
+            add("todo", "Cards", f"Too large to read cheaply, split into narrower cards (`parent:` in their front matter): {line[2:]}",
+                key="split:" + re.split(r"[\s(\d]", line[2:].strip().lstrip("[`*"), maxsplit=1)[0].rstrip("]`*:,"))
     m = re.search(r"(\d+) of (\d+) documents are linked", cards_md)
     if m and m.group(1) != m.group(2):
         add("info", "Cards", f"{int(m.group(2)) - int(m.group(1))} document(s) are linked to no card (see map/cards.md).")
@@ -190,7 +196,7 @@ def report():
         for lvl, msg in digesthealth.problems(digesthealth.scan(M), digesthealth.mirror_sizes(M / "mirror")):
             add(lvl, "Digests", msg)
     except Exception as e:
-        add("info", "Digests", f"Digest-health check skipped: {e}")
+        skipped("Digests", f"Digest-health check skipped: {e}")
 
     try:
         import classify
@@ -206,7 +212,8 @@ def report():
         if pairs and pairs[0][0] >= w["version"] - 0.05:
             add("warn", "Classifier", f"Two distinct digests score {pairs[0][0]:.2f}, close to the version cut-off {w['version']}; re-run `python tools/classify.py --calibrate`.")
     except Exception as e:
-        add("info", "Classifier", f"Duplicate check skipped ({e}).")
+        skipped("Classifier", f"Duplicate check skipped ({e}).")
+        unverified_areas.add("Duplicates")
 
     arch = M / "03_archive"
     size = sum(p.stat().st_size for p in arch.rglob("*") if p.is_file()) if arch.exists() else 0
@@ -218,7 +225,7 @@ def report():
             add("todo", "Repeats", f"{len(rep)} page(s), epic(s) or stor(ies) say something twice: {', '.join(rep[:6])}. "
                                    "python tools/repeats.py --outputs shows where.")
     except Exception as e:
-        add("info", "Repeats", f"Repetition check skipped: {e}")
+        skipped("Repeats", f"Repetition check skipped: {e}")
     add("info", "Archive", f"03_archive holds {size / 1e6:.1f} MB" + (f"; older than 90 days: {', '.join(oldest[:6])}. The owner decides what to delete." if oldest else "."))
 
     try:   # work that waits too long to be committed cannot be rolled back or bisected (IMP-112 item 2): warn after a day
@@ -230,7 +237,7 @@ def report():
             add("warn", "Commits", f"{len(files)} file(s) are uncommitted" + (f", the oldest changed {max(ages):.0f} h ago" if ages else "")
                 + ". Commit per finished task so a change can be rolled back; ask Claude to commit.")
     except Exception as e:
-        add("info", "Commits", f"Uncommitted-work check skipped: {e}")
+        skipped("Commits", f"Uncommitted-work check skipped: {e}")
 
     try:   # a Jira Feature two cards list as theirs sends every unlisted ticket to the first card (IMP-101)
         from atlassian import atl_client, atl_updates
@@ -238,13 +245,22 @@ def report():
             add("info", "Jira mapping", f"{feat} is the Jira Feature of {len(cards_)} cards ({', '.join(cards_)}); its tickets with no item of their own go to {cards_[0]}. "
                                         "List each story under its card in mantis/config/atlassian.json, or put `jira:` and `feature:` in the story so it maps itself.")
     except (ImportError, OSError, ValueError) as e:
-        add("info", "Jira mapping", f"Shared-Feature check skipped: {e}")
+        skipped("Jira mapping", f"Shared-Feature check skipped: {e}")
 
     try:   # a card that lost a citation since the last build, or lists a source it never cites (IMP-093)
-        for al in json.loads(textcache.read(MAP / "cards-cited.json")).get("alerts", []):
-            add("warn", "Cards", f"{al['slug']} {al['what']} (found {al['on']}). Check the card's text; python tools/backup.py restore <card>.md brings back the last copy.")
+        alerts = json.loads(textcache.read(MAP / "cards-cited.json")).get("alerts", [])
+        if alerts:   # an alert is kept 7 days; report it only while the card still lists the document and still does not cite it
+            import cards as cards_mod, frontmatter
+            now_cards = {c["slug"]: c for c in cards_mod.load(frontmatter.parse)}
+            for al in alerts:
+                c = now_cards.get(al["slug"])
+                if c is not None and healthstate.alert_still_holds(al["what"], cards_mod.uncited_sources(c)):
+                    add("warn", "Cards", f"{al['slug']} {al['what']} (found {al['on']}). Check the card's text; python tools/backup.py restore <card>.md brings back the last copy.",
+                        key="uncited:" + healthstate.alert_key(al["slug"], al["what"]))
     except (OSError, ValueError):   # no record yet: the first build after this change only records
         pass
+    except Exception as e:   # cards could not be re-read: earlier alerts stay visible as not verified, never resolved
+        skipped("Cards", f"Card citation re-check skipped: {e}")
 
     import tempcheck   # old browser profiles and headless browsers left running in %TEMP% (tools/tempcheck.py)
     if tempcheck.problem():
@@ -271,15 +287,15 @@ def report():
             if gap:
                 add("info", "Evaluation", gap)
         else:
-            add("info", "Evaluation", "No routine run yet. python tools/evaluate.py routine runs the free checks.")
+            skipped("Evaluation", "No routine run yet. python tools/evaluate.py routine runs the free checks.")
     except Exception as e:   # advice only
-        add("info", "Evaluation", f"The evaluation summary could not be read: {e}")
+        skipped("Evaluation", f"The evaluation summary could not be read: {e}")
     try:
         import corefresh
         for lvl, msg in corefresh.problems():
             add(lvl, "Core files", msg)
     except Exception as e:   # the check is advice; the health report goes on without it
-        add("info", "Core files", f"The core-file check could not run: {e}")
+        skipped("Core files", f"The core-file check could not run: {e}")
 
     import local_config   # local settings that exist but cannot be read are reported, not silently replaced by defaults
     if local_config.check():
@@ -290,28 +306,44 @@ def report():
         for lvl, msg in guard.problems():
             add("warn" if lvl == "warn" else "info", "Safety net", msg)
     except Exception as e:
-        add("info", "Safety net", f"Safety-net status skipped: {e}")
+        skipped("Safety net", f"Safety-net status skipped: {e}")
 
     try:   # skills the owner has not had scanned by SkillSpector, or that changed since (python tools/skillscan.py)
         import skillscan
         if not skillscan.installed():
             add("warn", "Skills", "SkillSpector is not installed, so no skill can be checked. The install command is in tools/skillscan.py.")
+            unverified_areas.add("Skills")   # no scan ran: earlier "not cleared" findings stay visible, not resolved
         else:
             bad = skillscan.problems()
             if bad:
                 add("warn", "Skills", f"{len(bad)} skill(s) not cleared by SkillSpector: " + "; ".join(f"{r['name']} ({r['state']})" for r in bad[:6])
                     + ". Do not use them until `python tools/skillscan.py` is clean.")
     except Exception as e:
-        add("info", "Skills", f"Skill check skipped: {e}")
+        skipped("Skills", f"Skill check skipped: {e}")
 
     order = {"warn": 0, "todo": 1, "info": 2}
     items.sort(key=lambda i: order[i["level"]])
     MAP.mkdir(parents=True, exist_ok=True)
-    textcache.write((MAP / "health.json"), json.dumps({"date": TODAY.isoformat(), "items": items}, indent=1))
+    # History (tools/healthstate.py): items stays the CURRENT findings; what stopped, and what could not be checked, are added beside it
+    today = TODAY.isoformat()
+    prev, _status = healthstate.load_state(MAP / "health-state.json")
+    state, split = healthstate.reconcile(prev, items, unverified_areas, today)
+    healthstate.save_state(MAP / "health-state.json", state)
+    stale, recent = healthstate.stale(state), healthstate.history(state)
+    keep = ("area", "level", "msg", "first_seen", "last_seen", "resolved_on")
+    pick = lambda rs: [{k: r[k] for k in keep if k in r} for r in rs]
+    textcache.write((MAP / "health.json"), json.dumps({"date": today, "items": items, "unverified": pick(stale), "resolved": pick(recent)}, indent=1))
     label = {"warn": "Fix", "todo": "To do", "info": "Note"}
-    rows = ["# Mantis health", "", f"Generated {TODAY.isoformat()} by `tools/maintain.py`.", ""]
+    rows = ["# Mantis health", "", f"Generated {today} by `tools/maintain.py`.", ""]
     rows += [f"- **{label[i['level']]}** ({i['area']}): {i['msg']}" for i in items] or ["All clear."]
+    if stale:
+        rows += ["", "## Not verified this run", "", "These were reported before; their check did not run this time, so they are not resolved.", ""]
+        rows += [f"- ({r['area']}): {r['msg']} Last seen {r['last_seen']}." for r in stale]
+    if recent:
+        rows += ["", "## Resolved", "", "No longer reported by a check that ran (latest 20).", ""]
+        rows += [f"- ({r['area']}): {r['msg']} Resolved {r['resolved_on']}." for r in recent]
     textcache.write((MAP / "health.md"), "\n".join(rows) + "\n")
+    report.unverified = len(stale)
     try:   # "How Mantis thinks": five answers from files that exist (tools/thinking.py); read-only, no model call
         import thinking
         textcache.write((MAP / "thinking.json"), json.dumps(thinking.gather(), indent=1, ensure_ascii=False))
@@ -328,7 +360,8 @@ def main(args):
     if "--report" not in args:
         STAMP.write_text(TODAY.isoformat() + "\n", encoding="utf-8")
         n = {k: sum(1 for i in items if i["level"] == k) for k in ("warn", "todo")}
-        print(f"Maintenance: removed {len(removed)} temporary item(s); health: {n['warn']} to fix, {n['todo']} to do. See mantis/knowledge/map/health.md.")
+        k = getattr(report, "unverified", 0)
+        print(f"Maintenance: removed {len(removed)} temporary item(s); health: {n['warn']} to fix, {n['todo']} to do{f', {k} unverified' if k else ''}. See mantis/knowledge/map/health.md.")
 
 
 if __name__ == "__main__":

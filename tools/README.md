@@ -134,6 +134,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `blocked.py` | Blocked tickets for the daily brief, read from the local Jira mirror. No model, no call to Jira, nothing written. | standard library |
 | `briefcheck.py` | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | standard library |
 | `cardkeys.py` | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | standard library |
+| `cardreview.py` | Record that a source was reviewed for one card and needs no change there. | standard library |
 | `consolidate.py` | Consolidation proposals and safe archiving of digests (IMP-109). Nothing is ever deleted: originals move to mantis/03_archive and each move is logged. | standard library |
 | `context.py` | Where do things stand on a subject? A few hundred tokens instead of the card and its digests (IMP-109). | standard library |
 | `corefresh.py` | Core files stay current (improvement plan, IMP-121 step 5). | standard library |
@@ -145,6 +146,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `growth.py` | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | standard library |
 | `guard.py` | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | standard library |
 | `guard_browser.py` | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | standard library |
+| `healthstate.py` | Health history: what is wrong now, what stopped being wrong, what could not be checked. | standard library |
 | `inputscheck.py` | Does the incremental build know every file it reads? (IMP-111 step 7) | standard library |
 | `jobguard.py` | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). | standard library |
 | `learn.py` | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. | standard library |

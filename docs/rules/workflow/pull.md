@@ -78,8 +78,10 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 4. **Card.** After `apply`, run `python tools/pulldraft.py cardnote <card>`: it writes the card's
    "Changes of <date>" paragraph from the digest section, so the same fact is never typed twice. Read
    it and edit it. Then edit the curated part once: fold in what matters, cited. List a source in `source_documents` only
-   when the curated text now cites it. A new source that adds nothing to this card is not listed: if it does not belong on the card at all,
-   add it to the card's `exclude_documents`; otherwise leave it as new. Never write a mention only to clear a warning. The intake itself
+   when the curated text now cites it. A new source you have read that adds nothing to this card is not listed: if it does not belong on the card at all,
+   add it to the card's `exclude_documents` (it then never links again, later versions included); if it belongs but changes nothing, record
+   `python tools/cardreview.py mark <card> <DOC> --reason "<why>"` (tied to the digest's content, so a changed version comes back as new; a rebuild shows it).
+   Mark only a source you read in this pass; never mark in bulk or in an unattended job. Never write a mention only to clear a warning. The intake itself
    is already recorded: the digest, the source copy, `pull.py done` and the brief.
 5. **To-dos.** A deadline, or something the owner must do or ask: write suggestions as in `day.md`
    ("Daily brief") and save them with `python tools/tasks.py suggest <file> --add`. Something owed by
