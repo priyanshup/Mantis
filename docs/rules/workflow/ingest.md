@@ -103,8 +103,8 @@ Inside a pull, skip this section: the pull's card passes and finish do it once (
 - Refresh the summaries of cards that now show new sources (`map/cards.md`, column "new"): run
   `python tools/contradictions.py context --card <slug>` first. Where a new source disagrees
   with the summary, record an unconfirmed conflict and keep the summary's claim; fold in only
-  what does not clash. Then update the curated part, cited, and add the IDs to
-  `source_documents`. A subject with 3+ documents and no card
+  what does not clash. Then update the curated part, cited, and list in
+  `source_documents` only the sources it now cites (one that adds nothing is not listed; if it does not belong on the card, put it in `exclude_documents`). A subject with 3+ documents and no card
   (`map/cards.md`, "Suggested new cards") gets a topic card in `knowledge/topics/` from
   `TEMPLATES/topic-card.md`.
 - For each card whose summary you refreshed, run `python tools/support.py check --card <slug>`

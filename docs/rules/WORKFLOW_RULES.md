@@ -501,7 +501,7 @@ curated part cites a digest, so outputs may start from it and still trace to sou
 `tools/build_map.py` links each new digest to every card whose `match_topics` it carries and marks
 it new; nothing is written to a card at ingest. At the end of a batch, each card with new sources
 gets its curated summary refreshed, after the contradiction check: what agrees is folded in,
-cited, and the IDs added to `source_documents`; what disagrees becomes a conflict and the card
+cited, and the IDs of the sources it now cites added to `source_documents` (a source that adds nothing is not listed; one that does not belong goes in `exclude_documents`); what disagrees becomes a conflict and the card
 keeps its claim (`docs/rules/workflow/ingest.md`, "End of batch"). A card's front matter (status,
 priority, estimate) changes only when a source or the owner states it. `knowledge/personas.md`,
 `knowledge/glossary.md` (with its Mishearings table) and `knowledge/entity_register.md` are shared
