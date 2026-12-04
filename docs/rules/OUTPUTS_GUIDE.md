@@ -78,6 +78,9 @@ and recommend discovery rather than writing a build-ready spec.
    and `status: draft`, then run `python tools/build_map.py`. The owner reads and copies it
    from the site (http://localhost:8000). Do not write HTML by hand. Set `status: review`
    when it is ready for the owner, `in-jira` once it is in Jira, `done` when finished.
+   Record provenance in the front matter so a later change can reach the draft: `feature: <card slug>` (the card it is
+   about) and `sources: [MANTIS-DOC ids]` (the digests its statements come from). Freshness (`tools/freshness.py`) follows only
+   these declared links; an output without them is not tracked and appears among the dependency gaps.
 
 ## Updating a page already in Confluence or Jira
 

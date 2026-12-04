@@ -21,7 +21,7 @@ backup.py | 167 | Daily local copy of the owner's data, with a restore command (
 blocked.py | 126 | Blocked tickets for the daily brief (MANTIS-IMP-116), read from the local Jira mirror. No model, no call to Jira, nothing written. | 
 brief.py | 408 | Meeting briefs (MANTIS-IMP-037): "I'm meeting Sam now, what should I discuss?" | followups, growth, people, readiness, repeats, schedule, steps, tasks_store
 briefcheck.py | 32 | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | 
-build_map.py | 567 | Build Mantis's navigation map and reference graph (stdlib only, deterministic). | answered, archgraph, assets, backup, build_site, buildlock, cardkeys, cards
+build_map.py | 579 | Build Mantis's navigation map and reference graph (stdlib only, deterministic). | answered, archgraph, assets, backup, build_site, buildlock, cardkeys, cards
 build_site.py | 175 | Build the read-only Mantis website from the Markdown files. | buildlock, layout, noconsole, pagebuild/changes, pagebuild/feature, pagebuild/frame, pagebuild/library, pagebuild/loaders
 buildlock.py | 57 | One build at a time (MANTIS-IMP-063): the site server, a background job and a chat session can all start one. | 
 cardkeys.py | 91 | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | textcache
@@ -53,6 +53,7 @@ extra.py | 209 | Live data for the Today and People pages: follow-ups, suggested
 extract.py | 182 | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | mishear
 focus_rank.py | 248 | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Stdlib only. Read-only: it changes no task and no list. | 
 followups.py | 172 | Follow-ups per person (MANTIS-IMP-020): topics to raise with someone, or things waiting on them. | datafile, people, steps
+freshness.py | 362 | Cross-card freshness: a change that matters to something else is shown, not found by accident. Stdlib only, deterministic. | cards, corefresh, frontmatter
 frontmatter.py | 37 | The one front-matter reader for Mantis files (MANTIS-IMP-063): digests, cards, outputs. | 
 glossary.py | 82 | Look up glossary terms instead of reading the whole glossary (IMP-100). | local_config
 graph.py | 103 | Query the Mantis entity graph (built by build_map.py into map/entities.json). | 
@@ -71,7 +72,7 @@ layout.py | 88 | The layout: site_config/layout.json -> window.APP_LAYOUT, plus 
 leakcheck.py | 109 | Check that files bound for the public engine repo carry no knowledge (MANTIS-IMP-036). | noconsole
 learn.py | 314 | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. Stdlib only. | 
 local_config.py | 39 | Read this instance's local settings (mantis/config/settings.json). Never committed (MANTIS-IMP-036). | 
-maintain.py | 369 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, cards, citations, classify, corefresh, digesthealth
+maintain.py | 401 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, cards, citations, classify, corefresh, digesthealth
 meetingnotes.py | 205 | Recurring-meeting notes without a full source and digest each time (IMP-105). | brief, noconsole, schedule
 mishear.py | 56 | Mishearings: words speech-to-text gets wrong (MANTIS-IMP-051). Stdlib only. | 
 noconsole.py | 54 | No console windows from background work (Windows). | 
@@ -91,8 +92,8 @@ schedule.py | 258 | The owner's recurring meetings and away periods (MANTIS-IMP-
 search.py | 320 | Search index for questions: SQLite full-text search plus the entity graph (MANTIS-IMP-086). | frontmatter, queryterms
 selftest.py | 366 | Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does). | decisions, layout, noconsole, pagecheck, pull, readiness, repeats, search
 serve.py | 77 | Serve the Mantis site at http://localhost:8000 and rebuild it when Markdown changes. | jobs, noconsole, webserver/config, webserver/handler, webserver/lifecycle, webserver/watching
-session_start.py | 149 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | brief, briefcheck, corefresh, followups, guard, inbox_outcomes, local_config, noconsole
-site_app.py | 203 | The front end (2026-11-11): the approved mock's own screens, run on live data. | assoc, blocked, layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
+session_start.py | 161 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | brief, briefcheck, corefresh, followups, freshness, guard, inbox_outcomes, local_config
+site_app.py | 208 | The front end (2026-11-11): the approved mock's own screens, run on live data. | assoc, blocked, layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
 site_chrome.py | 121 | Page chrome both page shells share: head links, theme-colour meta tags and the theme switch (stdlib only; MANTIS-IMP-107). | layout, theme
 site_pages.py | 114 | Page types and their bundles for the content pages (stdlib only; MANTIS-IMP-107). | 
 site_shell.py | 41 | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | site_chrome

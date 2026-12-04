@@ -96,7 +96,10 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 2. `python tools/changes.py behind`: update each page, epic and story it lists, only the parts the
    changed card sections touch, per `docs/rules/OUTPUTS_GUIDE.md`; set `updated`.
 3. Anything only the owner can settle: `python tools/pull.py needs "<one plain sentence>"`.
-4. `python tools/pull.py finish`. It rebuilds once and prints the brief. Give the owner the brief as
+4. Before closing, look at Health, "Needs review: a dependency changed" (the build flags items whose
+   dependency changed). Update the item, or `python tools/freshness.py review <item> no_change` when
+   it still holds. Never rewrite a decision, priority, scope, task status or evidence to clear one.
+5. `python tools/pull.py finish`. It rebuilds once and prints the brief. Give the owner the brief as
    printed and nothing else unless asked.
 
 ## Token rules

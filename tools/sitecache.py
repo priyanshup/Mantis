@@ -24,7 +24,7 @@ FILE = DIR / "buildstate.json"
 # Folders under mantis/ the site never reads (sources, archive, background jobs, the inbox, templates, test data).
 SKIP_UNDER_MANTIS = {"00_inbox", "01_sources", "03_archive", "jobs", "eval", "TEMPLATES"}
 # Files that change on every build, so counting them would make every build look different.
-SKIP_FILES = {"timings.json", "health.json", "health.md", "thinking.json", "CODEMAP.md"}
+SKIP_FILES = {"timings.json", "health.json", "health.md", "thinking.json", "CODEMAP.md", "freshness.json"}
 
 
 def full():

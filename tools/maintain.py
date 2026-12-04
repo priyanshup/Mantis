@@ -100,11 +100,41 @@ def prune_asset_files():
         return 0
 
 
+FRESH_AREA = "Needs review: a dependency changed"
+
+
+def freshness_health(add, skipped, root=None):
+    """Items whose dependency changed (tools/freshness.py). The check is imported late and may be missing or fail: then the
+    area is reported as not verified, so an earlier finding stays visible and is never counted as resolved. Nothing here clears
+    a finding; freshness.py owns that. One current item per affected item, keyed by the finding's own key."""
+    try:
+        import freshness
+        res = freshness.check(root=root) if root is not None else freshness.check()
+        findings, gaps, unassessed = list(res.get("findings") or []), list(res.get("gaps") or []), int(res.get("unassessed") or 0)
+    except Exception as e:
+        skipped(FRESH_AREA, f"Dependency-change check skipped: {e}")
+        return
+    findings = [f for f in findings if f.get("kind") != "core"]   # core documents already have their own Health line (corefresh)
+    for f in findings:
+        ch = f.get("changed") or []
+        what = "; ".join(f"{c.get('label') or c.get('dep', '')}" + (f" ({c['evidence']})" if c.get("evidence") else "") for c in ch) or "a dependency"
+        label = f.get("label") or f.get("item", "")
+        msg = (f"{label} depends on {what}, which changed since it was last reviewed. {f.get('reason', '')} "
+               f"Open {f.get('link', '')} and check it. When done: `python tools/freshness.py review {f.get('item', '')} no_change|updated`.")
+        add("todo", FRESH_AREA, " ".join(msg.split()), key=f["key"], link=f.get("link", ""))
+    if unassessed:
+        add("info", FRESH_AREA, f"Freshness not assessed for {unassessed} tracked item(s): a baseline was recorded, so their present content is not confirmed current. "
+                                "`python tools/freshness.py review <item> no_change|updated` marks one reviewed.", key="freshness:baseline")
+    if gaps:
+        add("info", FRESH_AREA, f"{len(gaps)} dependency gap(s) in freshness tracking. " + " ".join(gaps) +
+                                " Not every relationship is tracked. `python tools/freshness.py check` lists them.", key="freshness:gaps")
+
+
 def report():
     sys.path.insert(0, str(Path(__file__).parent))
     import entry, healthstate
     items = []  # (level, area, message)
-    add = lambda lvl, area, msg, key=None: items.append({"level": lvl, "area": area, "msg": msg, **({"key": key} if key else {})})
+    add = lambda lvl, area, msg, key=None, **extra: items.append({"level": lvl, "area": area, "msg": msg, **({"key": key} if key else {}), **extra})
     unverified_areas = set()   # areas whose check did not run: "nothing found" is not the same as "not checked" (tools/healthstate.py)
 
     def skipped(area, msg):
@@ -297,6 +327,8 @@ def report():
     except Exception as e:   # the check is advice; the health report goes on without it
         skipped("Core files", f"The core-file check could not run: {e}")
 
+    freshness_health(add, skipped)   # items whose dependency changed (tools/freshness.py)
+
     import local_config   # local settings that exist but cannot be read are reported, not silently replaced by defaults
     if local_config.check():
         add("warn", "Settings", local_config.check())
@@ -330,7 +362,7 @@ def report():
     state, split = healthstate.reconcile(prev, items, unverified_areas, today)
     healthstate.save_state(MAP / "health-state.json", state)
     stale, recent = healthstate.stale(state), healthstate.history(state)
-    keep = ("area", "level", "msg", "first_seen", "last_seen", "resolved_on")
+    keep = ("area", "level", "msg", "first_seen", "last_seen", "resolved_on")   # a link lives on the current item only
     pick = lambda rs: [{k: r[k] for k in keep if k in r} for r in rs]
     textcache.write((MAP / "health.json"), json.dumps({"date": today, "items": items, "unverified": pick(stale), "resolved": pick(recent)}, indent=1))
     label = {"warn": "Fix", "todo": "To do", "info": "Note"}

@@ -144,6 +144,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `digesthealth.py` | The digest-health report (IMP-109): is the knowledge staying cheap to read? | standard library |
 | `docdate.py` | When was the document written, not when did Mantis add it? (IMP-055) | standard library |
 | `focus_rank.py` | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Read-only: it changes no task and no list. | standard library |
+| `freshness.py` | Cross-card freshness: a change that matters to something else is shown, not found by accident. | standard library |
 | `glossary.py` | Look up glossary terms instead of reading the whole glossary (IMP-100). | standard library |
 | `growth.py` | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | standard library |
 | `guard.py` | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | standard library |

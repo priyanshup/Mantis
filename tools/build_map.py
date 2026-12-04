@@ -432,6 +432,17 @@ def stage_corefresh():
         print(f"Core-file check skipped: {e}")
 
 
+def stage_freshness():
+    """Flag cards, drafts and backlog entries whose explicit dependencies changed since they were reviewed (tools/freshness.py).
+    Deterministic, no model call; changes no knowledge. Never blocks a build."""
+    try:
+        import freshness
+        s = freshness.check()
+        print(f"Freshness: {s['checked']} item(s) checked, {len(s['findings'])} need review, {len(s['gaps'])} dependency gap(s).")
+    except Exception as e:   # a check that cannot run is reported (Health shows it as unverified); the build goes on
+        print(f"Freshness check skipped: {e}")
+
+
 def stage_focus_shadow():
     """Refresh the focus-ranking shadow page (tools/focus_rank.py). Read-only on the owner's tasks; never blocks a build."""
     try:
@@ -550,6 +561,7 @@ def main():
 
     lap("lint")
     stage_corefresh()
+    stage_freshness()
     stage_focus_shadow()
     stage_health_and_codemap()
     lap("health report and code map")

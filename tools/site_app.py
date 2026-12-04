@@ -133,14 +133,19 @@ def health_groups_json():
     out = {"needs": [], "quality": [], "system": []}
     uncited = []   # "<card> lists <docs> as a source but never cites it": one line for all the cards, each kept in Details
     for it in items:
-        if it.get("level") != "warn":
+        review = it.get("area") == "Needs review: a dependency changed" and it.get("level") == "todo"   # tools/freshness.py findings: owner action, with a link
+        note = it.get("area") == "Needs review: a dependency changed" and it.get("level") == "info"   # baseline and coverage notes: readable, not urgent
+        if it.get("level") != "warn" and not review and not note:
             continue
         full = _plain(it.get("msg", ""), 1200)
         if re.search(r" lists .+ as a source but never cites it", full):
             uncited.append(full)
             continue
         head = re.split(r"(?<=[.!?])\s|;\s| Run | python | Check the card", full)[0].strip(" .")
-        out[HEALTH_GROUP.get(it.get("area", ""), "quality")].append({"area": it.get("area", ""), "text": _plain(head, 150) + ".", "detail": full})
+        row = {"area": it.get("area", ""), "text": _plain(head, 150) + ".", "detail": full}
+        if review and re.match(r"[\w./#?=&%-]+$", str(it.get("link", ""))):
+            row["link"] = it["link"]   # site-relative only
+        out["needs" if review else HEALTH_GROUP.get(it.get("area", ""), "quality")].append(row)
     if uncited:
         out["quality"].append({"area": "Cards", "text": f"{len(uncited)} cards list sources they never cite.", "detail": " | ".join(uncited)})
     return [{"group": g, "items": out[g]} for g in ("needs", "quality", "system") if out[g]]

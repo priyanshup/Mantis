@@ -520,6 +520,7 @@ evidence (observed or not, measured or not), never by how many fields are filled
 
 ## Outputs
 
+- A card, output, backlog item or core file whose dependency changed is flagged on Health ("Needs review: a dependency changed"); it is cleared only by updating it or `tools/freshness.py review <item> no_change`, never by a build, and decisions, priorities, scope, task status and evidence are never rewritten to clear it.
 - Outputs (`outputs/confluence/`, `outputs/epics/`, `outputs/user-stories/`,
   `outputs/knowledge-docs/`) are generated only from Digests and cards, never from other Outputs.
   Exception: a Confluence export of a page Mantis wrote carries the owner's own edits; facts taken

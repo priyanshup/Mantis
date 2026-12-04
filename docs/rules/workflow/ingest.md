@@ -121,6 +121,9 @@ Inside a pull, skip this section: the pull's card passes and finish do it once (
   ("Updating a page already in Confluence or Jira"), then set its `updated` date. The site's Confluence
   and Jira panels then show the owner exactly which sections or fields to paste. An output marked
   `track_card: false` copies someone else's text verbatim and is never rewritten.
+- The build flags items whose dependency changed. Open Health, "Needs review: a dependency changed", before
+  closing the batch: update each item, or `python tools/freshness.py review <item> no_change`. Never rewrite a
+  decision, priority, scope, task status or evidence automatically to clear a flag (`MAINTENANCE.md`).
 - Give the end-of-batch report (rules: Batch Processing), including the outputs you updated.
 
 ## Estimation sheet

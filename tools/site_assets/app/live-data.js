@@ -141,7 +141,7 @@ window.rebuildLive = function () {
   const HG = { needs: "Needs you", quality: "Data quality", system: "System maintenance" }, groupsH = S0.health_groups || [], nHealth = groupsH.length ? groupsH.reduce((n, g) => n + g.items.length, 0) : health.length;
   LV.nHealth = nHealth;
   LV.healthHtml = nHealth ? `<div class="hist rise" style="--i:3"><button class="gh hh" data-hh><span class="pulse"></span><span class="nm">${plural(nHealth, "thing needs", "things need")} a look</span>${CHEV}</button><div class="acc"><div class="in">`
-    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
+    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}${h.link ? ` <a href="${esc(h.link)}">Open</a>` : ""}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
     + `</div></div></div>` : "";
 
   // ---- growth ----

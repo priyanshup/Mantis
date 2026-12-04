@@ -50,6 +50,18 @@ try:   # core documents whose dependencies changed since they were reviewed (too
 except Exception as e:
     notes.append(f"Core-file check failed: {e}")
 
+try:   # items whose dependency changed (tools/freshness.py): reads recorded state only; a missing module is silent, never a failure
+    sys.path.insert(0, str(ROOT / "tools"))
+    try:
+        import freshness
+        _fresh = list(freshness.problems())
+    except ImportError:
+        _fresh = []
+    if _fresh:
+        notes.append(" ".join(m for _, m in _fresh) + " Tell the owner in one line. Change nothing without showing the diff first.")
+except Exception:   # the hook must never fail
+    pass
+
 try:   # every skill goes through SkillSpector before it is trusted (owner rule, 2026-11-12); this only reads the record, it scans nothing
     sys.path.insert(0, str(ROOT / "tools"))
     import skillscan

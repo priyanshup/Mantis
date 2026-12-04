@@ -31,6 +31,17 @@ The health report keeps its history in `map/health-state.json` (`tools/healthsta
 90 days; the owner decides whether to keep, compress or delete them. Name new snapshot folders
 `<what>-<YYYY-MM-DD>/`. The layout is in `mantis/03_archive/README.md`.
 
+## Cross-card freshness
+
+`tools/freshness.py` tracks what an item depends on: cards, outputs, backlog items and core files, each with the cards, sources and versions it was written from. When a dependency changes after the item was last reviewed, Health shows one line under "Needs review: a dependency changed": the item, what changed (with its version or evidence), why it matters and a link. It means look, not wrong.
+
+- Clear it by updating the item, or `python tools/freshness.py review <item> no_change|updated "why"`. A rebuild or a passing check never clears it; it moves to "Resolved" only when the check ran and no longer returns it. If the check could not run, it stays under "Not verified this run".
+- Nothing is rewritten for you: decisions, priorities, scope, task status and evidence change only when the owner or a source says so.
+- "Dependency gaps: N" is an informational count of relationships the tracker cannot see. It is not a promise that every relationship is tracked.
+- The first time an item is seen it gets a baseline: "baseline recorded; freshness not assessed". That says nothing about whether the content is current. Only `review` marks an item reviewed.
+- What is tracked, and only where declared: a digest in a card's `source_documents`; an output's `feature:` and `sources:`; a card's `parent:` and `related_cards: [slug]` (list a card there only when this card's statements rely on that card's content, never for a similar topic; an unknown slug is a gap); a backlog entry's `**Depends on:** file:PATH` line (it flags the entry for review when those files change; it never marks anything done or accepted). Not tracked: relationships nobody declared, outputs without `feature:`, cards with no `source_documents`. Existing backlog entries with clearly named implementation files carry a `Depends on` line; the rest have none.
+- Privacy: the state lives in `mantis/knowledge/map/freshness.json`, which is git-ignored.
+
 ## Digest size and retention (IMP-109)
 
 The Health page reports, as advice only: digests over 12 KB (split by section), a `confidence_reason` over 200 characters, tags shared by 8 or more small digests (roll-up
