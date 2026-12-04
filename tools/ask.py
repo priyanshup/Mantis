@@ -61,6 +61,9 @@ def cards():
     return out
 
 
+CARD_B = 0.5   # BM25 length normalisation for cards. Cards range from a few hundred to several thousand words, so the usual 0.75 let a short, barely related card outrank the long card that is the real subject (Q1: promotions, 2026-12-03). Source summaries keep 0.75.
+
+
 def bm25(query, items, k1=1.4, b=0.75):
     """Score each item's text against the query words; rare words weigh more."""
     toks = {i: words(v["text"]) for i, v in items.items()}
@@ -82,7 +85,7 @@ def collect(question, n_cards=2, n_docs=6):
     """Everything code can find for a question, with no AI: cards, sources, open questions, glossary rows, decisions."""
     q = expand(question)
     cs, ds = cards(), docs()
-    top_c, scored = bm25(q, cs)[:n_cards], bm25(q, ds)
+    top_c, scored = bm25(q, cs, b=CARD_B)[:n_cards], bm25(q, ds)
     top_d = scored[:n_docs]
     if top_c:   # sources the best card itself cites are curated links: add up to 3 the word scores missed
         rank = {d: s for s, d in scored}
