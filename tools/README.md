@@ -98,6 +98,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | Tool | What it does | Needs |
 |---|---|---|
 | `atl.py` | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds. | standard library |
+| `tasksplit.py` | Check an epic's BE/FE task split against its plan: lint the plan offline, then compare Jira with it (read-only). | standard library |
 
 ## Modules (used by the commands)
 

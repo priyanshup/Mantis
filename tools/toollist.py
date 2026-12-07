@@ -18,7 +18,7 @@ GROUPS = [
     ("Ingest and answers", ["extract", "mishear", "classify", "entry", "entities", "answers", "contradictions", "support", "estimates", "assets", "apply_edits"]),
     ("Look up", ["ask", "search", "peek", "graph", "readiness", "decisions"]),
     ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report"]),
-    ("Jira and Confluence (read-only)", ["atl", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
+    ("Jira and Confluence (read-only)", ["atl", "tasksplit", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
     ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "site_chrome", "pagecheck", "sitecache", "csskit", "site_app", "site_v3", "cards", "changes", "index_gen", "kgraph", "tasks_store", "edit_common", "frontmatter",
                                         "buildlock", "textcache", "extra", "local_config"]),
 ]

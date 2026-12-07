@@ -107,6 +107,7 @@ stylelint.py | 125 | Style lint: keeps colour, type and layout in the theme, not
 support.py | 390 | Does the cited source support the claim? An AI verifier, fed by code (MANTIS-IMP-079). | classify, entry, frontmatter, jobs, local_config, noconsole
 tasks.py | 164 | Add to or read the owner's task list from the command line (Claude uses this on request). | away, blocked, deadlines, followups, growth, readiness, skill_suggest, tasks_store
 tasks_store.py | 273 | The owner's task list (MANTIS-IMP-018): storage, validation and the daily rollover. | datafile
+tasksplit.py | 289 | Check an epic's BE/FE task split against its plan: lint the plan offline, then compare Jira with it (read-only). | noconsole
 tempcheck.py | 101 | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | noconsole
 textcache.py | 97 | Cached file reads for the rebuild (MANTIS-IMP-016). Stdlib only. | 
 theme.py | 104 | The theme: site_config/theme.json -> assets/tokens.css, plus checks (stdlib only; MANTIS-IMP-107). | 
