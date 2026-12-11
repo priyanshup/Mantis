@@ -87,11 +87,15 @@ def collect(question, n_cards=2, n_docs=6):
     cs, ds = cards(), docs()
     top_c, scored = bm25(q, cs, b=CARD_B)[:n_cards], bm25(q, ds)
     top_d = scored[:n_docs]
-    if top_c:   # sources the best card itself cites are curated links: add up to 3 the word scores missed
+    if top_c:   # sources a top card itself cites are curated links: add up to 3 per card the word scores missed
         rank = {d: s for s, d in scored}
-        cited = [d for d in dict.fromkeys(re.findall(r"MANTIS-DOC-\d{4}", cs[top_c[0][1]]["curated"])) if d in ds]
         shown = {d for _, d in top_d}
-        top_d += sorted(((rank.get(d, 0), d) for d in cited if d not in shown), reverse=True)[:3]
+        for _, slug in top_c:
+            cites = re.findall(r"MANTIS-DOC-\d{4}", cs[slug]["curated"])
+            cited = [d for d in dict.fromkeys(cites) if d in ds and d not in shown]
+            add = sorted(((cites.count(d), rank.get(d, 0), d) for d in cited), reverse=True)[:3]   # Q2: a second card's citations (customer-onboarding) were ignored
+            top_d += [(rank.get(d, 0), d) for _, _, d in add]
+            shown |= {d for _, _, d in add}
     items = json.loads((K / "map" / "open-items.json").read_text(encoding="utf-8")) if (K / "map" / "open-items.json").exists() else []
     qs = set(q)
     hits = sorted(((len(qs & set(words(o["topic"]))), o) for o in items), key=lambda x: -x[0])

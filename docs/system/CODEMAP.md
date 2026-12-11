@@ -12,7 +12,7 @@ answered.py | 182 | What the owner has already settled, so Mantis never asks it 
 answers.py | 121 | Check the owner's answers before recording them (MANTIS-IMP-050). Stdlib only. | mishear
 apply_edits.py | 66 | Apply page, epic and story edits the owner saved from the site (mantis/00_inbox/edit-*.md). | edit_common
 archgraph.py | 73 | Write docs/system/MODULE_GRAPH.md: which layer of tools/ imports which, as Mermaid diagrams (stdlib only). | codemap
-ask.py | 318 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, queryterms, search, support
+ask.py | 322 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, queryterms, search, support
 assets.py | 456 | Knowledge assets: reusable diagrams and visuals from the sources (MANTIS-IMP-008). | 
 assoc.py | 40 | How an open question relates to a feature card (stdlib only). | 
 atl.py | 488 | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds (MANTIS-IMP-087). Stdlib only. | noconsole
