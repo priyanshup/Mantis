@@ -68,11 +68,12 @@ class Focus(Fixture):
         self.tasks([task("t9", "Send Sam Lee the draft", 1)])
         self.assertEqual(self.rank()["t9"]["known"], ["who is waiting"])
 
-    def test_a_suggestion_is_not_a_commitment_but_what_you_added_is_known(self):
-        self.tasks([task("a", "x", 1, source="Added by Mantis"), task("b", "y", 2, source="Added by you")])
+    def test_added_by_you_alone_is_not_a_commitment(self):
+        self.tasks([task("a", "x", 1, source="Added by Mantis"), task("b", "y", 2, source="Added by you"), task("c", "z", 3, source="Added by you", owner="owner")])
         r = self.rank()
         self.assertNotIn("commitment", r["a"]["known"])
-        self.assertIn("commitment", r["b"]["known"])
+        self.assertNotIn("commitment", r["b"]["known"])
+        self.assertIn("commitment", r["c"]["known"])   # an explicit owner field is
 
     def test_a_takeaway_is_the_owners_only_when_a_meeting_recorded_it_as_mine(self):
         self.tasks([task("a", "x", 1, source="Takeaway: sync, 2026-11-16"), task("b", "y", 2, source="Takeaway: sync, 2026-11-16")])
@@ -90,7 +91,9 @@ class Focus(Fixture):
         self.tasks([task("h", "x", 1, priority="high"), task("m", "y", 2), task("l", "z", 3, priority="low")])
         r = self.rank()
         self.assertEqual((r["h"]["points"], r["m"]["points"], r["l"]["points"]), (3, 0, -1))
-        self.assertIn("high priority", r["h"]["reason"])
+        self.assertIn("high priority (+3)", r["h"]["reason"])
+        self.assertIn("medium priority (+0)", r["m"]["reason"])
+        self.assertIn("low priority (-1)", r["l"]["reason"])
         self.assertEqual(list(r), ["h", "m", "l"])
 
     def test_older_overdue_ranks_higher_and_the_age_is_bounded(self):

@@ -51,7 +51,7 @@ evaluate.py | 563 | Evaluation set: does Mantis still get known cases right? (MA
 export.py | 469 | Turn a finished Mantis Markdown page into an editable Word file or slide deck, locally. No network, no AI, no skill. | noconsole
 extra.py | 209 | Live data for the Today and People pages: follow-ups, suggested deadlines, meetings, away, briefs. | brief, deadlines, focus_rank, followups, people, schedule, steps, tasks_store
 extract.py | 182 | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | mishear
-focus_rank.py | 303 | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Stdlib only. Read-only: it changes no task and no list. | people
+focus_rank.py | 306 | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Stdlib only. Read-only: it changes no task and no list. | people
 followups.py | 172 | Follow-ups per person (MANTIS-IMP-020): topics to raise with someone, or things waiting on them. | datafile, people, steps
 freshness.py | 362 | Cross-card freshness: a change that matters to something else is shown, not found by accident. Stdlib only, deterministic. | cards, corefresh, frontmatter
 frontmatter.py | 37 | The one front-matter reader for Mantis files (MANTIS-IMP-063): digests, cards, outputs. | 

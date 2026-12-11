@@ -107,45 +107,48 @@ def score(task, cards, people, today, mine=frozenset(), blocks=None, waits=None)
     hit = next((c for c in sorted(cards) if c == slug or c.replace("-", " ") in low), None)
     if hit:
         pts += 3
-        why.append(f"serves {hit.replace('-', ' ')}, which you follow")
+        why.append(f"serves {hit.replace('-', ' ')}, which you follow (+3)")
         known["outcome"] = True
     due = task.get("due") or ""
     if due:
         try:
             days = (datetime.strptime(due, "%Y-%m-%d").date() - today).days
+            before = pts
             pts += (4 + min(-days, 30) // 10) if days < 0 else 3 if days <= 2 else 2 if days <= 7 else 1   # overdue: 4, plus 1 per 10 days, at most 7
-            why.append(f"overdue {-days} day{'s' if days != -1 else ''}" if days < 0 else "due today" if days == 0 else f"due in {days} day{'s' if days != 1 else ''}")
+            gain = pts - before
+            why.append((f"overdue {-days} day{'s' if days != -1 else ''}" if days < 0 else "due today" if days == 0 else f"due in {days} day{'s' if days != 1 else ''}") + f" (+{gain:g})")
             known["cost of delay"] = True
         except ValueError:
             pass
     who = task.get("contact") or next((n for n in people if n.lower() in low), "")
     if who:
         pts += 2
-        why.append(f"{who} is waiting")
+        why.append(f"{who} is waiting (+2)")
         known["who is waiting"] = True
     src = task.get("source") or ""
     says = _owner_says(task)
     if says is not False:   # a task that names someone else as its owner is not the owner's commitment
-        mark = ("it is marked as yours" if says else "you added it yourself" if src == "Added by you"
+        mark = ("it is marked as yours" if says     # "Added by you" alone is not proof of a commitment
                 else "a commitment you made in a meeting" if src.startswith("Takeaway:") and task.get("id") in mine else "")
         if mark:
             pts += 2
-            why.append(mark)
+            why.append(mark + " (+2)")
             known["commitment"] = True
     pr = (task.get("priority") or "").lower()
-    if pr in ("high", "low"):
-        pts += 3 if pr == "high" else -1
-        why.append(f"{pr} priority you set")
+    if pr in ("high", "medium", "low"):
+        step = {"high": 3, "medium": 0, "low": -1}[pr]
+        pts += step
+        why.append(f"{pr} priority ({step:+d})")
     if blocks and blocks.get(task.get("id")):
         pts += 1
-        why.append(f"{len(blocks[task['id']])} open task{'s' if len(blocks[task['id']]) != 1 else ''} wait on it")
+        why.append(f"{len(blocks[task['id']])} open task{'s' if len(blocks[task['id']]) != 1 else ''} wait on it (+1)")
     if waits and waits.get(task.get("id")):
         pts -= 1
-        why.append("waits on an open task")
+        why.append("waits on an open task (-1)")
     est = task.get("estimate") or 0
     if est:
         pts += 1 if est <= 30 else 0
-        why.append(f"about {est} minutes")
+        why.append(f"about {est} minutes ({'+1' if est <= 30 else '+0'})")
         known["effort"] = True
     return pts, why, known
 
@@ -161,7 +164,7 @@ def rank(root=None, today=None):
     for n, t in enumerate(sorted(tasks, key=lambda x: x.get("order", 0))):
         pts, why, known = score(t, cards, people, today, mine, blocks, waits)
         rows.append({"id": t["id"], "title": t["title"], "points": pts, "n": n, "known": sorted(known, key=INPUTS.index),
-                     "label": f"{len(known)} of 5 inputs known", "reason": "; ".join(why) or "none of the five inputs is known for this task",
+                     "label": f"{len(known)} of 5 inputs known", "reason": "; ".join(([] if known else ["none of the five inputs is known for this task"]) + why),
                      "today_position": n + 1, "due": t.get("due", "")})
     rows.sort(key=lambda r: (-r["points"], r["n"]))
     for i, r in enumerate(rows, 1):
