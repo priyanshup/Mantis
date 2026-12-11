@@ -24,7 +24,7 @@ class Base(unittest.TestCase):
         ss.M, ss.STATE, ss.meetings_source = self.old; self.tmp.cleanup()
 
     def put(self, rel, text="x", age_days=0):
-        p = ss.M / rel; p.write_text(text, encoding="utf-8"); t = time.time() - age_days * 86400; os.utime(p, (t, t)); return p
+        p = ss.M / rel; p.write_text(text, encoding="utf-8"); t = self.now.timestamp() - age_days * 86400; os.utime(p, (t, t)); return p   # age is measured from the fixed clock, not the real one
 
     def skills(self, now=None):
         return [s["skill"] for s in ss.signals(now or self.now)]
