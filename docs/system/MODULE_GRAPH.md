@@ -31,7 +31,7 @@ flowchart LR
   L2 -->|9| L7
   L2 -->|1| L8
   L3 -->|9| L2
-  L3 -->|18| L4
+  L3 -->|19| L4
   L3 -->|6| L6
   L3 -->|10| L7
   L3 -->|2| L8
@@ -71,7 +71,7 @@ module | layer | used by
 noconsole | Server and jobs | 22
 frontmatter | Knowledge data | 20
 textcache | Knowledge data | 18
-people | Knowledge data | 14
+people | Knowledge data | 15
 pagebuild/registry | Page builders | 13
 pagebuild/text | Page builders | 13
 local_config | Server and jobs | 12

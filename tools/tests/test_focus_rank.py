@@ -27,6 +27,7 @@ class Fixture(unittest.TestCase):
         self.write("mantis/knowledge/focus.json", {"following": ["promotions", "forecasting"], "on_roadmap": []})
         self.tasks([task("t1", "Plain chore", 1), task("t2", "Write the promotions stories", 2, due="2026-11-21", source="Takeaway: weekly sync, 2026-11-16"),
                     task("t3", "Another chore", 3), task("t4", "Reply to Sam Lee on pricing", 4, contact="Sam Lee", estimate=15, due="2026-11-19")])
+        self.write("mantis/tasks/briefs/2026-11-16-sync-takeaways.json", {"mine": [{"task": "t2"}], "theirs": []})   # the meeting recorded t2 as the owner's
         (self.root / "mantis/knowledge/people.md").write_text("## Sam Lee\nPricing owner\n", encoding="utf-8")
 
     def write(self, rel, data):
@@ -55,7 +56,7 @@ class Focus(Fixture):
         self.assertEqual(r["label"], "3 of 5 inputs known")
         self.assertIn("serves promotions, which you follow", r["reason"])
         self.assertIn("due in 1 day", r["reason"])
-        self.assertIn("a commitment you made", r["reason"])
+        self.assertIn("a commitment you made in a meeting", r["reason"])
 
     def test_waiting_effort_and_overdue_are_read_too(self):
         r = self.rank()["t4"]
@@ -73,6 +74,37 @@ class Focus(Fixture):
         self.assertNotIn("commitment", r["a"]["known"])
         self.assertIn("commitment", r["b"]["known"])
 
+    def test_a_takeaway_is_the_owners_only_when_a_meeting_recorded_it_as_mine(self):
+        self.tasks([task("a", "x", 1, source="Takeaway: sync, 2026-11-16"), task("b", "y", 2, source="Takeaway: sync, 2026-11-16")])
+        self.write("mantis/tasks/briefs/2026-11-16-sync-takeaways.json", {"mine": [{"task": "b"}], "theirs": []})
+        r = self.rank()
+        self.assertNotIn("commitment", r["a"]["known"])
+        self.assertIn("commitment", r["b"]["known"])
+        self.assertIn("a commitment you made in a meeting", r["b"]["reason"])
+
+    def test_a_task_that_names_someone_else_as_owner_is_not_a_commitment(self):
+        self.tasks([task("a", "Plan the promotions rollout", 1, source="Added by you", assignee="Sam Lee")])
+        self.assertNotIn("commitment", self.rank()["a"]["known"])
+
+    def test_the_owners_explicit_priority_counts(self):
+        self.tasks([task("h", "x", 1, priority="high"), task("m", "y", 2), task("l", "z", 3, priority="low")])
+        r = self.rank()
+        self.assertEqual((r["h"]["points"], r["m"]["points"], r["l"]["points"]), (3, 0, -1))
+        self.assertIn("high priority", r["h"]["reason"])
+        self.assertEqual(list(r), ["h", "m", "l"])
+
+    def test_older_overdue_ranks_higher_and_the_age_is_bounded(self):
+        self.tasks([task("n", "x", 1, due="2026-11-19"), task("o", "y", 2, due="2026-10-31"), task("v", "z", 3, due="2025-01-01")])
+        r = self.rank()
+        self.assertEqual((r["n"]["points"], r["o"]["points"], r["v"]["points"]), (4, 6, 7))
+        self.assertIn("overdue 20 days", r["o"]["reason"])
+
+    def test_dependencies_are_used_only_when_the_data_states_them(self):
+        self.tasks([task("a", "x", 1), task("b", "y", 2, depends_on=["a"]), task("c", "z", 3)])
+        r = self.rank()
+        self.assertEqual((r["a"]["points"], r["b"]["points"], r["c"]["points"]), (1, -1, 0))
+        self.assertIn("wait on it", r["a"]["reason"])
+
     def test_the_label_counts_inputs_and_never_claims_confidence(self):
         for r in self.rank().values():
             self.assertRegex(r["label"], r"^\d of 5 inputs known$")
@@ -81,7 +113,7 @@ class Focus(Fixture):
     # --- ordering -------------------------------------------------------------------------------------------
     def test_the_best_supported_task_ranks_first(self):
         rows = focus_rank.rank(self.root, TODAY)
-        self.assertEqual([r["id"] for r in rows][:2], ["t2", "t4"])   # t2: a followed card, due tomorrow, a commitment (8); t4: overdue, someone waiting, small (7)
+        self.assertEqual([r["id"] for r in rows][:2], ["t2", "t4"])   # t2: a followed card, due tomorrow, recorded as yours in the meeting; t4: overdue, someone waiting, small (7)
 
     def test_ties_keep_the_today_lists_own_order(self):
         rows = focus_rank.rank(self.root, TODAY)
@@ -278,3 +310,15 @@ class FeedGuard(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoGuessedOwnership(Fixture):
+    def test_a_promotions_title_alone_gets_no_commitment_boost(self):
+        self.tasks([task("p", "Review promotions designs", 1)])
+        r = self.rank()["p"]
+        self.assertNotIn("commitment", r["known"])
+        self.assertNotIn("yours", r["reason"])
+
+    def test_a_task_due_today_reads_due_today(self):
+        self.tasks([task("d", "x", 1, due=TODAY.isoformat())])
+        self.assertIn("due today", self.rank()["d"]["reason"])

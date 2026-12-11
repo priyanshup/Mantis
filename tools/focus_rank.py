@@ -7,8 +7,8 @@
     The same corrections can be made on the Today screen (the "Focus ranking" card): the site calls payload(), correct() and undo().
 
 For each open task it looks for five inputs: the outcome it serves (a card you follow or have on the roadmap), the cost of delay (a
-due date), who is waiting (a named contact), a commitment already made (it came from a meeting takeaway or from you, not from a
-suggestion), and the effort (an estimate). Each is optional. The result is a rank, a one-line reason, and an "inputs known" label:
+due date), who is waiting (a named contact), a commitment already made (explicit only: the task names you, you added it, or a
+meeting recorded it as yours; nothing is guessed from its title), and the effort (an estimate). Each is optional. The result is a rank, a one-line reason, and an "inputs known" label:
 how many of the five inputs were available for that task. The label counts what was known. It does not say how likely the rank is to be right.
 
 Rules (approved 2026-11-20): it never creates or changes a deadline, never reorders or edits a commitment, and never replaces the Today
@@ -59,7 +59,46 @@ def _people(root):
     return sorted({m.group(1).strip() for m in re.finditer(r"(?m)^(?:#{2,4}\s+|\|\s*|-\s+\*\*)([A-Z][a-z]+(?: [A-Z][a-z]+)+)", text)})
 
 
-def score(task, cards, people, today):
+def _mine(root):
+    """Ids of tasks a meeting recorded as the owner's own ('mine' in the saved takeaways). Read only."""
+    ids = set()
+    for p in sorted((Path(root) / "mantis/tasks/briefs").glob("*-takeaways.json")):
+        try:
+            ids |= {m.get("task") for m in json.loads(p.read_text(encoding="utf-8")).get("mine", []) if isinstance(m, dict)}
+        except (OSError, ValueError, AttributeError):
+            pass
+    return ids
+
+
+def _owner_says(task):
+    """True/False when the task names its owner or assignee explicitly (fields owner, assignee), None when it does not."""
+    who = str(task.get("owner") or task.get("assignee") or "").strip()
+    if not who:
+        return None
+    return who.lower() in ("owner", "the owner", "me", "you") or _is_owner(who)
+
+
+def _is_owner(text):
+    try:
+        import people
+        return people.is_owner(text)
+    except Exception:   # the people module is unavailable: treat the name as not the owner, so no boost is given
+        return False
+
+
+def _links(tasks):
+    """Explicit dependencies only: a task field depends_on / blocked_by (list of task ids). Nothing is inferred from titles."""
+    blocks, waits = {}, {}
+    open_ids = {t["id"] for t in tasks}
+    for t in tasks:
+        for d in (t.get("depends_on") or t.get("blocked_by") or []):
+            if d in open_ids:
+                blocks.setdefault(d, []).append(t["id"])
+                waits.setdefault(t["id"], []).append(d)
+    return blocks, waits
+
+
+def score(task, cards, people, today, mine=frozenset(), blocks=None, waits=None):
     """(points, reasons, known) for one task. Points only order the shadow list; they are never written anywhere else."""
     pts, why, known = 0.0, [], {}
     title = task.get("title", "")
@@ -74,8 +113,8 @@ def score(task, cards, people, today):
     if due:
         try:
             days = (datetime.strptime(due, "%Y-%m-%d").date() - today).days
-            pts += 4 if days < 0 else 3 if days <= 2 else 2 if days <= 7 else 1
-            why.append("overdue" if days < 0 else f"due in {days} day{'s' if days != 1 else ''}")
+            pts += (4 + min(-days, 30) // 10) if days < 0 else 3 if days <= 2 else 2 if days <= 7 else 1   # overdue: 4, plus 1 per 10 days, at most 7
+            why.append(f"overdue {-days} day{'s' if days != -1 else ''}" if days < 0 else "due today" if days == 0 else f"due in {days} day{'s' if days != 1 else ''}")
             known["cost of delay"] = True
         except ValueError:
             pass
@@ -85,10 +124,24 @@ def score(task, cards, people, today):
         why.append(f"{who} is waiting")
         known["who is waiting"] = True
     src = task.get("source") or ""
-    if src.startswith("Takeaway:") or src == "Added by you":
-        pts += 2
-        why.append("a commitment you made" if src.startswith("Takeaway:") else "you added it yourself")
-        known["commitment"] = True
+    says = _owner_says(task)
+    if says is not False:   # a task that names someone else as its owner is not the owner's commitment
+        mark = ("it is marked as yours" if says else "you added it yourself" if src == "Added by you"
+                else "a commitment you made in a meeting" if src.startswith("Takeaway:") and task.get("id") in mine else "")
+        if mark:
+            pts += 2
+            why.append(mark)
+            known["commitment"] = True
+    pr = (task.get("priority") or "").lower()
+    if pr in ("high", "low"):
+        pts += 3 if pr == "high" else -1
+        why.append(f"{pr} priority you set")
+    if blocks and blocks.get(task.get("id")):
+        pts += 1
+        why.append(f"{len(blocks[task['id']])} open task{'s' if len(blocks[task['id']]) != 1 else ''} wait on it")
+    if waits and waits.get(task.get("id")):
+        pts -= 1
+        why.append("waits on an open task")
     est = task.get("estimate") or 0
     if est:
         pts += 1 if est <= 30 else 0
@@ -101,10 +154,12 @@ def rank(root=None, today=None):
     """The shadow list, best first. Ties keep the Today list's own order, so the shadow never invents a difference."""
     root = Path(root or ROOT)
     today = today or date.today()
-    cards, people = _cards(root), _people(root)
+    cards, people, mine = _cards(root), _people(root), _mine(root)
+    tasks = _tasks(root)
+    blocks, waits = _links(tasks)
     rows = []
-    for n, t in enumerate(sorted(_tasks(root), key=lambda x: x.get("order", 0))):
-        pts, why, known = score(t, cards, people, today)
+    for n, t in enumerate(sorted(tasks, key=lambda x: x.get("order", 0))):
+        pts, why, known = score(t, cards, people, today, mine, blocks, waits)
         rows.append({"id": t["id"], "title": t["title"], "points": pts, "n": n, "known": sorted(known, key=INPUTS.index),
                      "label": f"{len(known)} of 5 inputs known", "reason": "; ".join(why) or "none of the five inputs is known for this task",
                      "today_position": n + 1, "due": t.get("due", "")})
