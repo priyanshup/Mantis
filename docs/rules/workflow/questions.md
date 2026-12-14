@@ -2,6 +2,28 @@
 
 Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: The owner asks Mantis a question, in chat or with the Ask box on the Today page (MANTIS-IMP-081).
 
+## Search Mantis first (every assistant, every entry point)
+
+For a question about the owner's work, projects, people, decisions or anything Mantis may hold:
+
+- Search Mantis before answering, with the topic, the names and synonyms. Read the feature card, then open
+  the digest sections or register entries the answer rests on (Dig deeper, step 2). A search snippet or a
+  card alone is not enough when a detail matters. Never say you checked a source you did not open.
+- Consult the decisions, gaps and conflicts that touch the answer.
+- If the evidence is incomplete, old or conflicting, say so. Keep what the sources say apart from your own
+  reading and from any assumption.
+- Name the supporting document in plain words, mainly for the claims that matter; no label on every
+  sentence. In anything meant for other people, no internal IDs.
+- Search the web only when the owner asks, or when current outside information would clearly improve the
+  answer, not just because Mantis has a gap. Link what comes from the web and say it did. Put no company
+  detail (names, projects, internal terms) into a search, and respect the paid-call and source-access rules.
+  Only a chat session can do this: the Ask box and unattended jobs have no web access.
+- If Mantis has no evidence, say that; do not fill the gap with a guess.
+
+A general question that has nothing to do with Mantis is answered normally: do not search the owner's files
+to satisfy this rule. This sets how an answer reads. What is filed in the repository still follows the
+core rules (rule 1).
+
 ## Quick answers (the default)
 
 The Ask box, and `python tools/ask.py answer "<question>"` in chat, answer in one step
@@ -10,8 +32,11 @@ every question, no AI) returns the best 3 card lines, the cited relations of the
 features the question names, and the best 6 paragraphs (about 1,000 tokens). The model is called
 once with only those, from an empty folder with a one-line instruction; code then checks every
 quote. About 2,000 to 3,000 tokens and 15 seconds; the same question on unchanged evidence is
-answered from the saved answer with no AI. When the quick answer says its passages were not
-enough, use Dig deeper (the steps below). In a long chat session, prefer `ask.py answer` to
+answered from the saved answer with no AI. Passages are short excerpts (the part that matches the question, cut ends marked "…"), and
+the answer ends with a line saying how many excerpts it rests on and that no full document was opened.
+Question words the pack does not contain are listed to the model as a search hint only; "enough" is judged from what the passages say. A
+cached answer recounts the line from the same pack. When the quick answer is not enough, or weak, it names what is missing and says Dig
+deeper has not been run; use Dig deeper (the steps below). In a long chat session, prefer `ask.py answer` to
 answering by hand: every step of a session re-reads the whole session.
 
 ## Answering a question (Dig deeper)

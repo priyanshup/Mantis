@@ -143,6 +143,10 @@ Return JSON only, no prose:
  "unknowns": ["what the evidence does not say that the owner may need"],
  "enough": true or false: false when the passages below are not enough to answer and a deeper search is needed}
 
+Keep what the passages say apart from any reading of your own, and say in the answer when the evidence is thin, old or conflicting.
+Passages are short excerpts, not whole documents: never say or imply you read a document. A section listing question words not
+matched is only a search hint: the source may use other words. Judge "enough" from what the passages actually say: true only when they
+answer the question; false when they answer it only in part or not at all, and then name what is missing in "unknowns".
 Rules: every quote is copied character for character from a SOURCE passage below (join two pieces with "...").
 A fact that only a CARD line states with "owner answer, <date>" becomes a point with "source": "Owner answer, <date>"
 and no doc or quote. What no passage says goes in unknowns, never in points. No numbers, dates or names that are not
@@ -165,6 +169,34 @@ def chunks(text):
     return [c for c in out if len(c) > 40]
 
 
+EXCERPT = 700   # characters of one passage the pack carries
+
+
+def excerpt(text, keys, width=EXCERPT):
+    """The part of a passage the pack carries. A long passage used to be cut at its first 700 characters, so the sentence that matched the
+    question could be left out; now the window holding most of the question's words is kept, and a cut end is marked with an ellipsis so
+    the pack never looks like the whole passage (2026-12-14)."""
+    if len(text) <= width:
+        return text
+    low = text.lower()
+    hits = sorted(m.start() for k in keys for m in re.finditer(re.escape(k), low))
+    start = 0
+    if hits:
+        best = max(hits, key=lambda h: sum(1 for x in hits if h <= x < h + width - 80))
+        start = max(0, min(best - 60, len(text) - width))
+    return ("… " if start else "") + text[start:start + width].strip() + (" …" if start + width < len(text) else "")
+
+
+def stems(words_):
+    """Distinct content stems of the question's words (a crude suffix strip, five letters), for the coverage check."""
+    out = []
+    for w in words_:
+        w = re.sub(r"(ing|ed|es|s)$", "", w) if len(w) > 5 else w
+        if len(w) >= 4 and w[:5] not in out:
+            out.append(w[:5])
+    return out
+
+
 def evidence(question, n_passages=6, card_lines=3, n_rel=4):
     """The evidence pack for one call, from the search index (tools/search.py, MANTIS-IMP-086): the best card lines,
     cited relations of the people, systems and features the question names, and the best passages, at most 3 per source."""
@@ -179,8 +211,14 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
         parts += ["", "=== RELATIONS (from the entity register, each with its source; quote from passages, not from these) ==="]
         parts += [f"{line} ({src})" for line, src in rels]
     parts += ["", "=== SOURCE PASSAGES (quote only from these) ==="]
-    parts += [f"[{doc} \"{title[:80]}\"] {text[:700]}" for doc, title, text in sorted(picked, key=lambda x: x[0])]
+    keys = [w[:5] for w in dict.fromkeys(q) if len(w) >= 4]
+    parts += [f"[{doc} \"{title[:80]}\"] {excerpt(text, keys)}" for doc, title, text in sorted(picked, key=lambda x: x[0])]
     extra = side_evidence(question, q)
+    seen = " ".join((parts + extra)[1:]).lower()   # without the QUESTION line, which holds every word of the question
+    missing = [s for s in stems(q) if s not in seen]   # question words the pack does not contain: a retrieval hint for the model, not proof that evidence is missing
+    if missing:
+        extra += ["", "=== QUESTION WORDS NOT MATCHED ABOVE (a search hint only: the source may use other words, so the evidence can still answer) ===",
+                  ", ".join(missing)]
     return "\n".join(parts + extra)
 
 
@@ -207,6 +245,25 @@ def side_evidence(question, q):
     return out
 
 
+def pack_note(pack, enough=True, unknowns=None, strength=""):
+    """What the owner is told about the evidence behind an answer, counted from the pack itself so it also holds for a cached answer.
+    It carries short excerpts, never whole documents. When the passages were not enough, or the answer is weak, say what is missing
+    and point to Dig deeper, which this has not run."""
+    docs_ = re.findall(r'^\[(MANTIS-DOC-\d{4}) "', pack, re.M)
+    cards_ = re.findall(r"^\[[a-z0-9-]+\] ", pack, re.M)
+    more = [name for head, name in (("=== RELATIONS", "relations"), ("=== OPEN QUESTIONS", "open questions"),
+                                    ("=== DECISIONS", "decisions"), ("=== GLOSSARY", "glossary rows")) if head in pack]
+    bits = [f"{len(docs_)} short excerpt(s) from {len(set(docs_))} document(s)", f"{len(cards_)} card line(s)"] + more
+    note = "Based on " + ", ".join(bits) + ". An excerpt may be cut; no full document was opened."
+    if not enough:
+        miss = "; ".join(str(u)[:160] for u in (unknowns or [])[:3]) or "the passages do not say"
+        note += (f"\nNot enough evidence for a full answer. Missing: {miss}. "
+                 "Dig deeper would search wider and open the full sections; it has not been run for this answer.")
+    elif strength.strip().lower().startswith("weak"):
+        note += "\nThe evidence is weak. Dig deeper would search wider and open the full sections; it has not been run for this answer."
+    return note
+
+
 def answer(question):
     """One-step answer: evidence by code, one model call, quotes checked by code. Reuses a saved answer when the
     same question meets the same evidence. Returns {"summary", "usage", "reused"}."""
@@ -220,8 +277,11 @@ def answer(question):
         except (OSError, ValueError):
             continue
         if b.get("evidence_key") == key and same(b.get("title", "")) == same(question):
+            first = b["sections"][0]["bullets"][0]
+            unk = [x["text"] for s in b["sections"] if s["name"] == "Not known" for x in s["bullets"]]
+            note = pack_note(pack, b.get("enough", True), unk, first.get("detail", ""))   # counted from this pack, which is the saved one
             return {"summary": "Answered before from the same evidence; nothing has changed since, so it was reused (no AI used).\n\n"
-                    + b["sections"][0]["bullets"][0]["text"], "usage": None, "reused": True}
+                    + first["text"] + "\n\n" + note, "usage": None, "reused": True}
     out, usage = support.run_model_text(ONE_STEP + "\n\n" + pack, role="ask", bare=True)
     m = re.search(r"\{.*\}", out, re.S)
     try:
@@ -231,13 +291,14 @@ def answer(question):
     if not a.get("answer"):
         return {"summary": "The answer could not be read from the model's reply. Try again, or use Dig deeper.", "usage": usage, "reused": False}
     a["question"] = question
+    note = pack_note(pack, a.get("enough", True), a.get("unknowns"), a.get("strength", ""))
+    a["note"] = note
     tmp = BRIEFS / f".answer-{key}.json"
     BRIEFS.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(a, ensure_ascii=False), encoding="utf-8")
     brief = save(tmp, extra={"evidence_key": key, "mode": "one step", "enough": a.get("enough", True), "usage": usage})
     tmp.unlink(missing_ok=True)
-    note = "" if a.get("enough", True) else "\n\nThe passages were not enough for a full answer: use Dig deeper for a wider search."
-    return {"summary": a["answer"] + note + (f"\n\n{brief['quotes_not_found']} quote(s) not found in their source." if brief["quotes_not_found"] else ""),
+    return {"summary": a["answer"] + "\n\n" + note + (f"\n\n{brief['quotes_not_found']} quote(s) not found in their source." if brief["quotes_not_found"] else ""),
             "usage": usage, "reused": False}
 
 
@@ -276,6 +337,8 @@ def save(path, extra=None):
         sections.append({"name": "Conflicts and open questions", "bullets": [{"text": str(c)[:400], "detail": "", "source": ""} for c in a["conflicts"][:8]]})
     if a.get("unknowns"):
         sections.append({"name": "Not known", "bullets": [{"text": str(u)[:400], "detail": "", "source": ""} for u in a["unknowns"][:8]]})
+    if a.get("note"):
+        sections.append({"name": "About this answer", "bullets": [{"text": str(a["note"])[:700], "detail": "", "source": ""}]})
     brief = {"for": "Ask Mantis", "kind": "answer", "date": date.today().isoformat(), "title": a["question"][:120], "sections": sections,
              "quotes_checked": len(pts), "quotes_not_found": bad, **(extra or {})}
     BRIEFS.mkdir(parents=True, exist_ok=True)

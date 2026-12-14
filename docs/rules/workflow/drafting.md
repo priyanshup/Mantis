@@ -15,7 +15,8 @@ epics and stories, meeting preparation. Treat what follows as guidance that bend
 - Never invent impact, metrics, baselines, owners, decisions, dates or quotes. When the sources do not say, write **Unknown** or **Gap** and say what
   would fill it. A number without a source is not written.
 - Facts come from Mantis, read with its own tools (each skill lists them): tasks, meetings and follow-ups, decisions, open questions, feature cards,
-  sources. Read only what the draft needs.
+  sources. Read only what the draft needs. Looking something up for a draft follows `questions.md` ("Search Mantis first"): open the section a claim
+  rests on and say what is thin or conflicting. A draft keeps the stricter labels below; a chat answer cites its sources in plain words.
 
 ## Questions
 

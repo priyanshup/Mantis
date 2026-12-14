@@ -33,6 +33,11 @@ without the owner's approval of the exact change), pasted notes, answers from th
 Questions page: each has one file in `docs/rules/workflow/`, named in `docs/rules/WORKFLOW.md`. Read
 the index, then that file.
 
+## Questions about the owner's work
+Search Mantis before answering, open what the answer rests on, and say what is thin, old or
+conflicting. Web research only when asked or when it clearly helps, linked and kept free of company
+detail. A question unrelated to Mantis is answered normally. Full text: `workflow/questions.md`.
+
 ## Reading, cheapest first
 A subject: `python tools/context.py <name>`, then its card. A person, system or place:
 `python tools/graph.py <name>`; someone the owner works with: `python tools/people.py show <name>`.
