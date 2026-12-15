@@ -81,20 +81,60 @@ def bm25(query, items, k1=1.4, b=0.75):
     return sorted(out, reverse=True)
 
 
-def collect(question, n_cards=2, n_docs=6):
-    """Everything code can find for a question, with no AI: cards, sources, open questions, glossary rows, decisions."""
+def indexed_sources(question, q, n_docs):
+    """(sources, problem): the sources the search index ranks highest for a question (one per source, best passage first), or
+    (None, the error) when the index cannot be used. Same index as the one-step pack (evidence), so gather and evidence rank sources
+    the same way (MANTIS-IMP-086). The caller falls back to the summary scan and says so."""
+    con = None
+    try:
+        import search
+        con = search.connect()
+        search.update(con)
+        picked, *_ = search.search(question, q, n_passages=n_docs, per_doc=1, con=con)
+        return list(dict.fromkeys(d for d, _, _ in picked)), ""
+    except Exception as err:   # not silent: the error is returned and gather prints it
+        return None, f"{type(err).__name__}: {err}"[:200]
+    finally:
+        if con is not None:
+            con.close()
+
+
+def docs_by_id(ids):
+    """The same records as docs(), for the named digests only."""
+    out = {}
+    for i in ids:
+        p = M / "02_digests" / f"{i}.md"
+        if p.exists():
+            fm, body = frontmatter.split(p.read_text(encoding="utf-8"))
+            out[i] = {"title": fm.get("original_title", ""), "summary": section(body, "Summary"), "text": ""}
+    return out
+
+
+def collect(question, n_cards=2, n_docs=6, legacy=False):
+    """Everything code can find for a question, with no AI: cards, sources, open questions, glossary rows, decisions.
+    Sources come from the search index (the passages' best matches, so a fact outside a summary still finds its source) and only those
+    digests are read. legacy=True, or an unusable index, ranks every digest's summary instead (the earlier behaviour)."""
     q = expand(question)
-    cs, ds = cards(), docs()
-    top_c, scored = bm25(q, cs, b=CARD_B)[:n_cards], bm25(q, ds)
-    top_d = scored[:n_docs]
-    if top_c:   # sources a top card itself cites are curated links: add up to 3 per card the word scores missed
+    cs = cards()
+    ids, problem = (None, "") if legacy else indexed_sources(question, q, n_docs)
+    if ids is None:
+        ds = docs()
+        top_c, scored = bm25(q, cs, b=CARD_B)[:n_cards], bm25(q, ds)
+        top_d = scored[:n_docs]
         rank = {d: s for s, d in scored}
+    else:
+        top_c = bm25(q, cs, b=CARD_B)[:n_cards]
+        cited_ids = [d for _, slug in top_c for d in dict.fromkeys(re.findall(r"MANTIS-DOC-\d{4}", cs[slug]["curated"]))]
+        ds = docs_by_id(dict.fromkeys(ids + cited_ids))
+        top_d = [(f"rank {n}", d) for n, d in enumerate((d for d in ids if d in ds), 1)]
+        rank = {}
+    if top_c:   # sources a top card itself cites are curated links: add up to 3 per card the word scores missed
         shown = {d for _, d in top_d}
         for _, slug in top_c:
             cites = re.findall(r"MANTIS-DOC-\d{4}", cs[slug]["curated"])
             cited = [d for d in dict.fromkeys(cites) if d in ds and d not in shown]
             add = sorted(((cites.count(d), rank.get(d, 0), d) for d in cited), reverse=True)[:3]   # Q2: a second card's citations (customer-onboarding) were ignored
-            top_d += [(rank.get(d, 0), d) for _, _, d in add]
+            top_d += [(rank.get(d, 0) if ids is None else "cited by the card", d) for _, _, d in add]
             shown |= {d for _, _, d in add}
     items = json.loads((K / "map" / "open-items.json").read_text(encoding="utf-8")) if (K / "map" / "open-items.json").exists() else []
     qs = set(q)
@@ -108,17 +148,22 @@ def collect(question, n_cards=2, n_docs=6):
             gloss.append(" | ".join(cells)[:300])
     import decisions
     decs = [d for d in decisions.decisions() if len(qs & set(words(d["decision"]))) >= 3]
-    return {"q": q, "cards": cs, "docs": ds, "top_c": top_c, "top_d": top_d, "open": opens, "glossary": gloss, "decisions": decs}
+    return {"q": q, "cards": cs, "docs": ds, "top_c": top_c, "top_d": top_d, "open": opens, "glossary": gloss, "decisions": decs,
+            "problem": problem}
 
 
 def gather(question, n_cards=2, n_docs=6):
     e = collect(question, n_cards, n_docs)
     cs, ds = e["cards"], e["docs"]
     print(f"QUESTION: {question}\nSearch words: {', '.join(dict.fromkeys(e['q']))}\n")
+    if e["problem"]:
+        print(f"NOTE: the search index could not be used ({e['problem']}). Sources below are ranked from their summaries only, "
+              "so a fact that is not in a summary may be missed. Run `python tools/search.py rebuild`.\n")
     for s, slug in e["top_c"]:
         print(f"--- CARD {slug} ({cs[slug]['title']}), score {s} ---\n{cs[slug]['curated'][:3500]}\n")
     for s, d in e["top_d"]:
-        print(f"--- SOURCE {d} \"{ds[d]['title']}\", score {s} ---\n{ds[d]['summary'][:900]}\n")
+        how = s if isinstance(s, str) else f"score {s}"
+        print(f"--- SOURCE {d} \"{ds[d]['title']}\", {how} ---\n{ds[d]['summary'][:900]}\n")
     for o in e["open"]:
         print(f"OPEN QUESTION {o['id']} [{o['status']}]: {o['topic'][:200]}")
     for g in e["glossary"]:
@@ -143,6 +188,7 @@ Return JSON only, no prose:
  "unknowns": ["what the evidence does not say that the owner may need"],
  "enough": true or false: false when the passages below are not enough to answer and a deeper search is needed}
 
+A passage marked "other market" comes from a source recorded for a different market than the one the question names (see the SCOPE section): use it for that market only if its own text says it applies. "market not recorded" means the source does not say which market it covers: judge from its text, and say that its market is not recorded.
 Keep what the passages say apart from any reading of your own, and say in the answer when the evidence is thin, old or conflicting.
 Passages are short excerpts, not whole documents: never say or imply you read a document. A section listing question words not
 matched is only a search hint: the source may use other words. Judge "enough" from what the passages actually say: true only when they
@@ -212,7 +258,11 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
         parts += [f"{line} ({src})" for line, src in rels]
     parts += ["", "=== SOURCE PASSAGES (quote only from these) ==="]
     keys = [w[:5] for w in dict.fromkeys(q) if len(w) >= 4]
-    parts += [f"[{doc} \"{title[:80]}\"] {excerpt(text, keys)}" for doc, title, text in sorted(picked, key=lambda x: x[0])]
+    marks, scope_note = scope_marks(con, question, picked)
+    con.close()
+    parts += [f"[{doc} \"{title[:80]}\"]{marks.get(doc, '')} {excerpt(text, keys)}" for doc, title, text in sorted(picked, key=lambda x: x[0])]
+    if scope_note:
+        parts += ["", scope_note]
     extra = side_evidence(question, q)
     seen = " ".join((parts + extra)[1:]).lower()   # without the QUESTION line, which holds every word of the question
     missing = [s for s in stems(q) if s not in seen]   # question words the pack does not contain: a retrieval hint for the model, not proof that evidence is missing
@@ -220,6 +270,26 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
         extra += ["", "=== QUESTION WORDS NOT MATCHED ABOVE (a search hint only: the source may use other words, so the evidence can still answer) ===",
                   ", ".join(missing)]
     return "\n".join(parts + extra)
+
+
+def scope_marks(con, question, picked):
+    """({doc: ' (label)'}, note) when the question names exactly one market and a markets file exists; otherwise ({}, ''). A source
+    recorded only for other markets is marked, one with no recorded market is marked, and both stay in the pack (tools/scope.py)."""
+    import scope, search
+    cfg = scope.load()
+    named = scope.question_markets(question, cfg) if cfg else []
+    if not named or scope.is_cross(question, named):
+        return {}, ""
+    sc = search.doc_scopes(con, {d for d, _, _ in picked}, cfg)
+    marks = {}
+    for d, s in sc.items():
+        lab = scope.label(scope.classify(named, s), s)
+        if lab:
+            marks[d] = f" ({lab})"
+    if not marks:
+        return {}, ""
+    return marks, (f"=== SCOPE ===\nThe question names {', '.join(named)}. A passage marked \"other market\" comes from a source recorded only for a different "
+                   "market: use it only if the source says it applies here, and say so. \"market not recorded\" means the source does not say which market it covers.")
 
 
 def side_evidence(question, q):

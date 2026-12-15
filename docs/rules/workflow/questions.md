@@ -42,8 +42,13 @@ answering by hand: every step of a session re-reads the whole session.
 ## Answering a question (Dig deeper)
 
 1. **Gather.** `python tools/ask.py gather "<question>"`. It prints, cheapest first: the two cards
-   that match best (their curated part), the six closest sources (their Summary), open questions,
+   that match best (their curated part), the closest sources (their Summary; ranked by the search
+   index on the whole text, so a fact outside the summary still finds its source), open questions,
    decisions and glossary rows that touch the question. Mishearings and aliases are folded in.
+   If the question names one market and `mantis/config/markets.json` exists, sources recorded only
+   for other markets rank lower and the pack marks them "other market"; a source with no recorded
+   market is marked "market not recorded". Nothing is dropped, and a market is never inferred
+   from free text (`tools/scope.py`).
 2. **Check the passage.** For a business rule, number, date, owner or scope, open the exact section
    it rests on: `python tools/ask.py section <DOC-ID> "Business Rules"`. Never state one of those
    from a card or a summary alone. If the gathered sources look wrong, say so and search further

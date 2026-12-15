@@ -12,7 +12,7 @@ answered.py | 182 | What the owner has already settled, so Mantis never asks it 
 answers.py | 121 | Check the owner's answers before recording them (MANTIS-IMP-050). Stdlib only. | mishear
 apply_edits.py | 66 | Apply page, epic and story edits the owner saved from the site (mantis/00_inbox/edit-*.md). | edit_common
 archgraph.py | 73 | Write docs/system/MODULE_GRAPH.md: which layer of tools/ imports which, as Mermaid diagrams (stdlib only). | codemap
-ask.py | 385 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, queryterms, search, support
+ask.py | 455 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, queryterms, scope, search, support
 assets.py | 456 | Knowledge assets: reusable diagrams and visuals from the sources (MANTIS-IMP-008). | 
 assoc.py | 40 | How an open question relates to a feature card (stdlib only). | 
 atl.py | 488 | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds (MANTIS-IMP-087). Stdlib only. | noconsole
@@ -91,7 +91,8 @@ readme_html.py | 155 | Make docs/mantis-readme.html from README.md: one page, li
 refresh_report.py | 114 | What a card refresh changed and what it cost: curated part before and after, plus exact token use (MANTIS-IMP-090). Stdlib only. | 
 repeats.py | 102 | Repetition check: what an output says twice (MANTIS-IMP-094). Stdlib, no AI. | answered
 schedule.py | 258 | The owner's recurring meetings and away periods (MANTIS-IMP-037, MANTIS-IMP-038). | datafile, people
-search.py | 320 | Search index for questions: SQLite full-text search plus the entity graph (MANTIS-IMP-086). | frontmatter, queryterms
+scope.py | 180 | Market scope for retrieval: which market a source is recorded for, and which one a question names. | frontmatter
+search.py | 349 | Search index for questions: SQLite full-text search plus the entity graph (MANTIS-IMP-086). | frontmatter, queryterms, scope
 selftest.py | 370 | Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does). | decisions, folderguide, layout, noconsole, pagecheck, pull, readiness, readme_html
 serve.py | 77 | Serve the Mantis site at http://localhost:8000 and rebuild it when Markdown changes. | jobs, noconsole, webserver/config, webserver/handler, webserver/lifecycle, webserver/watching
 session_start.py | 161 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | brief, briefcheck, corefresh, followups, freshness, guard, inbox_outcomes, local_config

@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 K = M / "knowledge"
 DB = (Path(os.environ["LOCALAPPDATA"]) / "Mantis" if os.environ.get("LOCALAPPDATA") else Path(tempfile.gettempdir()) / "Mantis") / "search.db"
-VERSION = "2"   # raise when what is indexed or how it is cut changes: the next update rebuilds everything
+VERSION = "3"   # raise when what is indexed or how it is cut changes: the next update rebuilds everything
 
 
 def connect(path=None):
@@ -38,6 +38,7 @@ def connect(path=None):
     con = sqlite3.connect(str(p))
     con.execute("CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, hash TEXT)")
     con.execute("CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT)")
+    con.execute("CREATE TABLE IF NOT EXISTS docscope (doc TEXT PRIMARY KEY, region TEXT, scope TEXT)")   # what each digest records, read when it is indexed (scope.py decides what it means)
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5(text, title, kind UNINDEXED, ref UNINDEXED, doc UNINDEXED, "
                 "path UNINDEXED, tokenize='porter unicode61 remove_diacritics 2')")
     return con
@@ -75,6 +76,24 @@ def read(p, kind):
     return fm.get("feature") or p.stem, fm.get("title", p.stem), body.split("<!-- GENERATED")[0]
 
 
+def scope_meta(p):
+    """(region, scope field as JSON) of a digest: stored raw; scope.py interprets it when a question is asked."""
+    fm, _ = frontmatter.split(p.read_text(encoding="utf-8"))
+    return str(fm.get("region", "") or ""), json.dumps(fm.get("scope")) if fm.get("scope") else ""
+
+
+def doc_scopes(con, docs, cfg):
+    """{document: scope} for the given documents, from the index. A document the index has no row for is unknown."""
+    import scope
+    docs = list(docs)
+    rows = {}
+    for i in range(0, len(docs), 400):
+        part = docs[i:i + 400]
+        rows.update({d: (r, sf) for d, r, sf in con.execute(
+            f"SELECT doc, region, scope FROM docscope WHERE doc IN ({','.join('?' * len(part))})", part)})
+    return {d: scope.doc_scope(rows.get(d, ("", ""))[0], json.loads(rows[d][1]) if d in rows and rows[d][1] else None, cfg) for d in docs}
+
+
 def relation_rows():
     """Cited relations from the entity graph, one row each: tiny, precise evidence."""
     mp = K / "map" / "entities.json"
@@ -96,7 +115,7 @@ def update(con=None, quiet=True, full=False):
     """Re-index only what changed since the last update. Returns (files re-indexed, files removed)."""
     con = con or connect()
     if full or (con.execute("SELECT v FROM meta WHERE k='version'").fetchone() or [None])[0] != VERSION:
-        con.execute("DELETE FROM chunks"); con.execute("DELETE FROM files")
+        con.execute("DELETE FROM chunks"); con.execute("DELETE FROM files"); con.execute("DELETE FROM docscope")
         con.execute("INSERT OR REPLACE INTO meta VALUES ('version', ?)", (VERSION,))
     known = dict(con.execute("SELECT path, hash FROM files").fetchall())
     seen, changed = set(), 0
@@ -108,11 +127,14 @@ def update(con=None, quiet=True, full=False):
         if known.get(key, "").startswith(stamp + "|"):
             continue   # same size and time as when indexed: not read again
         ref, title, body = read(p, kind)
-        h = stamp + "|" + hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
+        meta = scope_meta(p) if kind == "source" else ("", "")
+        h = stamp + "|" + hashlib.sha1((body + "\0" + meta[0] + "\0" + meta[1]).encode("utf-8")).hexdigest()[:16]
         if known.get(key, "").split("|")[-1] == h.split("|")[-1]:
             con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (key, h))   # touched, not changed: just note the new time
             continue
         con.execute("DELETE FROM chunks WHERE path = ?", (key,))
+        if kind == "source":
+            con.execute("INSERT OR REPLACE INTO docscope VALUES (?, ?, ?)", (ref, meta[0], meta[1]))
         con.executemany("INSERT INTO chunks (text, title, kind, ref, doc, path) VALUES (?, ?, ?, ?, ?, ?)",
                         [(c, title, kind, ref, ref if kind == "source" else "", key) for c in chunks_of(body)])
         con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (key, h))
@@ -127,6 +149,7 @@ def update(con=None, quiet=True, full=False):
     seen.add("map/entities.json")
     gone = [k for k in known if k not in seen]
     for k in gone:
+        con.execute("DELETE FROM docscope WHERE doc = ?", (Path(k).stem,))
         con.execute("DELETE FROM chunks WHERE path = ?", (k,)); con.execute("DELETE FROM files WHERE path = ?", (k,))
     con.commit()
     if not quiet:
@@ -257,6 +280,12 @@ def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None
     cited = set(re.findall(r"MANTIS-DOC-\d{4}", " ".join(c[0] for c in cards)))
     subject = card_docs(cards[0][3]) if cards else set()   # the sources of the card the question is most about
     keys = [w[:5] for w in dict.fromkeys(words) if len(w) >= 4]   # distinct content words, by stem-ish prefix
+    import scope
+    cfg = scope.load()
+    named = scope.question_markets(question, cfg) if cfg else []
+    cls = {}
+    if named and not scope.is_cross(question, named):   # one market named: sources recorded only for other markets rank lower (never dropped)
+        cls = {d: scope.classify(named, sc) for d, sc in doc_scopes(con, {r[4] for r in rows if r[2] == "source"}, cfg).items()}
     scored = []
     for text, title, kind, ref, doc, s in rows:
         if kind != "source":
@@ -264,7 +293,7 @@ def search(question, words, n_passages=8, per_doc=3, n_card=4, n_rel=4, con=None
         low = text.lower()
         coverage = sum(1 for k in keys if k in low) / len(keys) if keys else 1.0   # more of the question's words beats one word many times
         score = (-s * (1.3 if doc in boost else 1.0) * (1.2 if doc in cited else 1.0)   # bm25() is lower-is-better
-                 * (1.6 if doc in subject else 1.0) * (0.5 + coverage))
+                 * (1.6 if doc in subject else 1.0) * (0.5 + coverage) * scope.weight(cls.get(doc)))
         scored.append((score, text, title, doc))
     scored.sort(key=lambda x: -x[0])
     picked, per = [], {}

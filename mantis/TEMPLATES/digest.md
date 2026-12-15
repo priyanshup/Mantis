@@ -4,6 +4,7 @@ source_file: 01_sources/MANTIS-DOC-XXXX/YYYY-MM-DD.ext
 original_title: "[exact original wiki page title]"
 version: 1
 region: [e.g. a market name, or "Global"]
+scope: <optional: market names from mantis/config/markets.json, or "global". Leave the line out when the market is not known; it is never guessed>
 topics: [tag1, tag2, tag3]
 work: <optional: business, technical or both; delete the line to take the type of the cards it joins>
 key_entities: [Entity1, Entity2, Entity3]

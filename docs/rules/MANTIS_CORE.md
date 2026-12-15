@@ -60,7 +60,10 @@ generated file (guide, tree, HTML, code map, `knowledge/map/*`); change its sour
 Privacy: `.gitignore` is an allow-list with exceptions (for example `mantis/README.md`,
 `mantis/TEMPLATES/`), so read it rather than assume. Committed rules, examples, tests, indexes and
 generated docs hold no private data: use synthetic examples that `tools/leakcheck.py` allows.
-Context: cards carry no market or brand key, and a digest's `region` is free text. Name the project or topic in each answer and say so when a fact comes from another one; do not
+Context: cards carry no market or brand key, and a digest's `region` is free text. Search marks
+and ranks by market only from an optional digest `scope:` field or an exact `region` match against
+the owner's `mantis/config/markets.json` (`tools/scope.py`); anything else is unknown, not guessed.
+Name the project or topic in each answer and say so when a fact comes from another one; do not
 carry a fact across subjects without a source that links them.
 Evidence: keep fact, assumption, decision, open question, conflict and history apart. Use stable
 IDs and links; add a relationship only when a source supports it. A summary, card, graph edge or
