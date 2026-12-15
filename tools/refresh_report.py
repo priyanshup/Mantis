@@ -3,7 +3,7 @@
     python tools/refresh_report.py SNAPSHOT_DIR [--since YYYY-MM-DDTHH:MM]
 
 SNAPSHOT_DIR holds copies of the cards taken before the refresh (features/ and topics/, e.g.
-mantis/03_archive/cards-before-refresh-<date>/). For each card that changed it prints the front-matter
+mantis/03_archive/<year>/cards-snapshot-<MMDD>/). For each card that changed it prints the front-matter
 fields that changed, the sections whose text changed (lines added and removed), and the tokens of the
 "refresh-card" job that did it, read from the job record Claude Code itself reported (input, output,
 cache reads and writes, cost, turns, seconds). Writes the same as REPORT.md in SNAPSHOT_DIR.

@@ -84,6 +84,8 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `selftest.py` | Self-test for the Mantis engine. Run before every commit (the pre-commit hook does). | standard library |
 | `toollist.py` | Write tools/README.md, the one list of tools, from each tool's own first help line. | standard library |
 | `codemap.py` | Write docs/system/CODEMAP.md: every tool and front-end file with its one-line purpose, size and neighbours. | standard library |
+| `folderguide.py` | Folder guide: what every folder is for, written once in docs/system/FOLDERS.json and shown in two generated places. | standard library |
+| `readme_html.py` | Make docs/mantis-readme.html from README.md: one page, light and dark theme, a contents list, diagrams drawn offline. | markdown |
 | `stylelint.py` | Style lint: keeps colour, type and layout in the theme, not in widgets. | standard library |
 | `unusedcss.py` | Find (and with --apply remove) CSS rules whose class or id appears nowhere in the site. | standard library |
 | `citations.py` | Citation checks that code can do: do the cited sources exist and belong where they are cited? | standard library |

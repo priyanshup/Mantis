@@ -17,7 +17,7 @@ flowchart LR
   L5["Page builders<br/>26 modules"]
   L6["Pull and ingest<br/>22 modules"]
   L7["Server and jobs<br/>16 modules"]
-  L8["Shared helpers<br/>10 modules"]
+  L8["Shared helpers<br/>12 modules"]
   L0 -->|1| L3
   L0 -->|1| L4
   L0 -->|4| L5
@@ -29,7 +29,7 @@ flowchart LR
   L2 -->|2| L5
   L2 -->|1| L6
   L2 -->|9| L7
-  L2 -->|1| L8
+  L2 -->|3| L8
   L3 -->|9| L2
   L3 -->|19| L4
   L3 -->|6| L6
@@ -47,13 +47,13 @@ flowchart LR
   L5 -->|20| L4
   L5 -->|3| L6
   L5 -->|5| L7
-  L5 -->|1| L8
+  L5 -->|3| L8
   L6 -->|8| L2
   L6 -->|1| L3
   L6 -->|23| L4
   L6 -->|1| L5
   L6 -->|8| L7
-  L6 -->|9| L8
+  L6 -->|10| L8
   L7 -->|1| L2
   L7 -->|3| L3
   L7 -->|8| L4
@@ -91,7 +91,7 @@ schedule | Server and jobs | 8
 - **Page builders**: archgraph, assets, build_map, build_site, codemap, diagramdraft, diagramrender, pagebuild/changes, pagebuild/day, pagebuild/decisions, pagebuild/diagrams, pagebuild/feature, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/library, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/people, pagebuild/registry, pagebuild/text, pagebuild/topic, pagebuild/work, site_pages, toollist
 - **Pull and ingest**: apply_edits, ask, classify, consolidate, entry, evaluate, extract, learn, maintain, pilot, prune_sources, pull, pulldraft, pullkit/apply, pullkit/appview, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/state, refresh_report, steps
 - **Server and jobs**: backup, buildlock, jobguard, jobs, local_config, noconsole, schedule, serve, webserver/cardlinks, webserver/config, webserver/focus, webserver/handler, webserver/inbox, webserver/lifecycle, webserver/routes, webserver/watching
-- **Shared helpers**: edit_common, export, inbox_outcomes, mishear, peopleview, queryterms, skill_suggest, skills, support, tasksplit
+- **Shared helpers**: edit_common, export, folderguide, inbox_outcomes, mishear, peopleview, queryterms, readme_html, skill_suggest, skills, support, tasksplit
 
 ## Two-way imports
 

@@ -8,7 +8,7 @@ How Mantis works. Three groups, by the question each answers.
 |---|---|
 | `PROJECT_VISION.md` | Always: the purpose and the rules that never change. |
 | `WORKFLOW.md` | Index of the workflow: which file in `workflow/` to read for each task, and the rules for every task. |
-| `workflow/` | One file per task: `ingest.md`, `answers.md`, `edits.md`, `day.md` (daily brief, people, meeting briefs, time away). |
+| `workflow/` | One file per task (pull, ingest, inbox, answers, edits, day, questions, growth, drafting, ramp-up, learn). `WORKFLOW.md` names which. |
 | `WORKFLOW_RULES.md` | A checklist step points to a rule (confidence, conflicts, assumptions). Open only the section named. |
 | `OUTPUTS_GUIDE.md` | Writing anything for a reader: feature pages, epics, stories, answers. |
 | `WRITING_STYLE.md` | Checking tone and wording before handing text over. |
@@ -19,11 +19,14 @@ How Mantis works. Three groups, by the question each answers.
 |---|---|
 | `SYSTEM_ARCHITECTURE.md` | Changing how the pieces fit: layers, generated files, the site. |
 | `ARCHITECTURE_DECISIONS.md` | You need the reason behind a design choice (AD-001 onwards). |
+| `FOLDER_GUIDE.md` | Finding out what a folder is for and whether it is private (generated from `FOLDERS.json`). |
 | `MAINTENANCE.md` | Cleaning up: what is generated, what is removed automatically, what is kept. |
 | `SKILLS.md` | Setting up a machine, or choosing a skill or tool. |
 | `site-journeys/SITE_JOURNEYS.html` | Open in a browser: pictures of every site page, how pages connect, what each action does, and pages with no way in. |
 
-## project/ — plans and history
+`CODEMAP.md`, `MODULE_GRAPH.md`, `FOLDER_GUIDE.md` and `mantis-readme.html` are generated: change their source, not them. `docs/system` is committed except `ARCHITECTURE_DECISIONS.md`, which names company detail and is git-ignored.
+
+## project/ — plans and history (private, git-ignored)
 
 | File | Read it when |
 |---|---|

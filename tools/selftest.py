@@ -147,6 +147,10 @@ def docs():
     check("docs", size <= 5000, f"CLAUDE.md is {size} bytes (budget 5000): it is read every session, move detail into docs/ (IMP-109)")
     import toollist
     check("docs", toollist.current(), "tools/README.md does not list the tools on disk; run python tools/toollist.py")
+    import folderguide, readme_html
+    for problem in folderguide.problems() + folderguide.stale():
+        check("docs", False, problem)
+    check("docs", not readme_html.stale(), readme_html.stale() or "")
 
 
 def incremental():

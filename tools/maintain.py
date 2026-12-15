@@ -256,6 +256,14 @@ def report():
                                    "python tools/repeats.py --outputs shows where.")
     except Exception as e:
         skipped("Repeats", f"Repetition check skipped: {e}")
+    try:   # a review item left in docs/project/reviews/open for over 30 days: decide it, so open means open
+        import folderguide
+        old = folderguide.old_open_reviews()
+        if old:
+            add("todo", "Reviews", f"{len(old)} review item(s) open for over {folderguide.REVIEW_DAYS} days: " + ", ".join(f"{n} ({a} days)" for n, a in old[:6]) +
+                ". Move each to reviews/done, or say why it stays open.")
+    except Exception as e:
+        skipped("Reviews", f"Review age check skipped: {e}")
     add("info", "Archive", f"03_archive holds {size / 1e6:.1f} MB" + (f"; older than 90 days: {', '.join(oldest[:6])}. The owner decides what to delete." if oldest else "."))
 
     try:   # work that waits too long to be committed cannot be rolled back or bisected (IMP-112 item 2): warn after a day

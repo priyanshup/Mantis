@@ -105,11 +105,6 @@ One card per subject that is not a roadmap feature (template: `TEMPLATES/topic-c
 matter `match_topics` links digests to the card by their topic tags; everything below the
 GENERATED marker is rewritten on every rebuild.
 """,
-    "03_archive/README.md": """# 03_archive
-
-Things Mantis no longer uses day to day but keeps as a record. Nothing here is deleted
-automatically. Name snapshot folders `<what>-<YYYY-MM-DD>/`.
-""",
     "config/denylist.txt": "# Extra terms the engine repo must never contain (tools/leakcheck.py). One per line. Local only.\n",
 }
 

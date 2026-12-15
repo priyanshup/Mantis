@@ -25,6 +25,7 @@
 !/docs/
 /docs/*
 !/docs/README.md
+!/docs/mantis-readme.html
 !/docs/rules/
 !/docs/system/
 /docs/system/ARCHITECTURE_DECISIONS.md

@@ -15,7 +15,7 @@ chosen by the owner on Sources > Inbox (or with `python tools/inbox_outcomes.py`
 
 ## Rules
 
-- The source file is never deleted or moved by this. Nothing is digested automatically: a pull is started by the owner and shows its preview first.
+- Choosing an outcome never deletes or moves the file. Only a pull that digests it moves the original out of the inbox, into `01_sources/` (`ingest.md`, step 9). Nothing is digested automatically: a pull is started by the owner and shows its preview first.
 - Content decides, not the name: a dismissed file comes back only when its hash changes; the same content under another name stays dismissed.
 - Ignore rules (`mantis/config/inbox.json`, managed on Sources > Connections) keep matching files out of the inbox for good, for example Mantis's own
   design artefacts. A rule is a file-name pattern (`mantis-design-*`). Folder rules are refused: the inbox lists only the files directly in `00_inbox` and never reads subfolders.

@@ -482,6 +482,19 @@ def stage_health_and_codemap():
             print(f"Code map skipped: {e}")
 
 
+def stage_folder_guide():
+    """The folder guide, the folder tree in README.md and the README web page, all from their one source each. Cheap: they write only what changed."""
+    try:
+        import folderguide, readme_html   # docs/system/FOLDER_GUIDE.md and the tree come from docs/system/FOLDERS.json; docs/mantis-readme.html from README.md
+        for p in folderguide.write():
+            print(f"Folder guide: {p}")
+        if readme_html.stale():
+            readme_html.write()
+            print("README page: rewritten from README.md")
+    except Exception as e:
+        print(f"Folder guide skipped: {e}")
+
+
 def stage_site():
     try:
         import build_site
@@ -564,6 +577,7 @@ def main():
     stage_freshness()
     stage_focus_shadow()
     stage_health_and_codemap()
+    stage_folder_guide()
     lap("health report and code map")
     stage_site()
     lap("site")
