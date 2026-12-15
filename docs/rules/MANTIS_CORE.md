@@ -70,7 +70,10 @@ IDs and links; add a relationship only when a source supports it. A summary, car
 search hit points to evidence and is not evidence: open the digest section before a substantive
 claim, and widen when the evidence is thin. Never say you opened or used something you did not.
 Keep external research apart from Mantis evidence. Saving tokens never outranks quality. The
-archive (`mantis/03_archive`) is not searched; open it for older or superseded positions, and keep
+archive (`mantis/03_archive`) stays out of ordinary answers. A question that explicitly asks about
+the past ("history of", "what changed", "previously", "earlier version") gets the older versions of
+documents, labelled ARCHIVED, with processed, document and effective dates kept apart (`tools/history.py`).
+Never state an old version as current or as true on a date; effective dates are not recorded, and a processing date is when Mantis read the file, not when anything changed. Keep
 links to archived, superseded and conflicting material.
 Reviews and growth: open reviews are in `docs/project/reviews/open/`, finished ones in `done/`;
 age alone does not make one done. Never delete an original because a digest exists. Propose a

@@ -12,7 +12,7 @@ answered.py | 182 | What the owner has already settled, so Mantis never asks it 
 answers.py | 121 | Check the owner's answers before recording them (MANTIS-IMP-050). Stdlib only. | mishear
 apply_edits.py | 66 | Apply page, epic and story edits the owner saved from the site (mantis/00_inbox/edit-*.md). | edit_common
 archgraph.py | 73 | Write docs/system/MODULE_GRAPH.md: which layer of tools/ imports which, as Mermaid diagrams (stdlib only). | codemap
-ask.py | 455 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, queryterms, scope, search, support
+ask.py | 469 | Ask Mantis a question; get a sourced answer (MANTIS-IMP-081). | decisions, frontmatter, history, queryterms, scope, search, support
 assets.py | 456 | Knowledge assets: reusable diagrams and visuals from the sources (MANTIS-IMP-008). | 
 assoc.py | 40 | How an open question relates to a feature card (stdlib only). | 
 atl.py | 488 | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds (MANTIS-IMP-087). Stdlib only. | noconsole
@@ -62,6 +62,7 @@ growth.py | 436 | The owner's growth record (Growth tab): opportunities to step 
 guard.py | 218 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
 guard_browser.py | 144 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
 healthstate.py | 149 | Health history: what is wrong now, what stopped being wrong, what could not be checked. Stdlib only. | textcache
+history.py | 146 | History on request: earlier versions of a document, read from the archive, for questions that explicitly ask about the past. | frontmatter, queryterms, search
 inbox_outcomes.py | 342 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
 index_gen.py | 137 | Generate the knowledge index entries (registers/documents/<ID>.md) from digests (MANTIS-IMP-013). | textcache
 init.py | 161 | Create an empty Mantis knowledge base on a new machine (MANTIS-IMP-036). | 

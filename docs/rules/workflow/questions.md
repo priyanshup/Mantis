@@ -49,6 +49,14 @@ answering by hand: every step of a session re-reads the whole session.
    for other markets rank lower and the pack marks them "other market"; a source with no recorded
    market is marked "market not recorded". Nothing is dropped, and a market is never inferred
    from free text (`tools/scope.py`).
+   History is on request only. A question with explicit wording ("history of", "what changed",
+   "previously", "earlier version", "originally", "as of <date>") adds a HISTORY section: excerpts
+   of the earlier versions kept in `03_archive` (marked ARCHIVED, not current), the current excerpt
+   beside them, and the digest's change-log line as written. Each carries three dates: processed
+   (`generated_on`: when Mantis processed that version, not when the fact was written or changed), document date and effective date. The effective date is always
+   "not recorded", so answer "as processed by Mantis on <date>", never "true on <date>", and say when the
+   excerpts cannot show the state on the date asked. "Wording differs" is an exact-text comparison, not proof that the meaning changed. Only versions replaced by a newer one are
+   read; there is no archive index. Ask for it in plain words; the site has no separate button.
 2. **Check the passage.** For a business rule, number, date, owner or scope, open the exact section
    it rests on: `python tools/ask.py section <DOC-ID> "Business Rules"`. Never state one of those
    from a card or a summary alone. If the gathered sources look wrong, say so and search further

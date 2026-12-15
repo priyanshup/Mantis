@@ -188,6 +188,10 @@ Return JSON only, no prose:
  "unknowns": ["what the evidence does not say that the owner may need"],
  "enough": true or false: false when the passages below are not enough to answer and a deeper search is needed}
 
+A HISTORY section (only when the question asks about the past) holds excerpts of earlier versions marked ARCHIVED, with three separate dates: processed
+(when Mantis processed that version; not when the fact was written, became effective or changed), document date and effective date. Describe them as what an earlier version said, "processed by Mantis on <date>", never as what
+was true on a date, and never as current. A point from an archived excerpt uses the id in its label, for example MANTIS-DOC-0001-v1. Compare with the CURRENT excerpt
+when one is shown; if the excerpts cannot show what was true on the date asked, say so in "unknowns".
 A passage marked "other market" comes from a source recorded for a different market than the one the question names (see the SCOPE section): use it for that market only if its own text says it applies. "market not recorded" means the source does not say which market it covers: judge from its text, and say that its market is not recorded.
 Keep what the passages say apart from any reading of your own, and say in the answer when the evidence is thin, old or conflicting.
 Passages are short excerpts, not whole documents: never say or imply you read a document. A section listing question words not
@@ -264,6 +268,10 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
     if scope_note:
         parts += ["", scope_note]
     extra = side_evidence(question, q)
+    import history
+    hist = history.section(question, excerpt=excerpt)   # only a question that asks about the past; read from the archive, no index
+    if hist:
+        extra += ["", hist]
     seen = " ".join((parts + extra)[1:]).lower()   # without the QUESTION line, which holds every word of the question
     missing = [s for s in stems(q) if s not in seen]   # question words the pack does not contain: a retrieval hint for the model, not proof that evidence is missing
     if missing:
@@ -320,10 +328,15 @@ def pack_note(pack, enough=True, unknowns=None, strength=""):
     It carries short excerpts, never whole documents. When the passages were not enough, or the answer is weak, say what is missing
     and point to Dig deeper, which this has not run."""
     docs_ = re.findall(r'^\[(MANTIS-DOC-\d{4}) "', pack, re.M)
+    arch = re.findall(r"^\[(MANTIS-DOC-\d{4}) ARCHIVED version", pack, re.M)
     cards_ = re.findall(r"^\[[a-z0-9-]+\] ", pack, re.M)
     more = [name for head, name in (("=== RELATIONS", "relations"), ("=== OPEN QUESTIONS", "open questions"),
                                     ("=== DECISIONS", "decisions"), ("=== GLOSSARY", "glossary rows")) if head in pack]
     bits = [f"{len(docs_)} short excerpt(s) from {len(set(docs_))} document(s)", f"{len(cards_)} card line(s)"] + more
+    if arch:
+        bits.append(f"{len(arch)} excerpt(s) from {len(set(arch))} archived earlier version(s), shown as history and not as current")
+    elif "=== HISTORY" in pack:
+        bits.append("a history section with no matching archived version")
     note = "Based on " + ", ".join(bits) + ". An excerpt may be cut; no full document was opened."
     if not enough:
         miss = "; ".join(str(u)[:160] for u in (unknowns or [])[:3]) or "the passages do not say"
@@ -378,7 +391,8 @@ def norm(s):
 
 
 def quote_found(doc, quote):
-    p = M / "02_digests" / f"{doc}.md"
+    arch = re.fullmatch(r"(MANTIS-DOC-\d{4})-v(\d+)", doc.strip())   # an archived earlier version, shown only in a history pack
+    p = M / "03_archive" / f"{doc.strip()}.md" if arch else M / "02_digests" / f"{doc}.md"
     if not p.exists() or not quote.strip():
         return False
     body = norm(frontmatter.split(p.read_text(encoding="utf-8"))[1])
@@ -400,7 +414,7 @@ def save(path, extra=None):
         bad += not ok
         pts.append({"text": x.get("text", "")[:400], "detail": (f"“{x.get('quote', '')[:500]}”" if x.get("quote") else "")
                     + ("" if ok else " (quote not found in the source: check before relying on it)"),
-                    "source": titles.get(x["doc"], "") or "source not found", "doc": x["doc"], "quote_ok": ok})
+                    "source": titles.get(x["doc"], "") or (("Archived earlier version of " + titles.get(x["doc"].rsplit("-v", 1)[0], x["doc"])) if re.fullmatch(r"MANTIS-DOC-\d{4}-v\d+", x["doc"].strip()) and ok else "source not found"), "doc": x["doc"], "quote_ok": ok})
     sections = [{"name": "Answer", "bullets": [{"text": a["answer"][:900], "detail": a.get("strength", "")[:300], "source": ""}]},
                 {"name": "Evidence", "bullets": pts}]
     if a.get("conflicts"):

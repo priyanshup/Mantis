@@ -153,6 +153,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `guard.py` | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | standard library |
 | `guard_browser.py` | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | standard library |
 | `healthstate.py` | Health history: what is wrong now, what stopped being wrong, what could not be checked. | standard library |
+| `history.py` | History on request: earlier versions of a document, read from the archive, for questions that explicitly ask about the past. | standard library |
 | `inputscheck.py` | Does the incremental build know every file it reads? (IMP-111 step 7) | standard library |
 | `jobguard.py` | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). | standard library |
 | `learn.py` | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. | standard library |

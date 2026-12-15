@@ -123,6 +123,7 @@ Mantis/
 
 ## What you can do with it
 
+- **Ask what changed.** Ask in plain words, for example *"What changed in the onboarding document?"* or *"history of the promotions page"*. Ask then adds the earlier versions Mantis kept, marked as archived and not current, with the date Mantis processed each one. That is not when anything changed, and Ask does not say when something was true: that date is not recorded. A difference in wording is flagged, but it does not prove the meaning changed. Ordinary questions never use the archive.
 - **Get ready for a meeting.** Say *"I'm meeting Sam, what should I discuss?"* and Mantis writes a brief from what it holds about Sam and the topics involved. You decide what to raise. After the meeting, save the takeaways: your actions become tasks and what others owe you becomes follow-ups.
 - **Make sense of messy notes.** Paste a transcript. Mantis writes a cited summary and lists unclear names, missing dates and contradictions as questions. You answer them.
 - **Ask what you already know.** Type a question in the search box (Ctrl K) and choose *Ask Mantis*. The answer quotes its sources, and the quotes are checked against those sources. Whether the reading of a quote is fair is still your call.
