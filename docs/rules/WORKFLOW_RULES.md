@@ -532,8 +532,23 @@ evidence (observed or not, measured or not), never by how many fields are filled
 
 ## Generated files
 
-`tools/build_map.py` generates `mantis/knowledge/map/` (MAP.md, cards.md, topics.md, entities.md,
-registers.md, and the JSON the site reads) from digest front matter, cards and registers, and
-rebuilds the site. Run it at the end of every ingest or approved edit. Sessions read the map and
-cards first and open only the digests they need (see `CLAUDE.md`). These files are derived and
-are never edited by hand.
+`tools/build_map.py` generates `mantis/knowledge/map/` from digest front matter, cards and
+registers, and rebuilds the site. Run it at the end of every ingest or approved edit. These files
+are derived and never edited by hand. Sessions start from `context.py`, `graph.py` and the cards,
+not from the map files, and open only the digests they need (see `MANTIS_CORE.md`).
+
+The map has two kinds of file. The `.json` files are what code reads (search, Ask, the site,
+`context.py`); change what writes them, never the file. The `.md` files are for browsing and are
+read by code only where listed here (checked 2026-12-15; re-check with a search before relying on it):
+
+| Markdown map | Use |
+|---|---|
+| `MAP.md` | One line per document. `graph.py` parses it for people, systems and places. Look things up with `graph.py`; the file is too big to read whole. |
+| `cards.md` | One line per card, suggested new cards and cards to split. `brief.py` reads its card list and `maintain.py` its linked-document count. |
+| `health.md` | The health report as text. The Health page of the site shows it. |
+| `registers.md` | Open register entries, Critical and High first. For browsing; no code reads it. |
+| `topics.md`, `entities.md`, `assets.md` | Inverted indexes (topic, entity or asset to documents). For browsing; no code reads them. The `.json` twins carry the same data. |
+| `entity-candidates.md`, `consolidation.md` | Proposals for the owner to confirm. For reading; nothing acts on them. |
+
+Do not stop generating or delete a map file because nothing reads it: it is the owner's way to
+browse. That needs the owner's approval and a fresh dependency search.

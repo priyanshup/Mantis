@@ -48,6 +48,35 @@ Never read the register folders, the map or many digests whole. Convert an inbox
 becomes one when copied to `01_sources/`. One-off Jira and Confluence reads: `python tools/atl.py`
 (read-only).
 
+## Structure, context and evidence
+Folders: each has one purpose, stated in `docs/system/FOLDERS.json` (the source for
+`docs/system/FOLDER_GUIDE.md` and the README tree; change the source, then run
+`python tools/folderguide.py`). Look there before creating a file, folder or output type. The root
+README is the human entry point. Numbered `mantis/` folders are a sequence (inbox, sources,
+digests, archive); do not renumber or move existing paths. Split a folder only for a real
+navigation or operating problem. Keep temporary files, backups and history identifiable. Before
+moving or deleting, check who writes it, what refers to it and how to recover it. Never hand-edit a
+generated file (guide, tree, HTML, code map, `knowledge/map/*`); change its source or generator.
+Privacy: `.gitignore` is an allow-list with exceptions (for example `mantis/README.md`,
+`mantis/TEMPLATES/`), so read it rather than assume. Committed rules, examples, tests, indexes and
+generated docs hold no private data: use synthetic examples that `tools/leakcheck.py` allows.
+Context: cards carry no market or brand key, and a digest's `region` is free text. Name the project or topic in each answer and say so when a fact comes from another one; do not
+carry a fact across subjects without a source that links them.
+Evidence: keep fact, assumption, decision, open question, conflict and history apart. Use stable
+IDs and links; add a relationship only when a source supports it. A summary, card, graph edge or
+search hit points to evidence and is not evidence: open the digest section before a substantive
+claim, and widen when the evidence is thin. Never say you opened or used something you did not.
+Keep external research apart from Mantis evidence. Saving tokens never outranks quality. The
+archive (`mantis/03_archive`) is not searched; open it for older or superseded positions, and keep
+links to archived, superseded and conflicting material.
+Reviews and growth: open reviews are in `docs/project/reviews/open/`, finished ones in `done/`;
+age alone does not make one done. Never delete an original because a digest exists. Propose a
+retention rule to the owner; do not invent or run one. Prefer the existing graph, indexes and
+tools. Detail: `workflow/questions.md`, `docs/system/FOLDER_GUIDE.md`.
+Enforced by code: folder purposes and README/HTML drift (`selftest`), leak patterns (`leakcheck`),
+citations and register links (`citations.py`, `entry.py check`), open reviews over 30 days (health
+report). Everything else here is an instruction.
+
 ## Writing to the repository
 Registers only through `tools/entry.py`. A card: only the part above the GENERATED marker. Never
 edit `knowledge/map/*`, index entries (except Notes) or the site by hand. After any change:

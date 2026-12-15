@@ -47,7 +47,7 @@ answering by hand: every step of a session re-reads the whole session.
 2. **Check the passage.** For a business rule, number, date, owner or scope, open the exact section
    it rests on: `python tools/ask.py section <DOC-ID> "Business Rules"`. Never state one of those
    from a card or a summary alone. If the gathered sources look wrong, say so and search further
-   (`python tools/graph.py <name>`, `MAP.md`) rather than answering from what was printed.
+   (`python tools/graph.py <name>`, `python tools/search.py "<words>"`; never read `MAP.md` whole) rather than answering from what was printed.
 3. **Write the answer** as JSON (format: `python tools/ask.py`):
    - `answer`: two or three sentences that answer the question directly, written to the owner
      ("you drafted", never "the owner drafted"). If the sources do not answer it, say so first ("No
