@@ -8,6 +8,8 @@ Groups (an item is in exactly one, the first that fits):
   status        a ticket whose only change is its status (set aside as noise); a change to Done, Cancelled, Blocked or In Progress, or on a Feature or Epic, is marked important
   unmapped      pending, but no card owns it: it cannot be digested until the owner maps it or skips it
   substantive   pending with a card: a new item, a new description or comments, a page that changed in content
+  applied       text for this item was already written on a card by hand with the owner's approval (mantis/tasks/applied-by-hand.json);
+                it stays pending, and a digest must not write it twice. A later change to the item shows as substantive again.
 
 Tiers (the order inside each group): 0 current work (a card the owner follows, changed within 45 days, not closed), 1 followed card or recent and open,
 2 other recent or open, 3 historic (closed or older than 45 days).
@@ -20,7 +22,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-GROUPS = ("substantive", "status", "formatting", "unmapped")
+GROUPS = ("substantive", "status", "formatting", "unmapped", "applied")
 TIERS = {0: "current work", 1: "followed or recent", 2: "other", 3: "historic"}
 CLOSED = {"Done", "Cancelled", "Duplicate", "Closed", "Rejected"}
 IMPORTANT_STATUS = CLOSED | {"Blocked", "In Progress", "Ready For Deployment", "Code Review"}
@@ -48,6 +50,13 @@ def following():
         return set(json.loads((ROOT / "mantis" / "knowledge" / "focus.json").read_text(encoding="utf-8")).get("following", []))
     except (OSError, ValueError):
         return set()
+
+
+def applied_ledger():
+    try:
+        return json.loads((ROOT / "mantis" / "tasks" / "applied-by-hand.json").read_text(encoding="utf-8")).get("items", {})
+    except (OSError, ValueError):
+        return {}
 
 
 def _age(stamp, today):
@@ -91,7 +100,7 @@ def _jira(key, row, noise, followed, today, site):
     if status in CLOSED and kinds == ["new"]:
         why += "; already " + status.lower() + " when first seen (history, not current work)"
     tier = _tier(card, followed, status, age)
-    return {"id": key, "product": "jira", "group": group, "tier": tier, "important": important, "when": when[:10], "title": row.get("summary", ""),
+    return {"id": key, "product": "jira", "group": group, "tier": tier, "important": important, "when": when[:10], "updated": when, "title": row.get("summary", ""),
             "meta": f"{typ}, {status}", "card": card or "", "why": why, "link": f"{site}/browse/{key}" if site else key}
 
 
@@ -120,12 +129,12 @@ def _confluence(pid, row, noise, followed, today, site):
         group, important = "substantive", False
         why = "a page not yet in Mantis; matched to " + ", ".join(cards[:3]) + (" (a card you follow)" if card in followed else "") + f" by its words (score {row.get('score', '?')})"
     tier = _tier(card, followed, "", age) if group != "formatting" else 3
-    return {"id": pid, "product": "confluence", "group": group, "tier": tier, "important": important, "when": when[:10], "title": row.get("title", ""),
+    return {"id": pid, "product": "confluence", "group": group, "tier": tier, "important": important, "when": when[:10], "updated": when, "title": row.get("title", ""),
             "meta": f"{kind}, version {row.get('version', '?')}, by {row.get('by', '?')}", "card": card, "why": why,
             "link": f"{site}/spaces/CUD/pages/{pid}" if site else pid}
 
 
-def gather(state, followed=None, today=None, sites=None):
+def gather(state, followed=None, today=None, sites=None, ledger=None):
     """Every pending item and every noise item of the last run as one list of dicts; nothing is dropped."""
     followed = following() if followed is None else followed
     today = today or datetime.now()
@@ -140,8 +149,16 @@ def gather(state, followed=None, today=None, sites=None):
         out.append(_jira(key, row, True, followed, today, jsite) | {"kept_as": "noise"})
     for pid, row in (noise.get("confluence") or {}).items():
         out.append(_confluence(pid, row, True, followed, today, csite) | {"kept_as": "noise"})
+    ledger = applied_ledger() if ledger is None else ledger
     for it in out:
         it.setdefault("kept_as", "pending")
+        e = ledger.get(it["id"])
+        if e and it["group"] in ("substantive", "unmapped") and it["kept_as"] == "pending":
+            if it["updated"] <= e["through"]:
+                it["group"] = "applied"
+                it["why"] = f"already written on {e['file']} ({e['section']}) by hand on {e['applied']}, approved by the owner; changed no later than {e['through']}. Do not write it again; clear it only when you approve."
+            else:
+                it["why"] += f"; changed after the hand edit of {e['applied']} on {e['file']}, so only the newer change is new"
     out.sort(key=lambda i: i["when"], reverse=True)   # newest first, then the stable sort below keeps that order inside a tier
     out.sort(key=lambda i: (i["tier"], not i["important"]))
     return out

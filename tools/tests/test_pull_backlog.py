@@ -30,10 +30,10 @@ STATE = {
 
 class Backlog(unittest.TestCase):
     def items(self):
-        return {i["id"]: i for i in backlog.gather(STATE, FOLLOWED, TODAY, SITES)}
+        return {i["id"]: i for i in backlog.gather(STATE, FOLLOWED, TODAY, SITES, {})}
 
     def test_every_pending_and_noise_item_is_kept(self):
-        self.assertEqual(len(backlog.gather(STATE, FOLLOWED, TODAY, SITES)), 11)
+        self.assertEqual(len(backlog.gather(STATE, FOLLOWED, TODAY, SITES, {})), 11)
 
     def test_groups(self):
         g = {k: v["group"] for k, v in self.items().items()}
@@ -54,7 +54,7 @@ class Backlog(unittest.TestCase):
         self.assertEqual(i["CUD-1"]["tier"], 0)
         self.assertEqual(i["CUD-3"]["tier"], 3)
         self.assertIn("history", i["CUD-3"]["why"])
-        order = [x["id"] for x in backlog.gather(STATE, FOLLOWED, TODAY, SITES)]
+        order = [x["id"] for x in backlog.gather(STATE, FOLLOWED, TODAY, SITES, {})]
         self.assertLess(order.index("CUD-1"), order.index("CUD-3"))
 
     def test_every_item_says_why_and_links_to_its_source(self):
@@ -65,14 +65,27 @@ class Backlog(unittest.TestCase):
         self.assertEqual(i["10"]["link"], "https://c.example/wiki/spaces/CUD/pages/10")
 
     def test_a_batch_is_a_page_of_one_group_and_names_the_next_page(self):
-        text = "\n".join(backlog.batch(backlog.gather(STATE, FOLLOWED, TODAY, SITES), "substantive", 1, size=2))
+        text = "\n".join(backlog.batch(backlog.gather(STATE, FOLLOWED, TODAY, SITES, {}), "substantive", 1, size=2))
         self.assertIn("batch 1 of", text)
         self.assertIn("--page 2", text)
+
+    def test_an_item_already_written_by_hand_is_marked_applied_and_stays_in_the_queue(self):
+        led = {"CUD-1": {"file": "card.md", "section": "Changes", "through": "2026-12-15T10:00", "applied": "2026-12-16"}}
+        i = {x["id"]: x for x in backlog.gather(STATE, FOLLOWED, TODAY, SITES, led)}
+        self.assertEqual(i["CUD-1"]["group"], "applied")
+        self.assertIn("Do not write it again", i["CUD-1"]["why"])
+        self.assertEqual(i["CUD-1"]["kept_as"], "pending")
+
+    def test_a_change_after_the_hand_edit_shows_as_new_again(self):
+        led = {"CUD-1": {"file": "card.md", "section": "Changes", "through": "2026-12-14T10:00", "applied": "2026-12-14"}}
+        i = {x["id"]: x for x in backlog.gather(STATE, FOLLOWED, TODAY, SITES, led)}
+        self.assertEqual(i["CUD-1"]["group"], "substantive")
+        self.assertIn("only the newer change is new", i["CUD-1"]["why"])
 
     def test_viewing_changes_no_state(self):
         import copy
         before = copy.deepcopy(STATE)
-        backlog.gather(STATE, FOLLOWED, TODAY, SITES)
+        backlog.gather(STATE, FOLLOWED, TODAY, SITES, {})
         self.assertEqual(before, STATE)
 
 
