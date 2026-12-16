@@ -49,6 +49,10 @@ class AtlassianError(RuntimeError):
     pass
 
 
+class SearchIncomplete(AtlassianError):
+    """A search or listing stopped before its last page (a cap, a stalled cursor, a page that added nothing). The caller must treat the run as incomplete, never as up to date."""
+
+
 class Client:
     def __init__(self, product, site, email, token):
         self.product, self.site = product, site.rstrip("/").removesuffix("/wiki")

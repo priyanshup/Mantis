@@ -19,7 +19,7 @@ Pages Mantis has digested are always checked, wherever they sit and whatever the
         roots:              {filter id: {"value", "keys"}} the root issues each Jira filter selects
 """
 import json, re, sys
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from atlassian import atl_client, atl_store
@@ -30,7 +30,8 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent.parent
 FEATURES = ROOT / "mantis" / "knowledge" / "features"
 MARGIN = timedelta(minutes=10)      # overlap with the previous fetch, so nothing on the boundary is missed
-FIRST_RUN = timedelta(days=14)      # how far back a filter that never ran looks
+MARGIN_MIN = 10                     # the same, in minutes, for the Jira window
+FIRST_RUN = timedelta(days=14)      # how far back a filter that never ran looks (its older items come from the baseline, see check_jira)
 RELEVANT = 3                        # roadmap-keyword hits needed before a new page is queued
 NOISE = {"status", "parent", "attachments"}   # Jira changes code can report without AI
 
@@ -55,9 +56,13 @@ def save_state(s):
     atl_store.write("state.json", json.dumps(s, indent=1, ensure_ascii=False))
 
 
-def query_time(stamp):
-    """'2026-10-11T13:00' minus the margin, in the 'yyyy/MM/dd HH:mm' form JQL and CQL accept."""
-    return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M") - MARGIN).strftime("%Y/%m/%d %H:%M")
+def query_time(stamp, margin=MARGIN):
+    """A local stamp ('2026-10-11T13:00') minus the margin, as the 'yyyy/MM/dd HH:mm' string CQL accepts.
+
+    CQL reads that string in the Confluence user's zone, which is UTC for this site (`atl.py reconcile` checks it), so the local stamp is
+    converted to UTC first. Jira does not use this: JQL reads the string in the Jira user's zone (Europe/Amsterdam here, not this computer's),
+    which moved the old window by hours; Jira windows use epoch milliseconds (atl_jira.epoch_ms)."""
+    return (datetime.strptime(stamp, "%Y-%m-%dT%H:%M") - margin).astimezone(timezone.utc).strftime("%Y/%m/%d %H:%M")
 
 
 def first_run():
@@ -130,14 +135,17 @@ def relevance(text, title, terms):
 
 
 # ------------------------------------------------------------------ confluence
-def _search(c, cql):
-    out, start = [], 0
-    while True:
-        d = c.get("/rest/api/content/search", {"cql": cql, "limit": 100, "start": start, "expand": "version"})
-        out += d.get("results", [])
-        start += d.get("size", 0)
-        if not d.get("_links", {}).get("next") or not d.get("size"):
-            return out
+def _search(c, cql, expand="version"):
+    """Every page the query matches, following the cursor to the last page (atl_confluence._all). A stalled or repeating cursor raises instead of returning a short list."""
+    return atl_confluence._all(c, "/rest/api/content/search", {"cql": cql, "limit": 100, "expand": expand})
+
+
+def queue(s, typ, rows):
+    """Put fetched rows on the list that waits for digest approval (idempotent: a key already waiting is overwritten, never doubled)."""
+    pend = s.setdefault("pending", {}).setdefault(typ, {})
+    for k, row in rows:
+        if typ == "jira" or row["kind"] == "changed" or row.get("related"):
+            pend[k] = row
 
 
 def page_cql(value):
@@ -145,58 +153,153 @@ def page_cql(value):
     return f"ancestor = {root} and type = page" if root else f"({value}) and type = page"
 
 
-def check_confluence(c, conf, flts, s, log=print):
-    """[(page id, row)] for pages changed under the active Confluence filters, plus digested pages anywhere."""
+def _spaces(conf):
+    return ", ".join(f'"{x}"' for x in conf.get("scope", {}).get("confluence_spaces", []))
+
+
+def _search_gap_pages():
+    """Page ids the last reconcile found the space search omits items on (read from the stored inventory, so no import of reconcile)."""
+    try:
+        inv = json.loads(atl_store.read("inventory.json") or "{}")
+        return set((inv.get("confluence", {}).get("lists") or {}).get("search_gap", []))
+    except (ValueError, AttributeError):
+        return set()
+
+
+def _touched_pages(c, conf, index, since, upper):
+    """Mirrored pages whose comments or attachments changed since `since`, found through the comment and attachment content of the configured spaces.
+    A comment or an attachment is its own content with its own modified time; adding one does not change the page's version, so a page-version window never sees it."""
+    sp, out = _spaces(conf), set()
+    if not sp:
+        return out
+    for typ in ("comment", "attachment"):
+        for x in _search(c, f'type = {typ} and space in ({sp}) and lastmodified > "{query_time(since)}"{upper}', "version,container"):
+            cont = x.get("container") or {}
+            if cont.get("type") == "page" and cont.get("id") in index:
+                out.add(cont["id"])
+    return out
+
+
+def _extra_lines(prev, meta):
+    """(lines, kinds): comments in this fetch whose text the mirror did not hold, and attachments it did not list or whose file was replaced."""
+    new_c = [k for k in meta["comments"] if k["text"] not in prev]
+    names = [a["name"] for a in meta["attachments"]]
+    new_a = [n for n in names if n not in prev]
+    lines, kinds = [], []
+    if new_c:
+        kinds.append("comments")
+        lines += [f"New comment ({len(new_c)}): {k['by']}, {k['when']}: {k['text'][:600]}" for k in new_c[:12]]
+    if new_a:
+        kinds.append("attachments")
+        lines.append("New attachment(s): " + ", ".join(new_a))
+    return lines, kinds
+
+
+def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, only_ids=None):
+    """[(page id, row)] for pages changed under the active Confluence filters, plus digested pages anywhere.
+
+    Three kinds of change are read separately: the page body (its version), its comments and its attachment list (each its own content with its own modified
+    time, read from the comment and attachment search of the configured spaces). Attachment files are not downloaded here: a replaced file shows as a new version.
+    cutoff is the run's start: only changes up to it are read, and the next run starts from it, so a change made during the run is read next time.
+    A page that cannot be fetched is listed in s["confluence"]["failed"] and left out of the index, so the next run tries it again.
+    A page a digest already holds at its current version is refreshed in the mirror without a row; a row is queued only for a change the digest lacks.
+    A filter that never ran also takes every page it selects that the mirror lacks or holds at another version.
+    persist(rows) is called before the index is saved, so a row is on the waiting list before the index says it was seen.
+    only_ids (reconcile): fetch exactly these pages (a list of ids, or {id: filter id}) and skip the time windows."""
+    upper = f' and lastmodified <= "{query_time(cutoff, timedelta(0))}"' if cutoff else ""
+    failed = {}
     index = atl_store.load_index("confluence")
     digests = atl_compare.load_digests()
     by_page = {pid: d for pid, (d, _) in atl_compare.page_owners(digests).items()}   # the digest that holds each page, alone or in a group (IMP-096)
     mine = atl_compare.ours()   # pages Mantis wrote and the owner published: not new, not digested from Confluence
-    hits = {}
-    for f in flts:
-        for x in _search(c, f'{page_cql(f["value"])} and lastmodified > "{query_time(f.get("last_run") or first_run())}"'):
-            hits[x["id"]] = (f["id"], x)
+    hits, touched = {}, set()
+    ids = sorted(set(only_ids or []))
+    for k in range(0, len(ids), 40):
+        for x in _search(c, f'id in ({",".join(ids[k:k + 40])}) and type = page'):
+            hits[x["id"]] = (only_ids.get(x["id"], "reconcile") if isinstance(only_ids, dict) else "reconcile", x)   # a dict names the filter each page belongs to
+    touched |= set(ids)   # reconcile names exactly the pages to refresh: a page at its current version is still fetched (its comments or attachments are what differ)
+    ordered = sorted(flts, key=lambda f: not tree_root(f["value"]))   # a page two filters select belongs to the more specific one (a tree), and is fetched once
+    for f in ([] if only_ids is not None else ordered):
+        q, since = page_cql(f["value"]), f.get("last_run") or first_run()
+        for x in _search(c, f'{q} and lastmodified > "{query_time(since)}"{upper}'):
+            hits.setdefault(x["id"], (f["id"], x))
+        if not f.get("last_run"):   # never ran: what it selects, whatever its age
+            for x in _search(c, q):
+                e = index.get(x["id"], {})
+                if e.get("version") != x.get("version", {}).get("number") or not atl_store.read(f"confluence/pages/{x['id']}.md"):
+                    hits.setdefault(x["id"], (f["id"], x))
+    if only_ids is None and flts:
+        touched = _touched_pages(c, conf, index, min(f.get("last_run") or first_run() for f in flts), upper)
+        touched |= {p for p in _search_gap_pages() if p in index}   # the space search omits their comments or attachments: read their own listing every run
+        for pid in touched:
+            e = index[pid]
+            hits.setdefault(pid, (e.get("root", "touched"), {"id": pid, "title": e.get("title", ""), "version": {"number": e.get("version")}}))
     roots = {f["id"] for f in flts if tree_root(f["value"])}
-    outside = [p for p in by_page if p not in hits and index.get(p, {}).get("root") not in roots]
+    outside = [] if only_ids is not None else [p for p in by_page if p not in hits and index.get(p, {}).get("root") not in roots]
     since = s["confluence"].get("last_fetch") or first_run()
     for k in range(0, len(outside), 40):
-        for x in _search(c, f'id in ({",".join(outside[k:k + 40])}) and lastmodified > "{query_time(since)}"'):
+        for x in _search(c, f'id in ({",".join(outside[k:k + 40])}) and lastmodified > "{query_time(since)}"{upper}'):
             hits[x["id"]] = ("digested", x)
     terms, found = roadmap_terms(), []
     for pid, (fid, x) in hits.items():
         new_v = x.get("version", {}).get("number")
         old = index.get(pid, {})
-        if old.get("version") == new_v and atl_store.read(f"confluence/pages/{pid}.md") and pid not in by_page:
-            continue                                            # already mirrored at this version
-        if any(t.lower() in x["title"].lower() for t in conf.get("skip_titles", ["template"])):
+        have = bool(atl_store.read(f"confluence/pages/{pid}.md"))
+        if old.get("version") == new_v and have and pid not in by_page and pid not in touched:
+            continue                                            # already mirrored at this version, comments and attachments unchanged
+        if any(t.lower() in x["title"].lower() for t in conf.get("skip_titles", [])):
+            index[pid] = dict(old, title=x["title"], version=new_v, kind="template", root=old.get("root", fid))   # excluded on purpose, and said so in the inventory
             continue
         if pid in mine:
             continue                                            # published from Mantis: the owner's own page
         doc = by_page.get(pid)
         held = max(atl_compare.page_owners(digests)[pid][1] or 0, s["base"].get(pid, 0)) if doc else s["base"].get(pid, 0)
-        if held and held == new_v:
-            continue                                            # digested at this version already
-        body, md, meta = atl_confluence.fetch(c, pid)
+        quiet = bool(held and held == new_v)                    # a digest or base already holds this version: refresh the mirror, queue only what it lacks
+        if quiet and old.get("version") == new_v and have and pid not in touched:
+            continue
+        prev = atl_store.read(f"confluence/pages/{pid}.md")
+        try:
+            body, md, meta = atl_confluence.fetch(c, pid)
+            old_md = atl_confluence.body_at(c, pid, held) if held and not quiet else ""
+        except atl_client.AtlassianError as exc:
+            failed[pid] = str(exc)[:160]
+            continue
         atl_store.write(f"confluence/pages/{pid}.md", atl_confluence.render(pid, md, meta))
         index[pid] = dict(old, title=meta["title"], path=meta["path"], space=meta["space"], version=meta["version"],
                           when=meta["when"], by=meta["by"], root=old.get("root", fid),
                           kind=atl_confluence.kind_of(meta["title"], md, old.get("children", 0)), chars=len(md),
                           hash=atl_store.digest(md), comments=len(meta["comments"]), attachments=len(meta["attachments"]),
+                          comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"],
                           archived=any("archive" in p.lower() for p in meta["path"]))
+        extra, kinds = _extra_lines(prev, meta) if prev else ([], [])
         row = {"title": meta["title"], "version": meta["version"], "when": meta["when"], "by": meta["by"], "filter": fid}
-        if doc or held:
-            old_md = atl_confluence.body_at(c, pid, held) if held else ""
+        tail = ("\n" + "\n".join(extra) + "\n") if extra else ""
+        if quiet:
+            if not extra or not (doc or held):
+                continue                                        # the mirror is current; nothing the digest lacks
+            atl_store.write(f"diffs/{pid}.md", f"# {meta['title']}: comments or attachments since the digest (version {held})\n\n{tail}")
+            row.update(kind="changed", doc=doc or "", held=held, added=len(extra), removed=0, sections=["Comments" if "comments" in kinds else "Attachments"],
+                       note="", kinds=kinds)
+        elif doc or held:
             text, add, rem, secs = atl_compare.section_diff(old_md, md)
             atl_store.write(f"diffs/{pid}.md", f"# {meta['title']}: version {held} to {meta['version']}\n\n"
-                                               f"{meta['when']}, {meta['by']}. {add} line(s) added, {rem} removed.\n{text}\n")
-            row.update(kind="changed", doc=doc or "", held=held, added=add, removed=rem, sections=secs[:8],
-                       note="formatting only" if not add and not rem else "")
+                                               f"{meta['when']}, {meta['by']}. {add} line(s) added, {rem} removed.\n{text}\n{tail}")
+            row.update(kind="changed", doc=doc or "", held=held, added=add + len(extra), removed=rem, sections=secs[:8] + (["Comments"] if "comments" in kinds else []),
+                       note="formatting only" if not add and not rem and not extra else "", kinds=kinds)
+        elif prev and old.get("version") == meta["version"]:
+            continue                                            # only its comments or attachments moved, and no digest holds the page: the mirror is refreshed, nothing to queue
         elif index[pid]["kind"] != "content":
             continue                                            # a container or empty page: nothing to digest
         else:
             rel = relevance(md, meta["title"], terms)
             score = sum(h for _, h in rel)
-            row.update(kind="new", cards=[c_ for c_, _ in rel[:3]], score=score, related=score >= RELEVANT)
+            row.update(kind="new", cards=[c_ for c_, _ in rel[:3]], score=score, related=score >= RELEVANT or only_ids is not None)   # a page only reconcile found is queued whatever its score: nothing it finds is left unseen
         found.append((pid, row))
+    s.setdefault("confluence", {})["failed"] = failed
+    s["confluence"]["coverage"] = {"body": "page version window", "comments": "comment search window" if only_ids is None and flts else "not read in this mode",
+                                   "attachments": "attachment list window (metadata and version; files are not downloaded)" if only_ids is None and flts else "not read in this mode"}
+    if persist:
+        persist(found)
     atl_store.save_index("confluence", index)
     return found
 
@@ -265,8 +368,26 @@ def filter_of(key, parents, roots):
     return None
 
 
-def check_jira(c, conf, flts, s, log=print):
+def _by_key(c, keys, fields):
+    """The issues with these keys, 50 a query, every page read."""
+    out = []
+    for k in range(0, len(keys), 50):
+        out += atl_jira.search(c, f"key in ({','.join(keys[k:k + 50])})", fields, strict=True)
+    return out
+
+
+def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys=None):
+    """[(key, row)] for issues that changed under the active Jira filters, and their children at any depth.
+
+    The window is epoch milliseconds from the filter's last completed run (less a margin) up to cutoff, the run's start; the next run starts from
+    there, so an issue changed during the run is read next time. A filter that never ran (or whose query changed) also takes every issue it selects
+    that the mirror lacks, so older items are not left behind. Every search is strict: a cap or a stalled cursor raises and the run is incomplete.
+    An issue whose comments or links cannot be read is listed in s["jira"]["failed"] and left out of the index, so the next run tries it again.
+    only_keys (reconcile): fetch exactly these issues and skip the time windows.
+    persist(rows) is called before the index is saved, so a row waits for digest approval before the index says it was seen."""
     index = atl_store.load_index("jira")
+    failed = {}
+    upper = f" AND updated <= {atl_jira.epoch_ms(cutoff)}" if cutoff else ""
     names = atl_jira.field_map(c)
     wanted = {n.lower() for n in conf.get("jira_custom_fields", [])}
     custom = [fid for fid, n in names.items() if fid.startswith("customfield_") and n.lower() in wanted]
@@ -276,19 +397,27 @@ def check_jira(c, conf, flts, s, log=print):
     for f in flts:
         jql = without_order(atl_jira.jql_for(c, f["value"]))
         r = s["roots"].get(f["id"], {})
-        if r.get("value") != jql:   # a new or edited filter: learn which issues it selects
-            r = {"value": jql, "keys": [i["key"] for i in atl_jira.search(c, jql, ["summary"])]}
+        baseline = r.get("value") != jql or only_keys is not None
+        if baseline:   # a new or edited filter, or a reconcile: learn which issues it selects
+            r = {"value": jql, "keys": [i["key"] for i in atl_jira.search(c, jql, ["summary"], strict=True)]}
         since = f.get("last_run") or first_run()
-        for i in atl_jira.search(c, f'({jql}) AND updated >= "{query_time(since)}"', fields):
-            issues[i["key"]] = i
-            r["keys"] = sorted(set(r["keys"]) | {i["key"]})
+        if only_keys is None:
+            for i in atl_jira.search(c, f'({jql}) AND updated >= {atl_jira.epoch_ms(since, MARGIN_MIN)}{upper}', fields, strict=True):
+                issues[i["key"]] = i
+                r["keys"] = sorted(set(r["keys"]) | {i["key"]})
+            if baseline:   # what the filter selects and the mirror lacks: the items older than the first window
+                gap = [k for k in r["keys"] if k not in index and k not in issues]
+                for i in _by_key(c, gap, fields):
+                    issues[i["key"]] = i
         s["roots"][f["id"]] = r
         roots[f["id"]] = set(r["keys"])
         projects |= set(projects_of(jql, conf))
         oldest = min(oldest or since, since)
-    if projects:   # children of the roots, at any depth, found through the mirror's parent chain
-        for i in atl_jira.search(c, f'project in ({",".join(sorted(projects))}) AND updated >= "{query_time(oldest)}" '
-                                    f'ORDER BY updated DESC', fields):
+    if only_keys is not None:
+        issues = {i["key"]: i for i in _by_key(c, sorted(set(only_keys)), fields)}
+    elif projects:   # children of the roots, at any depth, found through the mirror's parent chain
+        for i in atl_jira.search(c, f'project in ({",".join(sorted(projects))}) AND updated >= {atl_jira.epoch_ms(oldest, MARGIN_MIN)}{upper} '
+                                    f'ORDER BY updated DESC', fields, strict=True):
             issues.setdefault(i["key"], i)
     parents = {k: v.get("parent") for k, v in index.items()}
     parents.update({k: (i["fields"].get("parent") or {}).get("key") for k, i in issues.items()})
@@ -305,9 +434,13 @@ def check_jira(c, conf, flts, s, log=print):
         old = index.get(key, {})
         if old.get("updated") == f.get("updated"):
             continue
-        atl_jira.full_comments(c, i)
         is_feature = atl_jira._name(f.get("issuetype")) in conf.get("jira_epic_types", ["Feature"])
-        remote = atl_jira.remote_pages(c, key) if is_feature and not old else old.get("remote", [])
+        try:
+            atl_jira.full_comments(c, i)
+            remote = atl_jira.remote_pages(c, key) if is_feature and not old else old.get("remote", [])
+        except atl_client.AtlassianError as exc:
+            failed[key] = str(exc)[:160]
+            continue
         md = atl_jira.render(i, names, custom, remote)
         old_md = atl_store.read(f"jira/issues/{key}.md")
         changes, kinds = [], []
@@ -352,39 +485,88 @@ def check_jira(c, conf, flts, s, log=print):
                                 "updated": (f.get("updated") or "")[:16], "card": card_of(key, index, conf), "filter": fid,
                                 "changes": changes, "kinds": kinds,
                                 "new_comments": max(0, index[key]["comments"] - old.get("comments", 0)) if old else 0}))
+    s.setdefault("jira", {})["failed"] = failed
+    s["jira"]["coverage"] = {"body": "issue `updated` window", "comments": "issue `updated` window (a comment moves it)", "attachments": "issue `updated` window (an attachment moves it; files are not downloaded)"}
+    if persist:
+        persist(found)
     atl_store.save_index("jira", index)
     return found
 
 
 # ------------------------------------------------------------------ the check
+def record_runs(runs):
+    """Write each filter's last_run and last_counts into the settings. The file is read again first and only those two fields change, so an edit made while the pull ran is kept.
+    A filter whose query was edited meanwhile is left alone: its next run starts fresh."""
+    cur = atl_client.load_config()
+    byid = {f["id"]: f for f in cur.get("filters", [])}
+    changed = False
+    for fid, (value, stamp, counts) in runs.items():
+        f = byid.get(fid)
+        if f and f.get("value") == value:
+            f["last_run"], f["last_counts"] = stamp, counts
+            changed = True
+    if changed:
+        atl_client.save_config(cur)
+
+
 def check(conf, log=print):
-    """Fetch what changed under the active filters; queue it. Returns {"confluence": [...], "jira": [...]} rows found."""
+    """Fetch what changed under the active filters; queue it. Returns {"confluence": [...], "jira": [...]} rows found.
+
+    A product's checkpoint (each filter's last_run and the product's last_fetch) moves to this run's start only when the whole run completed: every
+    search read to its last page, no page or issue failed. Otherwise the checkpoint stays, the items that were fetched are kept and queued, and
+    s[product]["status"] says "incomplete" with the reason, so the next run covers the same window again. Nothing is reported up to date after a cap or failure."""
     s = load_state()
     start = now()
     fl = filters(conf)
     active = {t: [f for f in fl if f.get("active") and f["type"] == t] for t in ("confluence", "jira")}
     got = {"confluence": [], "jira": []}
+    runs = {}
     for typ, fn in (("confluence", check_confluence), ("jira", check_jira)):
         try:
             c = atl_client.connect(typ)
-            got[typ] = fn(c, conf, active[typ], s, log)
-            s[typ]["last_fetch"], s[typ]["calls"] = start, c.calls
-            s[typ].pop("last_error", None)
+            got[typ] = fn(c, conf, active[typ], s, log, cutoff=start,
+                          persist=lambda rows, typ=typ: (queue(s, typ, rows), save_state(s)))
+            s[typ]["calls"] = c.calls
+            failed = s[typ].get("failed") or {}
+            reason = f"{len(failed)} item(s) could not be read: {', '.join(sorted(failed)[:5])}" if failed else ""
         except atl_client.AtlassianError as exc:
-            log(f"{typ.title()} skipped: {exc}")
-            s[typ]["last_error"] = {"at": start, "message": str(exc)[:300]}   # the site tells a failed or partial fetch from a finished pull
-            continue
-        for k, row in got[typ]:
-            if typ == "jira" or row["kind"] == "changed" or row.get("related"):
-                s["pending"][typ][k] = row
-        for f in active[typ]:
-            mine = [r for _, r in got[typ] if r.get("filter") == f["id"]]
-            f["last_run"] = start
-            f["last_counts"] = {"new": sum(1 for r in mine if r.get("kind") == "new" or "new" in r.get("kinds", [])),
-                                "changed": sum(1 for r in mine if r.get("kind") == "changed" or (r.get("kinds") and "new" not in r["kinds"]))}
-    save_state(s)
-    atl_client.save_config(conf)
+            log(f"{typ.title()} incomplete: {exc}")
+            got[typ], reason = [], str(exc)[:300]
+        queue(s, typ, got[typ])
+        s[typ]["status"] = {"at": start, "complete": not reason, "reason": reason, "cutoff": start,
+                            "since": min([f.get("last_run") or "" for f in active[typ]] or [""]), "found": len(got[typ])}
+        if reason:
+            s[typ]["last_error"] = {"at": start, "message": reason}   # the site tells a failed or partial fetch from a finished pull
+            log(f"{typ.title()}: INCOMPLETE ({reason}). The checkpoint did not move; the next pull covers the same window again.")
+        else:
+            s[typ]["last_fetch"] = start
+            s[typ].pop("last_error", None)
+            for f in active[typ]:
+                mine = [r for _, r in got[typ] if r.get("filter") == f["id"]]
+                runs[f["id"]] = (f["value"], start,
+                                 {"new": sum(1 for r in mine if r.get("kind") == "new" or "new" in r.get("kinds", [])),
+                                  "changed": sum(1 for r in mine if r.get("kind") == "changed" or (r.get("kinds") and "new" not in r["kinds"]))})
+        save_state(s)   # fetched rows are durable before the next product or the settings are touched
+    if runs:
+        record_runs(runs)
     return got
+
+
+def coverage_lines(s):
+    """Per product: complete up to what cutoff, or incomplete and why; then what each kind of change was checked by. After an incomplete run nothing is called checked."""
+    out = []
+    for typ in ("jira", "confluence"):
+        st = s.get(typ, {}).get("status")
+        cov = s.get(typ, {}).get("coverage") or {}
+        if not st:
+            out.append(f"{typ.title()}: no run recorded yet")
+        elif st["complete"]:
+            out.append(f"{typ.title()}: complete, read {st.get('since', '').replace('T', ' ') or 'the first window'} to {st['cutoff'].replace('T', ' ')} ({st['found']} item(s) found)")
+            out.append("   checked by: " + "; ".join(f"{k} {v}" for k, v in cov.items()))
+        else:
+            out.append(f"{typ.title()}: INCOMPLETE at {st['at'].replace('T', ' ')}: {st['reason']}")
+            out.append("   body, comments and attachments: not established by this run")
+    return out
 
 
 def mark_digested(ids, source=None):

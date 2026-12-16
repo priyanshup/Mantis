@@ -132,17 +132,23 @@ class PullQueue(unittest.TestCase):
     """The pull (atl_updates.check_confluence) with Confluence replaced: which changed pages it goes on to fetch."""
     HIT = [{"id": "555", "title": "Customer groups", "version": {"number": 3}}]
 
-    def run_pull(self, ours, digests=None):
+    META = {"title": "Customer groups", "space": "CUD", "version": 3, "when": "2026-12-01", "by": "A", "path": [], "labels": [], "comments": [], "attachments": [],
+            "comment_sig": "", "attachment_sig": "", "links": {}}
+
+    def run_pull(self, ours, digests=None, succeed=False):
         from atlassian import atl_updates as au
-        fetched = []
+        fetched, self.written = [], {}
         def fake_fetch(c, pid):
             fetched.append(pid)
+            if succeed:
+                return "<p>x</p>", "x " * 80, dict(self.META)
             raise RuntimeError("stop: fetched " + pid)
         patches = [mock.patch.object(au.atl_store, "load_index", lambda kind: {}), mock.patch.object(au.atl_store, "save_index", lambda kind, idx: None),
                    mock.patch.object(au.atl_store, "read", lambda rel: ""), mock.patch.object(au.atl_compare, "load_digests", lambda: digests or {}),
                    mock.patch.object(au.atl_compare, "ours", lambda *a, **k: ours), mock.patch.object(au, "_search", lambda c, cql: list(self.HIT)),
                    mock.patch.object(au, "roadmap_terms", lambda: []), mock.patch.object(au, "first_run", lambda: "2026-01-01"),
-                   mock.patch.object(au, "query_time", lambda t: t), mock.patch.object(au.atl_confluence, "fetch", fake_fetch)]
+                   mock.patch.object(au, "query_time", lambda t, m=None: t), mock.patch.object(au.atl_confluence, "fetch", fake_fetch),
+                   mock.patch.object(au.atl_store, "write", lambda rel, text: self.written.setdefault(rel, text))]
         for pt in patches:
             pt.start()
             self.addCleanup(pt.stop)
@@ -164,9 +170,11 @@ class PullQueue(unittest.TestCase):
         _, fetched = self.run_pull({}, digests={"D1": digest("D1", pages={"555": 2})})
         self.assertEqual(fetched, ["555"])
 
-    def test_a_grouped_page_already_held_at_this_version_is_not_fetched_again(self):
-        found, fetched = self.run_pull({}, digests={"D1": digest("D1", pages={"555": 3})})
-        self.assertEqual((found, fetched), ([], []))
+    def test_a_grouped_page_a_digest_holds_at_this_version_is_refreshed_in_the_mirror_but_queues_no_row(self):
+        """Present in the mirror must mean current: the mirror copy is brought up to the version the digest holds, and nothing new is queued."""
+        found, fetched = self.run_pull({}, digests={"D1": digest("D1", pages={"555": 3})}, succeed=True)
+        self.assertEqual((found, fetched), ([], ["555"]))
+        self.assertIn("confluence/pages/555.md", self.written)
 
 
 if __name__ == "__main__":

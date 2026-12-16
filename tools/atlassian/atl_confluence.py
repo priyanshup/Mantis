@@ -6,6 +6,7 @@ A page body is fetched only when its version differs from the mirror's.
 """
 import re, sys
 
+from atlassian import atl_client
 from atlassian import atl_store
 from atlassian import atl_convert
 
@@ -20,13 +21,21 @@ def page_id(value):
 
 
 def _all(c, path, params):
-    out, start = [], 0
+    """Every result of a listing, following the next link. Confluence Cloud pages by cursor and ignores `start`: counting on `start` returned the first page
+    again and again (a listing over one page never ended). A next link whose page adds nothing new raises SearchIncomplete instead of repeating."""
+    out, seen, data = [], set(), c.get(path, dict(params))
     while True:
-        data = c.get(path, dict(params, start=start))
-        out += data.get("results", [])
-        start += data.get("size", 0)
-        if not data.get("_links", {}).get("next") or not data.get("size"):
+        rows = data.get("results", [])
+        keys = [str(r.get("id", r.get("number", id(r)))) for r in rows]
+        fresh = [r for r, k in zip(rows, keys) if k not in seen]
+        seen.update(keys)
+        out += fresh
+        nxt = data.get("_links", {}).get("next")
+        if not nxt:
             return out
+        if not fresh:
+            raise atl_client.SearchIncomplete(f"{path}: a next link whose page added nothing new (a stalled or repeating cursor) after {len(out)} result(s)")
+        data = c.get(nxt[len("/wiki"):] if nxt.startswith("/wiki/") else nxt)
 
 
 def tree(c, root):
@@ -47,15 +56,19 @@ def tree(c, root):
     return nodes
 
 
+def sig(rows):
+    """A short fingerprint of a list of comments or attachments: each one's id and version number. A reply, an edit, a re-uploaded file or a deleted item changes it."""
+    return atl_store.digest("|".join(sorted(f"{r.get('id')}:{(r.get('version') or {}).get('number', '')}" for r in rows))) if rows else ""
+
+
 def fetch(c, pid):
-    """One page with its comments and attachment list: (raw storage body, rendered Markdown, meta)."""
-    p = c.get(f"/rest/api/content/{pid}", {"expand": "body.storage,version,space,ancestors,metadata.labels,"
-                                                     "children.comment.body.storage,children.comment.version,children.attachment"})
-    comments = p.get("children", {}).get("comment", {})
-    items = comments.get("results", [])
-    if comments.get("size", 0) >= comments.get("limit", 25):
-        items = _all(c, f"/rest/api/content/{pid}/child/comment", {"expand": "body.storage,version", "depth": "all", "limit": 50})
-    attach = p.get("children", {}).get("attachment", {}).get("results", [])
+    """One page with its comments and attachment list: (raw storage body, rendered Markdown, meta).
+
+    Comments come from the child/comment listing with depth=all: the `children.comment` expand returns only top-level footer comments, which left replies and inline
+    comments out of the mirror. Attachments are listed with their versions and read to the last page (the expand stops at 25)."""
+    p = c.get(f"/rest/api/content/{pid}", {"expand": "body.storage,version,space,ancestors,metadata.labels"})
+    items = _all(c, f"/rest/api/content/{pid}/child/comment", {"expand": "body.storage,version", "depth": "all", "limit": 50})
+    attach = _all(c, f"/rest/api/content/{pid}/child/attachment", {"expand": "version", "limit": 50})
     body = p.get("body", {}).get("storage", {}).get("value", "")
     meta = {"title": p["title"], "space": p.get("space", {}).get("key", ""), "version": p.get("version", {}).get("number"),
             "when": p.get("version", {}).get("when", "")[:10], "by": p.get("version", {}).get("by", {}).get("displayName", ""),
@@ -63,6 +76,7 @@ def fetch(c, pid):
             "comments": [{"by": k.get("version", {}).get("by", {}).get("displayName", ""), "when": k.get("version", {}).get("when", "")[:10],
                           "text": atl_convert.storage_to_md(k.get("body", {}).get("storage", {}).get("value", ""))} for k in items],
             "attachments": [{"name": a["title"], "type": a.get("extensions", {}).get("mediaType", ""), "size": a.get("extensions", {}).get("fileSize", 0)} for a in attach],
+            "comment_sig": sig(items), "attachment_sig": sig(attach),
             "links": atl_convert.links_in(body + "".join(k.get("body", {}).get("storage", {}).get("value", "") for k in items))}
     return body, atl_convert.storage_to_md(body), meta
 
@@ -93,8 +107,6 @@ def body_at(c, pid, number):
 
 
 def kind_of(title, md, children):
-    if re.search(r"template", title, re.I):
-        return "template"
     if len(re.sub(r"\s+", "", md)) < CONTAINER_CHARS:
         return "container" if children else "empty"
     return "content"
@@ -123,6 +135,7 @@ def sync(c, root, label, skip_titles=(), log=print, refresh=False):
             entry.update(version=meta["version"], when=meta["when"], by=meta["by"], space=meta["space"],
                          kind=kind_of(n["title"], md, n["children"]), chars=len(md), hash=atl_store.digest(md),
                          comments=len(meta["comments"]), attachments=len(meta["attachments"]),
+                         comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"],
                          images=sum(1 for a in meta["attachments"] if a["type"].startswith("image/")),
                          links={k: sorted(map(str, v)) for k, v in meta["links"].items() if v})
             counts["fetched"] += 1
@@ -149,7 +162,7 @@ def fetch_one(c, pid, scope_spaces):
         atl_store.write(f"confluence/pages/{pid}.md", render(pid, md, meta))
         entry.update(kind=kind_of(meta["title"], md, 0), chars=len(md), hash=atl_store.digest(md), by=meta["by"],
                      archived=any("archive" in t.lower() for t in meta["path"]), comments=len(meta["comments"]),
-                     attachments=len(meta["attachments"]))
+                     attachments=len(meta["attachments"]), comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"])
     index[pid] = entry
     atl_store.save_index("confluence", index)
     return entry

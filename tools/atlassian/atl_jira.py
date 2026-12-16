@@ -10,6 +10,7 @@ import json, sys
 
 from atlassian import atl_store
 from atlassian import atl_convert
+from atlassian.atl_client import AtlassianError, SearchIncomplete   # SearchIncomplete is re-exported: callers say atl_jira.SearchIncomplete
 
 sys.dont_write_bytecode = True
 BASE_FIELDS = ["summary", "status", "issuetype", "priority", "assignee", "reporter", "parent", "labels", "components",
@@ -28,18 +29,32 @@ def field_map(c):
     return names
 
 
-def search(c, jql, fields, limit=MAX_ISSUES):
+def search(c, jql, fields, limit=MAX_ISSUES, strict=False):
+    """Every issue the query matches, page by page. With strict=True a cap or a stalled cursor raises SearchIncomplete instead of returning a short list."""
     out, token = [], None
-    while len(out) < limit:
+    while True:
+        if len(out) >= limit:
+            if strict and token:
+                raise SearchIncomplete(f"search stopped at {limit} issues with more pages left: {jql[:120]}")
+            break
         params = {"jql": jql, "fields": ",".join(fields), "maxResults": 100}
         if token:
             params["nextPageToken"] = token
         data = c.get("/rest/api/2/search/jql", params)
-        out += data.get("issues", [])
+        got = data.get("issues", [])
+        out += got
         token = data.get("nextPageToken")
         if not token or data.get("isLast"):
             break
-    return out[:limit]
+        if not got and strict:
+            raise SearchIncomplete(f"the search returned an empty page with a cursor still open: {jql[:120]}")
+    return out if strict else out[:limit]
+
+
+def epoch_ms(stamp, margin_minutes=0):
+    """A local stamp 'YYYY-MM-DDTHH:MM' as epoch milliseconds, minus a margin. JQL reads a plain date string in the Jira user's time zone, which is not this computer's; epoch milliseconds mean the same instant everywhere."""
+    from datetime import datetime, timedelta
+    return int((datetime.strptime(stamp, "%Y-%m-%dT%H:%M") - timedelta(minutes=margin_minutes)).astimezone().timestamp() * 1000)
 
 
 def resolve(cfg, name_or_jql):

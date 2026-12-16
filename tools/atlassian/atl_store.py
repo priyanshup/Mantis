@@ -10,7 +10,7 @@
 The mirror is kept by code and costs no AI tokens. It is not a Mantis source: nothing in it is
 cited until it is ingested. It stays on this machine (mantis/ is never committed).
 """
-import hashlib, json, sys
+import hashlib, json, os, sys, time
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -31,8 +31,23 @@ def load_index(kind):
         return {}
 
 
+def atomic_write(p, text):
+    """Write the whole file or none of it: a temporary file in the same folder, then a replace. Windows may refuse the replace for a moment (a scanner or the sync client holds the file), so it retries."""
+    p = Path(p)
+    tmp = p.with_name(p.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    for attempt in range(6):
+        try:
+            os.replace(tmp, p)
+            return p
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
 def save_index(kind, index):
-    path(kind, "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    atomic_write(path(kind, "index.json"), json.dumps(index, indent=1, ensure_ascii=False, sort_keys=True) + "\n")
 
 
 def digest(text):
@@ -40,9 +55,7 @@ def digest(text):
 
 
 def write(rel, text):
-    p = path(*rel.split("/"))
-    p.write_text(text, encoding="utf-8")
-    return p
+    return atomic_write(path(*rel.split("/")), text)
 
 
 def read(rel):

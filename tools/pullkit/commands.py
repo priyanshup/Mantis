@@ -22,6 +22,8 @@ def cmd_fetch():
     say(f"Fetching {len(active)} active filter(s): " + ", ".join(f"{f['label']} ({f['type']})" for f in active))
     atl_updates.check(conf, log=say)
     s = state()
+    for line in atl_updates.coverage_lines(s):   # complete up to a cutoff, or incomplete and why: never "up to date" after a cap or a failure
+        say(line)
     noise = s["run"]["noise"]
     for key, row in list(s["pending"]["jira"].items()):
         if row.get("kinds") and set(row["kinds"]) <= atl_updates.NOISE:
