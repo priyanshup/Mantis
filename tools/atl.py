@@ -18,6 +18,9 @@
                                                       (default: the first active Jira filter)
     python tools/atl.py attachments <url | id> ... | --digested   download page images and diagram previews
     python tools/atl.py summary                       the counts from the last compare and sync-jira
+    python tools/atl.py reconcile [--fetch]           list everything in scope with no time window and compare it with the mirror, the waiting list and the cards;
+                                                      --fetch also fetches what is missing or changed (it waits for digest approval; checkpoints stay)
+    python tools/atl.py reconcile --list <flag> [--product jira|confluence] [--page N]   one flag's items, 25 a page, from the stored inventory (no network)
 
 Keys: mantis/config/.env. Filters, saved queries and fields: mantis/config/atlassian.json. Output:
 mantis/mirror/ (see atlassian/atl_store.py); reports in mantis/mirror/reports/. Nothing here writes to Jira or
@@ -148,9 +151,9 @@ def cmd_sync_confluence(args):
     refresh = "--refresh" in args
     label, rid = root_id(conf, " ".join(a for a in args if a != "--refresh"))
     say(f"Mirroring the tree under {label} ({rid}){', fetching every page again' if refresh else ''}")
-    counts = atl_confluence.sync(c, rid, label, conf.get("skip_titles", ["template"]), log=say, refresh=refresh)
+    counts = atl_confluence.sync(c, rid, label, conf.get("skip_titles", []), log=say, refresh=refresh)
     say(f"{counts['pages']} pages in {counts['folders']} folders: {counts['fetched']} fetched, "
-        f"{counts['unchanged']} unchanged, {counts['skipped']} skipped (templates). {c.calls} calls.")
+        f"{counts['unchanged']} unchanged, {counts['skipped']} skipped (titles in skip_titles). {c.calls} calls.")
 
 
 def cmd_compare(_):
@@ -245,7 +248,7 @@ def write_confluence_report(index, matches, digests):
     for e in pages.values():
         kinds[e.get("kind", "?")] = kinds.get(e.get("kind", "?"), 0) + 1
     L += ["## Not compared", "", ", ".join(f"{v} {k}" for k, v in sorted(kinds.items()) if k != "content") +
-          " (containers have no text of their own; templates and out-of-scope pages are skipped)."]
+          " (containers have no text of their own; pages in skip_titles and out-of-scope pages are skipped)."]
     atl_store.write(f"reports/{TODAY}-confluence.md", "\n".join(L) + "\n")
 
 
@@ -455,6 +458,24 @@ def cmd_rules(_):
     say("Report: mantis/mirror/reports/ticket-rules.md")
 
 
+def cmd_reconcile(args):
+    from atlassian import atl_reconcile
+    if "--list" in args:
+        flag = args[args.index("--list") + 1] if args.index("--list") + 1 < len(args) else ""
+        if flag not in atl_reconcile.FLAGS:
+            return say("Flags: " + ", ".join(atl_reconcile.FLAGS))
+        inv = atl_reconcile.load()
+        if not inv:
+            return say("No inventory yet: run python tools/atl.py reconcile")
+        opt = lambda n: args[args.index(n) + 1] if n in args and args.index(n) + 1 < len(args) else None
+        for line in atl_reconcile.list_lines(inv, flag, opt("--product"), int(opt("--page") or 1)):
+            say(line)
+        return
+    for line in atl_reconcile.summary_lines(atl_reconcile.run(cfg(), fetch="--fetch" in args, log=say)):
+        say(line)
+    say("Nothing was digested or mapped. Items fetched here wait on the pull's list for the owner's approval.")
+
+
 def cmd_summary(_):
     index = atl_store.load_index("confluence")
     matches = json.loads(atl_store.read("confluence/matches.json") or "{}")
@@ -467,7 +488,7 @@ def cmd_summary(_):
 
 COMMANDS = {"link-page": cmd_link_page, "login": cmd_login, "filters": cmd_filters, "jira": cmd_jira, "issue": cmd_issue, "page": cmd_page,
             "tree": cmd_tree, "sync-confluence": cmd_sync_confluence, "compare": cmd_compare,
-            "sync-jira": cmd_sync_jira, "attachments": cmd_attachments, "summary": cmd_summary, "backfill-ids": cmd_backfill_ids, "rules": cmd_rules, "frontier": cmd_frontier, "crawl": cmd_crawl}
+            "sync-jira": cmd_sync_jira, "attachments": cmd_attachments, "summary": cmd_summary, "backfill-ids": cmd_backfill_ids, "rules": cmd_rules, "frontier": cmd_frontier, "crawl": cmd_crawl, "reconcile": cmd_reconcile}
 
 
 def main(argv):
