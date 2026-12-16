@@ -277,10 +277,10 @@ def report():
     except Exception as e:
         skipped("Commits", f"Uncommitted-work check skipped: {e}")
 
-    try:   # a Jira Feature two cards list as theirs sends every unlisted ticket to the first card (IMP-101)
+    try:   # a Jira Feature two cards list as theirs leaves every unlisted ticket unmapped (IMP-101)
         from atlassian import atl_client, atl_updates
         for feat, cards_ in atl_updates.shared_features(atl_client.load_config()).items():
-            add("info", "Jira mapping", f"{feat} is the Jira Feature of {len(cards_)} cards ({', '.join(cards_)}); its tickets with no item of their own go to {cards_[0]}. "
+            add("info", "Jira mapping", f"{feat} is the Jira Feature of {len(cards_)} cards ({', '.join(cards_)}); its tickets with no item of their own stay unmapped until mapped. "
                                         "List each story under its card in mantis/config/atlassian.json, or put `jira:` and `feature:` in the story so it maps itself.")
     except (ImportError, OSError, ValueError) as e:
         skipped("Jira mapping", f"Shared-Feature check skipped: {e}")

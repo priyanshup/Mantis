@@ -73,10 +73,15 @@ class SharedFeatures(unittest.TestCase):
         self.assertEqual(atl_updates.shared_features({"card_jira": {"a": {"feature": "X-1"}, "b": {"feature": "X-2"}}}), {})
         self.assertEqual(atl_updates.shared_features({}), {})
 
-    def test_a_story_that_names_its_card_maps_there_even_when_a_shared_feature_would_send_it_to_the_first_card(self):
+    def test_a_story_that_names_its_card_maps_there_and_a_shared_feature_alone_maps_nowhere(self):
         index = {"CUD-3815": {"parent": ""}, "CUD-4500": {"parent": "CUD-3815"}}
-        self.assertEqual(atl_updates.card_of("CUD-4500", index, self.CONF, extra={}), "pricing")   # the first card wins without the story's own word
+        self.assertIsNone(atl_updates.card_of("CUD-4500", index, self.CONF, extra={}))   # ambiguous: stays unmapped, no first-card-wins
+        self.assertIsNone(atl_updates.card_of("CUD-3815", index, self.CONF, extra={}))
         self.assertEqual(atl_updates.card_of("CUD-4500", index, self.CONF, extra={"CUD-4500": "promotions"}), "promotions")
+
+    def test_an_explicit_item_under_a_shared_feature_still_maps(self):
+        index = {"CUD-3815": {"parent": ""}, "CUD-4001": {"parent": "CUD-3815"}, "CUD-4002": {"parent": "CUD-4001"}}
+        self.assertEqual(atl_updates.card_of("CUD-4002", index, self.CONF, extra={}), "promotions")
 
     def test_a_child_of_a_story_that_names_its_card_follows_it(self):
         index = {"CUD-3815": {"parent": ""}, "CUD-4500": {"parent": "CUD-3815"}, "CUD-4501": {"parent": "CUD-4500"}}

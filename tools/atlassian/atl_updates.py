@@ -311,7 +311,7 @@ def _md_section(md, head):
 
 
 def shared_features(conf):
-    """{Jira Feature: [cards]} for every Feature two or more cards list as theirs (IMP-101): tickets under it with no item of their own go to the first card."""
+    """{Jira Feature: [cards]} for every Feature two or more cards list as theirs (IMP-101): a ticket under it maps to a card only through an explicit item or a story's own card; otherwise it stays unmapped."""
     by = {}
     for slug_, v in conf.get("card_jira", {}).items():
         if v.get("feature"):
@@ -335,15 +335,17 @@ _STORY_OWNERS = None
 
 
 def card_of(key, index, conf, extra=None):
-    """The card whose Jira Feature or items cover this issue, walking up the parent chain. A Mantis story that names its card (extra) wins over a Feature two cards share."""
+    """The card whose Jira Feature or items cover this issue, walking up the parent chain. A Mantis story that names its card (extra) wins. A Feature two or more cards share owns nothing by itself: a ticket under it maps only through an explicit item, so an ambiguous one stays unmapped."""
     global _STORY_OWNERS
     if extra is None:
         if _STORY_OWNERS is None:
             _STORY_OWNERS = story_owners()
         extra = _STORY_OWNERS
-    owners = {}
+    owners, shared = {}, shared_features(conf)
     for slug_, v in conf.get("card_jira", {}).items():
         for k in ([v.get("feature")] if v.get("feature") else []) + list(v.get("items", [])):
+            if k in shared and k == v.get("feature"):
+                continue   # a shared Feature is not an owner: no silent first-card-wins
             owners.setdefault(k, slug_)
     seen = set()
     while key and key not in seen:
