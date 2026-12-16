@@ -307,6 +307,10 @@ def report():
     import backup   # the daily copy of the owner's data (tools/backup.py)
     if backup.problem():
         add("warn", "Backup", backup.problem())
+
+    import reconcile_weekly   # the weekly reconcile's last run (tools/reconcile_weekly.py); silent until the task has run once
+    if reconcile_weekly.problem():
+        add("warn", "Reconcile", reconcile_weekly.problem())
     try:   # the evaluation routine's last result (tools/evaluate.py routine): last run, status counts, trend, regressions
         rp = M / "eval" / "routine.json"
         if rp.exists():

@@ -163,6 +163,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `pilot.py` | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? | standard library |
 | `pulldraft.py` | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | standard library |
 | `queryterms.py` | The words of a question, and what they expand to: shared by ask.py and search.py so neither imports the other. | standard library |
+| `reconcile_weekly.py` | The weekly reconcile, as Windows Task Scheduler runs it: `atl.py reconcile --fetch`, once, with a lock and bounded retries. | standard library |
 | `scope.py` | Market scope for retrieval: which market a source is recorded for, and which one a question names. | standard library |
 | `site_pages.py` | Page types and their bundles for the content pages. | standard library |
 | `site_shell.py` | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | standard library |

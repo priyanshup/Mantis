@@ -71,8 +71,17 @@ unmapped and visible on `pull.py unmapped`. The first card never wins silently.
 `python tools/pullkit/backlog.py [substantive|status|formatting|unmapped] [--page N]` (also `pull.py backlog` where wired) shows what waits, in
 batches of eight, current work first, each item with its reason and source link. It reads only;
 nothing is digested, approved or dropped.
-Recommended weekly (not scheduled): `python tools/atl.py reconcile --fetch`. It fetches only into
-the mirror and the waiting list, never digests, and an incomplete run keeps the earlier inventory.
+Weekly: the Windows task "Mantis weekly reconcile" runs `python tools/reconcile_weekly.py` on Monday at 07:00
+local (a missed start runs when the computer is next on). It runs `atl.py reconcile --fetch` once, under a lock so
+two runs never overlap, with 3 attempts 5 minutes apart. It fetches only into the mirror and the waiting list,
+never digests, edits knowledge or calls a paid model. A run counts as good only if the inventory it wrote is
+complete for both products with nothing failed. The result is in `mantis/tasks/reconcile-weekly.json` and the log
+in `mantis/tasks/reconcile-weekly.log`; a failed or 9-day-old run shows as a warning on the Health page.
+`python tools/reconcile_weekly.py status` shows the last run, `uninstall` removes the task.
+Text the owner approved and that was written on a card by hand, outside a digest, is listed in
+`mantis/tasks/applied-by-hand.json`. `python tools/pullkit/backlog.py applied` shows those items: they stay in the
+queue, and the card pass must not write them again unless the ticket changed after the hand edit. Nothing is
+cleared automatically.
 
 ## 2. Inbox files first
 
