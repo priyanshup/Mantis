@@ -43,6 +43,37 @@ rebuilds; the finish rebuilds once.
 aside and prints the plan: inbox files, then one pass per card, followed cards first. Say nothing yet.
 Tickets no card owns are not digested: they wait on Sources for the owner to map to a card or skip.
 
+The fetch prints one line per product: complete up to its cutoff, or INCOMPLETE and why (a search
+that hit a cap or stalled, or an item that could not be read). After an incomplete run nothing is
+"up to date": the checkpoint stays, what was fetched is kept and queued, and the next fetch covers
+the same window again. Jira windows are epoch milliseconds (the Jira user's zone is not this
+computer's); a filter that never ran also takes the items older than its first window.
+`python tools/atl.py reconcile` lists everything in scope with no time window and reports three
+things apart: inventory (is everything listed), freshness (is what the mirror holds current: body,
+comments and attachments compared on their own) and digestion (waiting for approval, no card). With
+`--fetch` it brings missing and out-of-date items in scope up to date; they wait for approval like
+any other row. `--list <flag>` pages one flag; `excluded` shows the reason for each.
+A Confluence comment or attachment is its own item with its own modified time, so it is read from
+the comment and attachment search of the space, not from the page version. Jira moves an issue's
+`updated` for both. Comment replies are covered (they belong to their page). Attachment metadata and
+version are covered, so a replaced file shows as a new version; attachment files are never downloaded
+or read, so their content is not in Mantis. Not supported: comments on whiteboards, attachments on
+comments, global attachments, and anything the API user cannot read. A few pages are flagged
+`search_gap`: the space search omits some of their comments or attachments, so the daily pull and every
+fetching reconcile read their own listing instead. The report states what is not covered; a body-only
+check is never called full coverage.
+Page titles are not an exclusion: a page called "template" is fetched like any other. Only
+`skip_titles` the owner lists in `atlassian.json`, pages the owner published from Mantis, and
+`jira_skip` are excluded, and `reconcile --list excluded` shows each with its reason.
+A Jira Feature that two cards list (a shared Feature) owns nothing by itself: a ticket under it maps
+only through an explicit item in `card_jira` or a story that names its card; otherwise it stays
+unmapped and visible on `pull.py unmapped`. The first card never wins silently.
+`python tools/pullkit/backlog.py [substantive|status|formatting|unmapped] [--page N]` (also `pull.py backlog` where wired) shows what waits, in
+batches of eight, current work first, each item with its reason and source link. It reads only;
+nothing is digested, approved or dropped.
+Recommended weekly (not scheduled): `python tools/atl.py reconcile --fetch`. It fetches only into
+the mirror and the waiting list, never digests, and an incomplete run keeps the earlier inventory.
+
 ## 2. Inbox files first
 
 Digest each file the plan lists (`ingest.md`, "For each document", steps 1 to 7 and 9; not its End of
