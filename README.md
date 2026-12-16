@@ -52,6 +52,18 @@ Green boxes are steps you start or decide. White boxes follow from them: the sit
 
 > **How "approve" works.** In a Claude Code chat, a pull lists each proposed change (file, what changes, which source) and waits for your "apply". That is a rule the assistant follows, written in [`docs/rules/workflow/pull.md`](docs/rules/workflow/pull.md), not something code enforces. The site's *Fetch and preview, then Apply* route on Sources is enforced by code: it takes a backup first and has an Undo for each card.
 
+## Jira and Confluence: is the pull complete?
+
+Mantis reads Jira and Confluence with read-only keys. Three things keep that honest:
+
+- **Reliable windows.** A fetch covers everything changed since the last *complete* run. If a search hits its cap or stalls, the run is reported as incomplete and the same window is read again next time. Nothing is called up to date after a partial run.
+- **Reconcile.** `python tools/atl.py reconcile` lists everything in scope with no time window and reports three things apart: *inventory* (is everything listed), *freshness* (does the local copy match, comments and attachments included) and *digestion* (what waits for your approval or has no card). With `--fetch` it brings missing or stale items into the private mirror and the waiting list. It never digests, maps or edits knowledge.
+- **Weekly, automatically.** `python tools/reconcile_weekly.py install` registers a Windows scheduled task (Monday 07:00, catches up a missed start, one run at a time, three attempts). A failed or overdue run shows as a warning on the Health page. `uninstall` removes it.
+
+What is not covered is stated in every report: attachment *files* are never downloaded, only their names and versions; comments on whiteboards and attachments on comments are not read; anything the connection cannot see is listed as inaccessible; and a search result never proves nothing else exists.
+
+`python tools/pullkit/backlog.py` shows what waits, in batches, current work first, each item with its reason and source link. It only reads. A ticket that shares a Jira Feature between two cards is never mapped by default: it stays visibly unmapped until you map it.
+
 ## Around the site
 
 ```mermaid
@@ -176,7 +188,7 @@ The engine repository holds no knowledge, by design: an allow-list `.gitignore` 
 ## Limits and help
 
 - One person, one machine. Built and used on Windows; macOS and Linux are untested.
-- Jira and Confluence Cloud are the only connectors. There are no mail or chat connectors, so notes arrive by file or paste.
+- Jira and Confluence Cloud are the only connectors, and attachment files are not read (see above). There are no mail or chat connectors, so notes arrive by file or paste.
 - It knows only what you give it. A decision never written down is not there.
 - The AI steps need a Claude Code subscription. Other assistants can follow the same rules through [`AGENTS.md`](AGENTS.md), but that is less tested.
 - Citation checks catch an invented or misplaced quote. They cannot tell whether a summary is fair, so read what matters.
