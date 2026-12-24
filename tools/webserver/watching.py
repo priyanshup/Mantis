@@ -43,6 +43,42 @@ def backup_if_due():
         print(time.strftime("%H:%M:%S"), f"Backup not made: {e}", flush=True)
 
 
+_VAULT_CHECK = threading.Lock()
+_vault_next_try = 0.0
+
+
+def vault_check_if_due():
+    """The source vault's weekly deep check (tools/vault.py deep_check), started beside the daily backup when it is due, in its own thread so
+    the watcher keeps watching. After a busy vault or an error it waits a minute before trying again."""
+    try:
+        import vault
+        if time.time() >= _vault_next_try and not _VAULT_CHECK.locked() and vault.check_due():
+            threading.Thread(target=_vault_check, daemon=True).start()
+    except Exception as e:   # the check must never stop the server; Health shows an overdue check
+        print(time.strftime("%H:%M:%S"), f"Vault check not started: {e}", flush=True)
+
+
+def _vault_check():
+    """One deep check. When what Health would say about it changes (a first pass, a failure), rebuild so the page shows it."""
+    global _vault_next_try
+    if not _VAULT_CHECK.acquire(blocking=False):
+        return
+    try:
+        import vault
+        before = vault.check_problem()
+        r = vault.deep_check()
+        print(time.strftime("%H:%M:%S"), f"Vault check: {r.get('status')}", flush=True)
+        if r.get("status") == "busy":
+            _vault_next_try = time.time() + 60
+        elif vault.check_problem() != before:
+            rebuild()
+    except Exception as e:
+        _vault_next_try = time.time() + 60
+        print(time.strftime("%H:%M:%S"), f"Vault check stopped: {e}", flush=True)
+    finally:
+        _VAULT_CHECK.release()
+
+
 def guard_if_due(newest_edit):
     """The safety net (tools/guard.py): the quick checks after any edit has settled, the full run once a day. One run at a time."""
     try:
@@ -72,3 +108,4 @@ def watch():
         seen = now
         guard_if_due(now)
         backup_if_due()
+        vault_check_if_due()

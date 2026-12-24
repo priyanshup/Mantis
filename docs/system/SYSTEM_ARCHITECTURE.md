@@ -156,12 +156,18 @@ saved session adds a dated section and keeps no transcript). Both keep earlier s
 | Outputs, tasks, growth record, local configuration | Briefs and suggestions (rewritten each time) |
 
 Backups. Each day the authoritative set is copied to `%LOCALAPPDATA%/Mantis/backups`, outside OneDrive (the last 14 days,
-plus one copy a week for 8 weeks): tasks, the growth record, settings (not `.env`), knowledge, digests, the archive, outputs
-and the evaluation cases. Sources are not in that copy; a second, hash-named copy of each is in the vault
-(`%LOCALAPPDATA%/Mantis/vault`). Not backed up: the inbox until the next pull, the credentials file, and the Atlassian mirror
-(fetched again). Both locations are on the same laptop and the same OneDrive account, so a third location approved by the
-company would remove that single point of failure. `python tools/vault.py drill` unpacks the newest backup and checks that
-every digest's source can be found.
+plus one copy a week for 8 weeks): tasks, the growth record, settings, knowledge, digests, the archive, outputs, the evaluation
+cases, the inbox, the pull state (`mirror/state.json` with its waiting list, `inventory.json` and the two mirror indexes), the
+review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `ARCHITECTURE_DECISIONS.md`,
+`CLAUDE.local.md`). Left out: the credentials file (`.env`); temporary, lock, `.bak` and `.before-restore` files; browser
+profile folders and files over 25 MB under `docs/project`; the other generated map files (rebuilt); and the rest of the
+Atlassian mirror (fetched again). Sources are not in the zip; a second, hash-named copy of each is in the vault
+(`%LOCALAPPDATA%/Mantis/vault`). Each daily run adds new sources to it but compares only path and size, so a source edited
+without a change in size is not copied that day. The weekly deep check, which the site server starts, rehashes every source
+and vault copy and adds such an edit; until it runs, the new version has no vault copy. Health shows a check that failed, did
+not finish or is overdue. Both locations are on the same laptop and the same OneDrive account. A separate backup location
+approved by the company would reduce that single-device risk; it would not remove it. `python tools/vault.py drill` unpacks
+the newest backup and checks that every digest's source can be found.
 
 Tripwire. Five jobs that write briefs (daily brief, meeting brief, status update, handover, deep answer) run behind
 `tools/jobguard.py`. It detects changes to protected files (sources, digests, the archive, registers, outputs, settings, rules,
