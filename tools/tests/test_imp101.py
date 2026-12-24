@@ -48,19 +48,18 @@ class IssueIndex(unittest.TestCase):
         self.assertTrue(e["hash"])
 
     def test_reading_one_issue_saves_it_and_puts_it_in_the_index(self):
-        index, written = {"CUD-1": {"summary": "Epic"}}, {}
         fake = mock.Mock(calls=0)
-        with mock.patch.object(atl.atl_client, "connect", lambda kind: fake), mock.patch.object(atl, "cfg", lambda: {"scope": {"jira_projects": ["CUD"]}}), \
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(atl.atl_store, "MIRROR", Path(d)), \
+                mock.patch.object(atl.atl_client, "connect", lambda kind: fake), mock.patch.object(atl, "cfg", lambda: {"scope": {"jira_projects": ["CUD"]}}), \
                 mock.patch.object(atl, "jira_fields", lambda c, conf: ({}, [])), mock.patch.object(atl_jira, "search", lambda c, jql, fields, **k: [dict(self.ISSUE)]), \
                 mock.patch.object(atl_jira, "full_comments", lambda c, i: None), mock.patch.object(atl_jira, "remote_pages", lambda c, k: []), \
-                mock.patch.object(atl_jira, "render", lambda i, n, c, r=(): "# CUD-9\n"), \
-                mock.patch.object(atl.atl_store, "write", lambda rel, md: written.setdefault(rel, md) and Path(rel)), \
-                mock.patch.object(atl.atl_store, "load_index", lambda kind: index), mock.patch.object(atl.atl_store, "save_index", lambda kind, idx: index.update(idx)), \
-                mock.patch.object(atl, "say", lambda *a: None), mock.patch.object(atl.atl_store, "ROOT", Path("")):
+                mock.patch.object(atl_jira, "render", lambda i, n, c, r=(): "# CUD-9\n"), mock.patch.object(atl, "say", lambda *a: None):
+            atl.atl_store.save_index("jira", {"CUD-1": {"summary": "Epic"}})
             atl.cmd_issue(["CUD-9"])
-        self.assertIn("jira/issues/CUD-9.md", written)
-        self.assertEqual(index["CUD-9"]["parent"], "CUD-1")
-        self.assertIn("CUD-1", index, "the issues already in the index stay")
+            index = atl.atl_store.load_index("jira")
+            self.assertEqual(atl.atl_store.read("jira/issues/CUD-9.md"), "# CUD-9\n")
+            self.assertEqual(index["CUD-9"]["parent"], "CUD-1")
+            self.assertIn("CUD-1", index, "the issues already in the index stay")
 
 
 class SharedFeatures(unittest.TestCase):

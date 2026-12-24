@@ -11,9 +11,11 @@ Read-only by construction: the only HTTP method this module can send is GET. Sco
 are refused on the site URL, so on a 401 the client looks up the site's cloud ID once (cached in
 mantis/config/atlassian.json) and goes through https://api.atlassian.com/ex/<product>/<cloudId>.
 Calls are paced (about four a second) and retried on 429 and 5xx, honouring Retry-After, so a
-long run never floods the site. `calls` counts the requests a run made.
+long run never floods the site. A connection that drops, resets or times out, while connecting or while the
+answer is read, is retried the same way (GET only, so a retry changes nothing); when the retries run out it is an
+AtlassianError, which a pull records as an incomplete run, never a crash. `calls` counts the requests a run made.
 """
-import base64, json, os, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, http.client, json, os, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 import datafile
@@ -83,6 +85,11 @@ class Client:
                     time.sleep(2 ** (attempt + 1))
                     continue
                 raise AtlassianError(f"network error: {exc.reason}") from None
+            except (TimeoutError, ConnectionError, http.client.HTTPException, ssl.SSLError) as exc:   # dropped while reading the answer
+                if attempt < RETRIES:
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+                raise AtlassianError(f"network error: {type(exc).__name__}: {exc}"[:300]) from None
 
     def url(self, path, params=None):
         if path.startswith("http"):

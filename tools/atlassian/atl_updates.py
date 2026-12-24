@@ -17,8 +17,13 @@ Pages Mantis has digested are always checked, wherever they sit and whatever the
         pending:            confluence {page id: row}, jira {key: row}, kept until a card pass clears them
         base:               {page id: version} the version Mantis has digested up to (diffs start here)
         roots:              {filter id: {"value", "keys"}} the root issues each Jira filter selects
+        _rev:               how many times it was saved; a save over another writer's newer save is refused (save_state)
+
+Safe against interruption and a second writer (2026-12-23 review): a state file that cannot be read raises instead of reading as
+empty; rows are queued and saved before the mirror and index change, and those change together (atl_store.commit); a key already
+waiting is merged with a new row, never overwritten; save_state refuses to write over a save it did not read.
 """
-import json, re, sys
+import hashlib, json, re, sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -40,11 +45,49 @@ def now():
     return datetime.now().strftime("%Y-%m-%dT%H:%M")
 
 
-def load_state():
+class StateUnreadable(ValueError):
+    """mantis/mirror/state.json exists but cannot be read. Nothing was written."""
+
+
+class StateConflict(ValueError):
+    """Another writer saved the state after this one read it. Nothing was written."""
+
+
+def _state_text():
+    """The state file's text, or None when there is none."""
+    p = atl_store.MIRROR / "state.json"
     try:
-        s = json.loads(atl_store.read("state.json") or "{}")
-    except ValueError:
-        s = {}
+        return atl_store.read_text(p)   # a refusal while another process saves is retried there
+    except FileNotFoundError:
+        return None
+    except OSError as e:
+        raise StateUnreadable(f"{atl_store.rel(p)} cannot be read now ({e}). Nothing was written; try again in a moment.") from None
+
+
+def _parse_state(text):
+    p = atl_store.rel(atl_store.MIRROR / "state.json")
+    why = "the file is empty" if not text.strip() else ""
+    s = None
+    if not why:
+        try:
+            s = json.loads(text)
+        except ValueError as e:
+            why = str(e)
+    if not why and not isinstance(s, dict):
+        why = "it does not hold an object"
+    if why:
+        raise StateUnreadable(f"{p} cannot be read ({why}). Nothing was written. It holds the list of changes waiting for a pull: restore it with "
+                              f"python tools/backup.py restore {p}. That puts back, together and from the last daily backup, the waiting list, both mirror "
+                              "indexes and each filter's checkpoint, so the next pull fetches again everything that changed since that copy; a change "
+                              "digested since then can come back once. Moving the file aside instead loses the whole list.")
+    return s
+
+
+def load_state():
+    """The pull state. A missing file is a fresh start; one that exists but cannot be read, or is empty, raises StateUnreadable,
+    so nothing saves an empty state over the waiting list."""
+    text = _state_text()
+    s = {} if text is None else _parse_state(text)
     for k in ("confluence", "jira", "base", "roots"):
         s.setdefault(k, {})
     s.setdefault("pending", {}).setdefault("confluence", {})
@@ -53,7 +96,22 @@ def load_state():
 
 
 def save_state(s):
-    atl_store.write("state.json", json.dumps(s, indent=1, ensure_ascii=False))
+    """Write the state over the save it was read from, and only that one: when another writer saved in between, StateConflict is raised and
+    nothing is written, so neither change is lost silently. A short lock (state.lock beside it, tools/buildlock.py) makes the check and the
+    write one step between processes."""
+    import buildlock
+    lock = buildlock.Lock(atl_store.MIRROR / "state.lock")
+    lock.acquire(wait_seconds=30)
+    try:
+        text = _state_text()
+        on_disk = 0 if text is None else int(_parse_state(text).get("_rev") or 0)
+        if on_disk != int(s.get("_rev") or 0):
+            raise StateConflict("mantis/mirror/state.json was saved by another step while this one ran (a pull, the site or the weekly reconcile). "
+                                "Nothing was written; run this step again.")
+        atl_store.write("state.json", json.dumps(dict(s, _rev=on_disk + 1), indent=1, ensure_ascii=False))
+        s["_rev"] = on_disk + 1
+    finally:
+        lock.release()
 
 
 def query_time(stamp, margin=MARGIN):
@@ -141,11 +199,36 @@ def _search(c, cql, expand="version"):
 
 
 def queue(s, typ, rows):
-    """Put fetched rows on the list that waits for digest approval (idempotent: a key already waiting is overwritten, never doubled)."""
+    """Put fetched rows on the list that waits for digest approval. A key already waiting is merged with the new row, never doubled and never
+    narrowed: a later pull, or the same change read again after an interruption, cannot drop a change the digest has not seen (_merge)."""
     pend = s.setdefault("pending", {}).setdefault(typ, {})
     for k, row in rows:
         if typ == "jira" or row["kind"] == "changed" or row.get("related"):
-            pend[k] = row
+            pend[k] = _merge(pend[k], row) if k in pend else row
+
+
+def _merge(old, new):
+    """One waiting row from two: the newest details, every change kind, line and section of both, and comments counted from when the key first
+    waited. Repeating a merge with the same row changes nothing."""
+    out = dict(new)
+    for f in ("kinds", "changes", "sections", "cards"):
+        if old.get(f) or new.get(f):
+            out[f] = list(dict.fromkeys(list(old.get(f) or []) + list(new.get(f) or [])))
+    if "new_comments" in old or "new_comments" in new:   # Jira
+        same = old.get("updated") == new.get("updated")   # the same change read again
+        base = old.get("comments_base")
+        if base is None:                                   # a row queued before comments_base was kept
+            base = new.get("comments_base", 0) - (0 if same else old.get("new_comments", 0))
+        out["comments_base"] = base
+        out["new_comments"] = max(0, new.get("comments_base", 0) + new.get("new_comments", 0) - base)
+    for f in ("added", "removed"):                         # Confluence: never fewer lines than an earlier read showed
+        if f in old and f in new:
+            out[f] = max(old[f], new[f])
+    if old.get("related"):
+        out["related"] = True
+    if new.get("note") == "formatting only" and old.get("note", "formatting only") != "formatting only":
+        out["note"] = old["note"]                          # an earlier real change is not formatting only
+    return out
 
 
 def page_cql(value):
@@ -204,10 +287,12 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
     A page that cannot be fetched is listed in s["confluence"]["failed"] and left out of the index, so the next run tries it again.
     A page a digest already holds at its current version is refreshed in the mirror without a row; a row is queued only for a change the digest lacks.
     A filter that never ran also takes every page it selects that the mirror lacks or holds at another version.
-    persist(rows) is called before the index is saved, so a row is on the waiting list before the index says it was seen.
+    persist(rows) is called before anything is written: mirror pages, diffs and index entries are held until then and written together
+    afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides what changed.
     only_ids (reconcile): fetch exactly these pages (a list of ids, or {id: filter id}) and skip the time windows."""
     upper = f' and lastmodified <= "{query_time(cutoff, timedelta(0))}"' if cutoff else ""
-    failed = {}
+    failed, files, touched = {}, {}, set()
+    atl_store.recover("confluence")   # finish what an interrupted run left half written before reading the mirror
     index = atl_store.load_index("confluence")
     digests = atl_compare.load_digests()
     by_page = {pid: d for pid, (d, _) in atl_compare.page_owners(digests).items()}   # the digest that holds each page, alone or in a group (IMP-096)
@@ -249,6 +334,7 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
             continue                                            # already mirrored at this version, comments and attachments unchanged
         if any(t.lower() in x["title"].lower() for t in conf.get("skip_titles", [])):
             index[pid] = dict(old, title=x["title"], version=new_v, kind="template", root=old.get("root", fid))   # excluded on purpose, and said so in the inventory
+            touched.add(pid)
             continue
         if pid in mine:
             continue                                            # published from Mantis: the owner's own page
@@ -264,12 +350,13 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
         except atl_client.AtlassianError as exc:
             failed[pid] = str(exc)[:160]
             continue
-        atl_store.write(f"confluence/pages/{pid}.md", atl_confluence.render(pid, md, meta))
+        files[f"confluence/pages/{pid}.md"] = atl_confluence.render(pid, md, meta)
+        touched.add(pid)
         index[pid] = dict(old, title=meta["title"], path=meta["path"], space=meta["space"], version=meta["version"],
                           when=meta["when"], by=meta["by"], root=old.get("root", fid),
                           kind=atl_confluence.kind_of(meta["title"], md, old.get("children", 0)), chars=len(md),
                           hash=atl_store.digest(md), comments=len(meta["comments"]), attachments=len(meta["attachments"]),
-                          comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"],
+                          comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"], read_at=meta.get("read_at"),
                           archived=any("archive" in p.lower() for p in meta["path"]))
         extra, kinds = _extra_lines(prev, meta) if prev else ([], [])
         row = {"title": meta["title"], "version": meta["version"], "when": meta["when"], "by": meta["by"], "filter": fid}
@@ -277,13 +364,13 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
         if quiet:
             if not extra or not (doc or held):
                 continue                                        # the mirror is current; nothing the digest lacks
-            atl_store.write(f"diffs/{pid}.md", f"# {meta['title']}: comments or attachments since the digest (version {held})\n\n{tail}")
+            files[f"diffs/{pid}.md"] = f"# {meta['title']}: comments or attachments since the digest (version {held})\n\n{tail}"
             row.update(kind="changed", doc=doc or "", held=held, added=len(extra), removed=0, sections=["Comments" if "comments" in kinds else "Attachments"],
                        note="", kinds=kinds)
         elif doc or held:
             text, add, rem, secs = atl_compare.section_diff(old_md, md)
-            atl_store.write(f"diffs/{pid}.md", f"# {meta['title']}: version {held} to {meta['version']}\n\n"
-                                               f"{meta['when']}, {meta['by']}. {add} line(s) added, {rem} removed.\n{text}\n{tail}")
+            files[f"diffs/{pid}.md"] = (f"# {meta['title']}: version {held} to {meta['version']}\n\n"
+                                        f"{meta['when']}, {meta['by']}. {add} line(s) added, {rem} removed.\n{text}\n{tail}")
             row.update(kind="changed", doc=doc or "", held=held, added=add + len(extra), removed=rem, sections=secs[:8] + (["Comments"] if "comments" in kinds else []),
                        note="formatting only" if not add and not rem and not extra else "", kinds=kinds)
         elif prev and old.get("version") == meta["version"]:
@@ -300,7 +387,7 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
                                    "attachments": "attachment list window (metadata and version; files are not downloaded)" if only_ids is None and flts else "not read in this mode"}
     if persist:
         persist(found)
-    atl_store.save_index("confluence", index)
+    atl_store.commit("confluence", files, {p: index[p] for p in touched})
     return found
 
 
@@ -386,9 +473,11 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
     that the mirror lacks, so older items are not left behind. Every search is strict: a cap or a stalled cursor raises and the run is incomplete.
     An issue whose comments or links cannot be read is listed in s["jira"]["failed"] and left out of the index, so the next run tries it again.
     only_keys (reconcile): fetch exactly these issues and skip the time windows.
-    persist(rows) is called before the index is saved, so a row waits for digest approval before the index says it was seen."""
+    persist(rows) is called before anything is written: mirror files, diffs and index entries are held until then and written together
+    afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides a description change."""
+    atl_store.recover("jira")   # finish what an interrupted run left half written before reading the mirror
     index = atl_store.load_index("jira")
-    failed = {}
+    failed, files, touched = {}, {}, set()
     upper = f" AND updated <= {atl_jira.epoch_ms(cutoff)}" if cutoff else ""
     names = atl_jira.field_map(c)
     wanted = {n.lower() for n in conf.get("jira_custom_fields", [])}
@@ -466,7 +555,7 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
                 if add or rem:
                     changes.append(f"description +{add}/-{rem} lines")
                     kinds.append("description")
-                    atl_store.write(f"diffs/{key}.md", f"# {key}: description since the last pull\n{text}\n")
+                    files[f"diffs/{key}.md"] = f"# {key}: description since the last pull\n{text}\n"
             n_c = len((f.get("comment") or {}).get("comments", []))
             if n_c > old.get("comments", 0):
                 changes.append(f"{n_c - old.get('comments', 0)} new comment(s)")
@@ -475,40 +564,51 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
             if n_a != old.get("attachments", 0):
                 changes.append(f"attachments {old.get('attachments', 0)} → {n_a}")
                 kinds.append("attachments")
-        atl_store.write(f"jira/issues/{key}.md", md)
+        files[f"jira/issues/{key}.md"] = md
+        touched.add(key)
         links = atl_convert.links_in(atl_jira.raw_text(i) + " ".join(r["url"] for r in remote),
                                      conf.get("scope", {}).get("jira_projects", []) or sorted(projects))
         index[key] = {"summary": f.get("summary"), "type": atl_jira._name(f.get("issuetype")), "status": atl_jira._name(f.get("status")),
                       "parent": parents.get(key), "updated": f.get("updated"), "hash": atl_store.digest(md), "remote": remote,
                       "pages": sorted(links["pages"]), "tiny": sorted(links["tiny"]),
-                      "comments": len((f.get("comment") or {}).get("comments", [])), "attachments": len(f.get("attachment") or [])}
+                      "comments": len((f.get("comment") or {}).get("comments", [])), "attachments": len(f.get("attachment") or []),
+                      "read_at": i.get("_read_at")}
         if changes:   # an update that changed none of the watched fields (e.g. a rank or watcher change) is not queued
             found.append((key, {"summary": f.get("summary"), "type": index[key]["type"], "status": index[key]["status"],
                                 "updated": (f.get("updated") or "")[:16], "card": card_of(key, index, conf), "filter": fid,
                                 "changes": changes, "kinds": kinds,
+                                "comments_base": old.get("comments", 0) if old else index[key]["comments"],   # new_comments counts from here (_merge)
                                 "new_comments": max(0, index[key]["comments"] - old.get("comments", 0)) if old else 0}))
     s.setdefault("jira", {})["failed"] = failed
     s["jira"]["coverage"] = {"body": "issue `updated` window", "comments": "issue `updated` window (a comment moves it)", "attachments": "issue `updated` window (an attachment moves it; files are not downloaded)"}
     if persist:
         persist(found)
-    atl_store.save_index("jira", index)
+    atl_store.commit("jira", files, {k: index[k] for k in touched})
     return found
 
 
 # ------------------------------------------------------------------ the check
 def record_runs(runs):
     """Write each filter's last_run and last_counts into the settings. The file is read again first and only those two fields change, so an edit made while the pull ran is kept.
-    A filter whose query was edited meanwhile is left alone: its next run starts fresh."""
-    cur = atl_client.load_config()
-    byid = {f["id"]: f for f in cur.get("filters", [])}
-    changed = False
-    for fid, (value, stamp, counts) in runs.items():
-        f = byid.get(fid)
-        if f and f.get("value") == value:
-            f["last_run"], f["last_counts"] = stamp, counts
-            changed = True
-    if changed:
-        atl_client.save_config(cur)
+    A filter whose query was edited meanwhile is left alone: its next run starts fresh.
+    Under the state's lock (state.lock): the daily backup reads these checkpoints, the waiting list and the indexes under the same locks, so a copy
+    never holds a checkpoint newer than its waiting list (tools/backup.py, pull_state_snapshot)."""
+    import buildlock
+    lock = buildlock.Lock(atl_store.MIRROR / "state.lock")
+    lock.acquire(wait_seconds=30)
+    try:
+        cur = atl_client.load_config()
+        byid = {f["id"]: f for f in cur.get("filters", [])}
+        changed = False
+        for fid, (value, stamp, counts) in runs.items():
+            f = byid.get(fid)
+            if f and f.get("value") == value:
+                f["last_run"], f["last_counts"] = stamp, counts
+                changed = True
+        if changed:
+            atl_client.save_config(cur)
+    finally:
+        lock.release()
 
 
 def check(conf, log=print):
@@ -571,8 +671,16 @@ def coverage_lines(s):
     return out
 
 
-def mark_digested(ids, source=None):
-    """Clear items from the waiting list; a page's digested version becomes the base its next diff starts from."""
+def row_sig(row):
+    """A short fingerprint of one waiting row as it is now. A later change merged into the row (queue, _merge) gives another one."""
+    return hashlib.sha256(json.dumps(row, sort_keys=True, ensure_ascii=False, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def mark_digested(ids, source=None, expect=None):
+    """Clear items from the waiting list; a page's digested version becomes the base its next diff starts from. Returns the keys cleared.
+    expect ({key: row_sig(row)}): the rows as a packet, a preview or a review showed them. With it, a row that expect does not name, or that
+    is different now (a later fetch merged a newer change into it), stays waiting. Reading, checking and saving are one step: save_state
+    refuses a save over one this step did not read (StateConflict), so a change merged in between is never cleared unseen."""
     s = load_state()
     done = []
     for src in ("confluence", "jira"):
@@ -580,6 +688,8 @@ def mark_digested(ids, source=None):
             continue
         for k in list(s["pending"][src]):
             if ids == ["--all"] or k in ids:
+                if expect is not None and expect.get(k) != row_sig(s["pending"][src][k]):
+                    continue
                 row = s["pending"][src].pop(k)
                 if src == "confluence" and row.get("version"):
                     s["base"][k] = row["version"]

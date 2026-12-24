@@ -30,7 +30,8 @@ def field_map(c):
 
 
 def search(c, jql, fields, limit=MAX_ISSUES, strict=False):
-    """Every issue the query matches, page by page. With strict=True a cap or a stalled cursor raises SearchIncomplete instead of returning a short list."""
+    """Every issue the query matches, page by page. With strict=True a cap or a stalled cursor raises SearchIncomplete instead of returning a short list.
+    Each issue gets "_read_at", taken before the request that returned it: the index entry's read_at (atl_store._stale)."""
     out, token = [], None
     while True:
         if len(out) >= limit:
@@ -40,8 +41,12 @@ def search(c, jql, fields, limit=MAX_ISSUES, strict=False):
         params = {"jql": jql, "fields": ",".join(fields), "maxResults": 100}
         if token:
             params["nextPageToken"] = token
+        read_at = atl_store.read_time()
         data = c.get("/rest/api/2/search/jql", params)
         got = data.get("issues", [])
+        for i in got:
+            if isinstance(i, dict):
+                i.setdefault("_read_at", read_at)
         out += got
         token = data.get("nextPageToken")
         if not token or data.get("isLast"):
@@ -117,7 +122,8 @@ def index_entry(issue, md, remote, projects):
     return {"summary": f.get("summary"), "type": _name(f.get("issuetype")), "status": _name(f.get("status")),
             "parent": (f.get("parent") or {}).get("key"), "updated": f.get("updated"), "hash": atl_store.digest(md),
             "remote": remote, "pages": sorted(links["pages"]), "tiny": sorted(links["tiny"]),
-            "comments": len((f.get("comment") or {}).get("comments", [])), "attachments": len(f.get("attachment") or [])}
+            "comments": len((f.get("comment") or {}).get("comments", [])), "attachments": len(f.get("attachment") or []),
+            "read_at": issue.get("_read_at")}
 
 
 def render(issue, names, custom, remote=()):
@@ -158,8 +164,16 @@ def raw_text(issue):
 
 
 def full_comments(c, issue):
-    """Search returns a capped comment list; fetch the rest when there are more."""
+    """Search returns a capped comment list; fetch every comment, page by page, when there are more. A page that adds nothing before the
+    total is reached raises SearchIncomplete (the issue is then listed as failed and read again next run), never a short list: the newest
+    comments come last, so a cut list would hide exactly those."""
     cm = issue["fields"].get("comment") or {}
     if cm.get("total", 0) > len(cm.get("comments", [])):
-        data = c.get(f"/rest/api/2/issue/{issue['key']}/comment", {"maxResults": 100})
-        issue["fields"]["comment"] = {"comments": data.get("comments", []), "total": data.get("total", 0)}
+        got, total = [], None
+        while total is None or len(got) < total:
+            data = c.get(f"/rest/api/2/issue/{issue['key']}/comment", {"startAt": len(got), "maxResults": 100})
+            page, total = data.get("comments", []), int(data.get("total", 0))
+            if not page and len(got) < total:
+                raise SearchIncomplete(f"comments of {issue['key']}: {len(got)} of {total} read, then an empty page")
+            got += page
+        issue["fields"]["comment"] = {"comments": got, "total": total}

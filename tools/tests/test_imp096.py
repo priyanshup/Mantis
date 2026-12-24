@@ -143,7 +143,10 @@ class PullQueue(unittest.TestCase):
             if succeed:
                 return "<p>x</p>", "x " * 80, dict(self.META)
             raise RuntimeError("stop: fetched " + pid)
-        patches = [mock.patch.object(au.atl_store, "load_index", lambda kind: {}), mock.patch.object(au.atl_store, "save_index", lambda kind, idx: None),
+        tmp = tempfile.TemporaryDirectory()   # the run's journal (atl_store.commit) must never touch the real mirror
+        self.addCleanup(tmp.cleanup)
+        patches = [mock.patch.object(au.atl_store, "MIRROR", Path(tmp.name)),
+                   mock.patch.object(au.atl_store, "load_index", lambda kind: {}), mock.patch.object(au.atl_store, "save_index", lambda kind, idx: None),
                    mock.patch.object(au.atl_store, "read", lambda rel: ""), mock.patch.object(au.atl_compare, "load_digests", lambda: digests or {}),
                    mock.patch.object(au.atl_compare, "ours", lambda *a, **k: ours), mock.patch.object(au, "_search", lambda c, cql: list(self.HIT)),
                    mock.patch.object(au, "roadmap_terms", lambda: []), mock.patch.object(au, "first_run", lambda: "2026-01-01"),

@@ -65,7 +65,9 @@ def fetch(c, pid):
     """One page with its comments and attachment list: (raw storage body, rendered Markdown, meta).
 
     Comments come from the child/comment listing with depth=all: the `children.comment` expand returns only top-level footer comments, which left replies and inline
-    comments out of the mirror. Attachments are listed with their versions and read to the last page (the expand stops at 25)."""
+    comments out of the mirror. Attachments are listed with their versions and read to the last page (the expand stops at 25).
+    meta["read_at"] is taken before the first request: it orders two copies of the page at the same version (atl_store._stale)."""
+    read_at = atl_store.read_time()
     p = c.get(f"/rest/api/content/{pid}", {"expand": "body.storage,version,space,ancestors,metadata.labels"})
     items = _all(c, f"/rest/api/content/{pid}/child/comment", {"expand": "body.storage,version", "depth": "all", "limit": 50})
     attach = _all(c, f"/rest/api/content/{pid}/child/attachment", {"expand": "version", "limit": 50})
@@ -76,7 +78,7 @@ def fetch(c, pid):
             "comments": [{"by": k.get("version", {}).get("by", {}).get("displayName", ""), "when": k.get("version", {}).get("when", "")[:10],
                           "text": atl_convert.storage_to_md(k.get("body", {}).get("storage", {}).get("value", ""))} for k in items],
             "attachments": [{"name": a["title"], "type": a.get("extensions", {}).get("mediaType", ""), "size": a.get("extensions", {}).get("fileSize", 0)} for a in attach],
-            "comment_sig": sig(items), "attachment_sig": sig(attach),
+            "comment_sig": sig(items), "attachment_sig": sig(attach), "read_at": read_at,
             "links": atl_convert.links_in(body + "".join(k.get("body", {}).get("storage", {}).get("value", "") for k in items))}
     return body, atl_convert.storage_to_md(body), meta
 
@@ -113,16 +115,19 @@ def kind_of(title, md, children):
 
 
 def sync(c, root, label, skip_titles=(), log=print, refresh=False):
-    """Mirror every page under root whose version changed (every page with refresh). Returns counts."""
+    """Mirror every page under root whose version changed (every page with refresh). Returns counts.
+    Pages and entries are saved in batches through atl_store.commit with merge: each entry gets only the fields this run read (an unchanged
+    page only its place in the tree), so what a pull saved meanwhile stays, and a page a pull saved at a later version is not replaced."""
     nodes = tree(c, root)
     index = atl_store.load_index("confluence")
     counts = {"pages": 0, "folders": 0, "fetched": 0, "unchanged": 0, "skipped": 0}
     pages = [(i, n) for i, n in nodes.items() if n["type"] == "page"]
     counts["folders"] = sum(1 for n in nodes.values() if n["type"] == "folder")
+    files, batch = {}, {}
     for i, (pid, n) in enumerate(pages, 1):
         counts["pages"] += 1
         old = index.get(pid, {})
-        entry = dict(old, title=n["title"], path=n["path"], parent=n["parent"], children=n["children"], root=label,
+        entry = dict(title=n["title"], path=n["path"], parent=n["parent"], children=n["children"], root=label,
                      archived=any("archive" in t.lower() for t in n["path"]))
         if any(s.lower() in n["title"].lower() for s in skip_titles):
             entry.update(kind="template", version=n["version"], when=n["when"])
@@ -131,38 +136,41 @@ def sync(c, root, label, skip_titles=(), log=print, refresh=False):
             counts["unchanged"] += 1
         else:
             body, md, meta = fetch(c, pid)
-            atl_store.write(f"confluence/pages/{pid}.md", render(pid, md, meta))
+            files[f"confluence/pages/{pid}.md"] = render(pid, md, meta)
             entry.update(version=meta["version"], when=meta["when"], by=meta["by"], space=meta["space"],
                          kind=kind_of(n["title"], md, n["children"]), chars=len(md), hash=atl_store.digest(md),
                          comments=len(meta["comments"]), attachments=len(meta["attachments"]),
-                         comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"],
+                         comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"], read_at=meta.get("read_at"),
                          images=sum(1 for a in meta["attachments"] if a["type"].startswith("image/")),
                          links={k: sorted(map(str, v)) for k, v in meta["links"].items() if v})
             counts["fetched"] += 1
-            if i % 25 == 0:
-                log(f"  {i}/{len(pages)} pages ({c.calls} calls)")
-                atl_store.save_index("confluence", index)
-        index[pid] = entry
-    for fid, n in nodes.items():
-        if n["type"] == "folder":
-            index.setdefault("_folders", {})[fid] = {"title": n["title"], "path": n["path"], "children": n["children"], "root": label}
-    atl_store.save_index("confluence", index)
+        if any(old.get(k) != v for k, v in entry.items()):
+            batch[pid] = entry
+        if len(files) >= 25:
+            log(f"  {i}/{len(pages)} pages ({c.calls} calls)")
+            atl_store.commit("confluence", files, batch, merge=True)
+            files, batch = {}, {}
+    folders = {fid: {"title": n["title"], "path": n["path"], "children": n["children"], "root": label} for fid, n in nodes.items() if n["type"] == "folder"}
+    if folders:
+        batch["_folders"] = folders   # merged with the folders other roots recorded
+    atl_store.commit("confluence", files, batch, merge=True)
     return counts
 
 
 def fetch_one(c, pid, scope_spaces):
-    """Mirror a single page (one linked from Jira). Out-of-scope spaces keep only the title."""
+    """Mirror a single page (one linked from Jira). Out-of-scope spaces keep only the title. Returns the page's entry as the index holds it
+    afterwards: when another step saved a later version meanwhile, that one stays and is returned."""
     body, md, meta = fetch(c, pid)
-    index = atl_store.load_index("confluence")
     entry = {"title": meta["title"], "path": meta["path"], "space": meta["space"], "version": meta["version"],
-             "when": meta["when"], "root": "linked from Jira"}
+             "when": meta["when"], "root": "linked from Jira", "read_at": meta.get("read_at")}
+    files = {}
     if scope_spaces and meta["space"] not in scope_spaces:
         entry["kind"] = "out of scope"
     else:
-        atl_store.write(f"confluence/pages/{pid}.md", render(pid, md, meta))
+        files[f"confluence/pages/{pid}.md"] = render(pid, md, meta)
         entry.update(kind=kind_of(meta["title"], md, 0), chars=len(md), hash=atl_store.digest(md), by=meta["by"],
                      archived=any("archive" in t.lower() for t in meta["path"]), comments=len(meta["comments"]),
                      attachments=len(meta["attachments"]), comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"])
-    index[pid] = entry
-    atl_store.save_index("confluence", index)
+    if pid in atl_store.commit("confluence", files, {pid: entry}):
+        return atl_store.load_index("confluence").get(pid, entry)
     return entry

@@ -102,15 +102,16 @@ def cmd_issue(args):
     c, conf = atl_client.connect("jira"), cfg()
     names, custom = jira_fields(c, conf)
     projects = conf.get("scope", {}).get("jira_projects", ["CUD"])
-    index = atl_store.load_index("jira")
+    files, entries = {}, {}
     for i in atl_jira.search(c, f"key in ({','.join(args)})", atl_jira.BASE_FIELDS + custom):
         atl_jira.full_comments(c, i)
         remote = atl_jira.remote_pages(c, i["key"])
         md = atl_jira.render(i, names, custom, remote)
-        p = atl_store.write(f"jira/issues/{i['key']}.md", md)
-        index[i["key"]] = atl_jira.index_entry(i, md, remote, projects)   # the Jira tab reads the index, so the issue is visible at once (IMP-101)
-        say(f"{i['key']}: {p.relative_to(atl_store.ROOT)}")
-    atl_store.save_index("jira", index)
+        files[f"jira/issues/{i['key']}.md"] = md
+        entries[i["key"]] = atl_jira.index_entry(i, md, remote, projects)   # the Jira tab reads the index, so the issue is visible at once (IMP-101)
+    kept = atl_store.commit("jira", files, entries)   # all or none, and never over a newer copy a pull saved meanwhile
+    for key in entries:
+        say(f"{key}: mantis/mirror/jira/issues/{key}.md" + (" (not replaced: another step saved a newer copy meanwhile)" if key in kept else ""))
 
 
 def cmd_link_page(args):
@@ -289,6 +290,7 @@ def cmd_sync_jira(args):
     projects = conf.get("scope", {}).get("jira_projects", ["CUD"])
     stats = {"new": 0, "updated": 0, "unchanged": 0}
     page_refs, tiny = {}, set()
+    files, batch = {}, {}   # saved a hundred issues at a time through atl_store.commit, which keeps what a pull saved meanwhile
     for n, i in enumerate(issues, 1):
         f, key = i["fields"], i["key"]
         old = index.get(key, {})
@@ -300,17 +302,18 @@ def cmd_sync_jira(args):
             atl_jira.full_comments(c, i)
             remote = atl_jira.remote_pages(c, key) if is_feature else []
             md = atl_jira.render(i, names, custom, remote)
-            atl_store.write(f"jira/issues/{key}.md", md)
+            files[f"jira/issues/{key}.md"] = md
             stats["updated" if old else "new"] += 1
-            old = atl_jira.index_entry(i, md, remote, projects)
+            old = batch[key] = atl_jira.index_entry(i, md, remote, projects)
         index[key] = old
         for pid in old.get("pages", []):
             page_refs.setdefault(pid, set()).add(key)
         tiny |= set(old.get("tiny", []))
         if n % 100 == 0:
             say(f"  {n}/{len(issues)} issues ({c.calls} calls)")
-            atl_store.save_index("jira", index)
-    atl_store.save_index("jira", index)
+            atl_store.commit("jira", files, batch)
+            files, batch = {}, {}
+    atl_store.commit("jira", files, batch)
 
     # Confluence pages the tickets link to: digested ones are left alone, new ones are fetched.
     cidx = atl_store.load_index("confluence")
@@ -324,10 +327,8 @@ def cmd_sync_jira(args):
     for pid in to_fetch:
         try:
             atl_confluence.fetch_one(cc, pid, conf.get("scope", {}).get("confluence_spaces"))
-        except atl_client.AtlassianError as exc:
-            cidx_e = atl_store.load_index("confluence")
-            cidx_e[pid] = {"title": "(no access)" if " 403 " in f" {exc}" else "(could not read)", "kind": "no access" if " 403 " in f" {exc}" else "unreadable", "error": str(exc)[:120], "path": [], "root": "linked from Jira"}
-            atl_store.save_index("confluence", cidx_e)
+        except atl_client.AtlassianError as exc:   # a placeholder; a page another step mirrored meanwhile keeps its entry (atl_store._stale)
+            atl_store.update_index("confluence", {pid: {"title": "(no access)" if " 403 " in f" {exc}" else "(could not read)", "kind": "no access" if " 403 " in f" {exc}" else "unreadable", "error": str(exc)[:120], "path": [], "root": "linked from Jira"}})
     if to_fetch:
         cidx = atl_store.load_index("confluence")
         fresh = {p: cidx[p] for p in to_fetch if p in cidx}
