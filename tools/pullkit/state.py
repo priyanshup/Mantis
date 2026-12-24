@@ -36,7 +36,7 @@ def say(msg=""):
 def state():
     s = atl_updates.load_state()
     run = s.setdefault("run", {})
-    for k, v in (("noise", {"jira": {}, "confluence": {}}), ("done", {}), ("headlines", {}), ("needs", []), ("skipped", [])):
+    for k, v in (("noise", {"jira": {}, "confluence": {}}), ("done", {}), ("headlines", {}), ("needs", []), ("decisions", []), ("next", []), ("skipped", [])):
         run.setdefault(k, v)
     return s
 

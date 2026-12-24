@@ -208,6 +208,28 @@ def cmd_needs(text):
     say("Saved for Needs you.")
 
 
+def cmd_decide(question, options, source=(), recommend="", unsure=""):
+    """A decision for the owner: the question, each option with its evidence and what follows if chosen. options: ["label | evidence | consequence", ...]."""
+    opts = []
+    for o in options:
+        label, evidence, consequence = ([" ".join(x.split()) for x in (o.split("|") + ["", ""])[:3]])
+        if label:
+            opts.append({"label": label, "evidence": evidence, "consequence": consequence})
+    if len(opts) < 2:
+        raise ValueError("A decision needs at least two --option values, each as: label | evidence | consequence.")
+    s = state()
+    s["run"]["decisions"].append({"question": " ".join(question.split()), "options": opts, "source": list(source), "recommend": " ".join(recommend.split()), "unsure": " ".join(unsure.split())})
+    atl_updates.save_state(s)
+    say("Saved for Decisions needing you.")
+
+
+def cmd_next(text):
+    s = state()
+    s["run"]["next"].append(" ".join(text.split()))
+    atl_updates.save_state(s)
+    say("Saved for What happens next.")
+
+
 # ------------------------------------------------------------------ 6: finish once
 def build():
     import jobs
@@ -230,7 +252,9 @@ def cmd_finish():
     left = len(s["pending"]["jira"]) + len(s["pending"]["confluence"])
     order = [k for k in cs if k in run["headlines"]] + [k for k in run["headlines"] if k not in cs]
     brief = {"at": atl_updates.now(), "since": (b.get("last") or {}).get("at", ""),
-             "cards": [{"slug": k, "title": cs[k]["title"] if k in cs else "Other changes", "lines": run["headlines"][k]} for k in order],
+             "cards": [{"slug": k, "title": cs[k]["title"] if k in cs else "Other changes", "lines": run["headlines"][k],
+                        "digest": month_digest(k, atl_updates.now()[:7]), "tickets": [i for i in run["done"].get(k, []) if re.fullmatch(r"[A-Z][A-Z0-9]+-\d+", i)]} for k in order],
+             "decisions": run["decisions"], "next": run["next"], "unmapped": sum(len(e["keys"]) for e in unmapped()),
              "status_moves": moves, "formatting": sorted(r["title"] for r in noise["confluence"].values()),
              "closed": auto_closed(run.get("started", atl_updates.now())[:10]), "needs": run["needs"], "waiting": left}
     if b.get("last"):

@@ -13,6 +13,12 @@ owner the list of proposed changes (one line each: file, what changes, which sou
 "apply". Anything not approved stays unwritten and goes to NEEDS YOU. This rule ends when `pull` is
 no longer paused and a diff-before-apply step exists.
 
+**What is not approval.** "Pull", "digest", "pull and digest", "go on", "yes" and "ok" ask for the proposal; they never approve it, however the
+request is worded. Approval is the owner writing "apply" (or "approve") after seeing the proposal. Then record it: `python tools/pull.py approve "<their words>"`.
+While `pull` is paused, `pull.py done`, `pull.py finish` and `pulldraft.py apply|cardnote|all` refuse without it. This is a procedural check, not a technical lock: Claude Code can
+still edit files directly, so the rule is a promise to show first. The owner's words are kept in `mantis/tasks/pull-approval.json`. Inbox digests, register entries and card edits made
+by hand are covered by the same rule. A write made without approval is reported to the owner, never quietly kept or reverted.
+
 ## Two routes: the limited in-app route and the full pull in chat
 
 **Limited in-app route (Sources: Fetch and preview, then Apply).** Code only, no model, and `pull` and `refresh-card` stay paused as jobs. Fetch and preview reads Jira and
@@ -135,12 +141,17 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 1. `python tools/support.py check --card <card>` for each card you edited (`ingest.md`, "End of batch").
 2. `python tools/changes.py behind`: update each page, epic and story it lists, only the parts the
    changed card sections touch, per `docs/rules/OUTPUTS_GUIDE.md`; set `updated`.
-3. Anything only the owner can settle: `python tools/pull.py needs "<one plain sentence>"`.
+3. Anything only the owner can settle: `python tools/pull.py decide "<question>" --option "<label> | <evidence> | <what follows if chosen>" --option "..." --source <KEY> [--recommend "<label>"] [--unsure "<what is not known>"]`
+   (at least two options; it leads the report). A plain note with no options: `python tools/pull.py needs "<sentence>"`. What happens next:
+   `python tools/pull.py next "<sentence>"` (a deploy waiting, a follow-up due, a date).
 4. Before closing, look at Health, "Needs review: a dependency changed" (the build flags items whose
    dependency changed). Update the item, or `python tools/freshness.py review <item> no_change` when
    it still holds. Never rewrite a decision, priority, scope, task status or evidence to clear one.
-5. `python tools/pull.py finish`. It rebuilds once and prints the brief. Give the owner the brief as
-   printed and nothing else unless asked.
+5. `python tools/pull.py finish`. It rebuilds once and prints the report in four parts: decisions needing the owner (each option with its evidence and
+   what follows), what changed (with its digest and ticket links), what happens next, and maintenance warnings apart, with impact and urgency (core-file
+   reviews, freshness flags, the safety net, backup; read live, not part of the pull). Give the owner the report as printed and nothing else unless asked.
+   Tickets no card owns are never mapped or skipped by a pull: `python tools/pull.py unmapped` lists them in groups of four items with a word-overlap hint
+   (a prompt, not a decision), and `python tools/pull.py unmapped <KEY>` pages through one item's tickets. The owner maps or skips on Sources.
 
 ## Token rules
 

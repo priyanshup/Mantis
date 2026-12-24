@@ -258,6 +258,9 @@ def main(argv):
             print(sec or "Nothing to draft.", "\nSummary sentence:", summary, "\nDigest:", pull_digest(packet) or "(none this month)")
             return 0
         doc = None
+        from pullkit import approval   # while the pull job is paused, writing a digest or a card note needs the owner's recorded "apply"
+        from pullkit.state import state
+        approval.require(f"pulldraft.py {cmd}", state()["run"].get("started"))
         if cmd in ("apply", "all"):
             doc = apply(card, day)
             print(f"{doc}: section {day}, Summary and Change Log written; packet copied to 01_sources/{doc}/{day}.md")

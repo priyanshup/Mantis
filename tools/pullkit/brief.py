@@ -87,28 +87,10 @@ def when(stamp):
 
 
 def print_brief(b):
+    """The pull report: decisions first, what changed, what happens next, maintenance apart (pullkit/report.py)."""
     if not b:
         say("No pull has finished yet.")
         return
-    say(f"Since last pull ({when(b['since'])} to {when(b['at'])})")
-    for c in b["cards"]:
-        say(f"\n{c['title']}")
-        for line in c["lines"]:
-            say(f"- {line}")
-    extra = []
-    if b["status_moves"]:
-        extra.append(f"{len(b['status_moves'])} ticket(s) moved status or parent only")
-    if b["formatting"]:
-        extra.append(f"{len(b['formatting'])} page(s) had formatting-only edits")
-    if extra:
-        say("\nAlso: " + "; ".join(extra) + ".")
-    if b["closed"]:
-        say("\nClosed automatically (undo: python tools/entry.py reopen <ID>):")
-        for x in b["closed"]:
-            say(f"- {x['id']}: {x['topic']}")
-    if b["needs"]:
-        say("\nNeeds you:")
-        for n in b["needs"]:
-            say(f"- {n}")
-    if b["waiting"]:
-        say(f"\n{b['waiting']} item(s) still wait for the next pull.")
+    from pullkit import report
+    for line in report.render(b, when):
+        say(line)
