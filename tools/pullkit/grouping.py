@@ -26,7 +26,7 @@ def page_card(pid, row, cs):
 
 def grouped(s, cs):
     """{slug: {"jira": [(key, row)], "confluence": [(pid, row)]}} for what waits, in card order, 'none' last.
-    A ticket's card comes from the live mapping, so mapping it on Sources moves it at once."""
+    A ticket's card comes from the live mapping, so recording a mapping (POST /api/mapping, or card_jira in atlassian.json) moves it at once."""
     out = {}
     idx, conf = atl_store.load_index("jira"), atl_client.load_config()
     for key, row in sorted(s["pending"]["jira"].items()):

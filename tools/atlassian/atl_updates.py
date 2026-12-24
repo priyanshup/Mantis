@@ -512,7 +512,7 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
             issues.setdefault(i["key"], i)
     parents = {k: v.get("parent") for k, v in index.items()}
     parents.update({k: (i["fields"].get("parent") or {}).get("key") for k, i in issues.items()})
-    skipped = {"skip": set(conf.get("jira_skip", []))}   # items the owner skipped on Sources, with everything under them
+    skipped = {"skip": set(conf.get("jira_skip", []))}   # items the owner chose to skip (jira_skip), with everything under them
     found = []
     for key, i in issues.items():
         f = i["fields"]

@@ -1,4 +1,4 @@
-"""Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner does, on Sources).
+"""Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides in the chat pull; Sources has no control for it).
 
     python tools/pull.py unmapped                  the Jira items waiting, GROUP_SIZE per page, each with its ticket count, status mix and the closest cards (words only)
     python tools/pull.py unmapped --page 2         the next page of items
@@ -47,7 +47,7 @@ def overview(entries, idx, page=1, out=print):
         out(f"  Tickets: python tools/pull.py unmapped {e['root']}")
     if page < n:
         out(f"\nNext page: python tools/pull.py unmapped --page {page + 1}")
-    out("Map or skip on the Sources page; the suggestion is a prompt, not a decision.")
+    out("The owner decides each mapping or skip; the suggestion is a prompt, not a decision.")
 
 
 def one(entries, root, idx, page=1, out=print):

@@ -3,8 +3,8 @@
     python tools/ticketsuggest.py       for each waiting Jira item no card owns: the closest cards with the words they share, or 'epic candidate' when none fits
 
 A card is described by its title, its match tags and the summaries of the Jira items it lists. A waiting item is described by its own summary and its tickets' summaries.
-Words that few cards use count more (a rare shared word says more than 'order'). The suggestion is only a prompt: mapping a ticket stays the owner's choice on Sources
-(the Sources page), and a ticket group that matches no card and holds EPIC_MIN or more tickets is listed as a possible new epic or card.
+Words that few cards use count more (a rare shared word says more than 'order'). The suggestion is only a prompt: mapping a ticket stays the owner's choice, made in the
+chat pull (Sources lists these tickets but has no control to map them), and a ticket group that matches no card and holds EPIC_MIN or more tickets is listed as a possible new epic or card.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import math, re
@@ -83,7 +83,7 @@ def main():
             print(f"    -> {slug} (score {score}; shares {', '.join(shared)})")
         if not s:
             print("    -> " + ("epic candidate: no card fits" if epic else "no card fits, too few tickets to be an epic"))
-    print(f"{len(rows)} waiting item(s). Map one on the Sources page.")
+    print(f"{len(rows)} waiting item(s). The owner decides each mapping or skip in the chat pull (docs/rules/workflow/pull.md, 4. Finish).")
     return 0
 
 

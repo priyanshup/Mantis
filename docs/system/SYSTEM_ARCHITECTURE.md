@@ -161,7 +161,16 @@ cases, the inbox, the pull state (`mirror/state.json` with its waiting list, `in
 review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `ARCHITECTURE_DECISIONS.md`,
 `CLAUDE.local.md`). Left out: the credentials file (`.env`); temporary, lock, `.bak` and `.before-restore` files; browser
 profile folders and files over 25 MB under `docs/project`; the other generated map files (rebuilt); and the rest of the
-Atlassian mirror (fetched again). Sources are not in the zip; a second, hash-named copy of each is in the vault
+Atlassian mirror (fetched again). The waiting list, both mirror indexes and the filters' checkpoints are read while the copy
+holds the locks the pull takes when it saves them, so a pull cannot change them halfway through the read; a copy that cannot
+get the locks in 30 seconds is skipped and the last good one stays. Not every writer takes those locks: the inventory
+(written by the reconcile) and configuration saves other than the checkpoints (a mapping, a skip, a filter change) can land at
+any moment, so the copy holds whichever whole version was on disk, and such a save can still overwrite a checkpoint. Knowledge
+files are read after that moment, which makes it likely, not certain, that a copy holds the digest of any change it no longer
+lists as waiting. Restoring `mirror/state.json` puts back the waiting list, the indexes, the inventory and the checkpoints
+from one copy. Changes made after that copy come back only through later fetches that succeed: they need working access to
+Jira and Confluence, the same scope and filters, and items still readable by the API user. A change that was digested after
+the copy can be queued again; one that the source no longer shows is not recovered. Sources are not in the zip; a second, hash-named copy of each is in the vault
 (`%LOCALAPPDATA%/Mantis/vault`). Each daily run adds new sources to it but compares only path and size, so a source edited
 without a change in size is not copied that day. The weekly deep check, which the site server starts, rehashes every source
 and vault copy and adds such an edit; until it runs, the new version has no vault copy. Health shows a check that failed, did

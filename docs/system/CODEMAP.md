@@ -157,7 +157,7 @@ pullkit/filters.py | 88 | What a pull fetches: list, add, change, remove and tes
 pullkit/grouping.py | 97 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | frontmatter, pullkit/state, textcache
 pullkit/report.py | 139 | The pull report the owner reads: decisions first, then what changed and what happens next, then maintenance apart (read only). | backup, corefresh, freshness, guard
 pullkit/state.py | 108 | Where a pull keeps things, the pull state and the cards it can pass. | frontmatter, inbox_outcomes, local_config, textcache
-pullkit/unmapped_review.py | 68 | Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner does, on Sources). | 
+pullkit/unmapped_review.py | 68 | Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides in the chat pull; Sources has | 
 atlassian/atl_client.py | 145 | Read-only Jira and Confluence Cloud client: login, API gateway fallback, pacing (MANTIS-IMP-087). Stdlib only. | datafile
 atlassian/atl_compare.py | 278 | Match mirrored Confluence pages to Mantis digests by title and content, and diff the ones that changed (MANTIS-IMP-087). Stdlib only. | extract, frontmatter
 atlassian/atl_confluence.py | 177 | Confluence reads: a folder or page tree, one page as Markdown, its old versions, and a mirror sync (MANTIS-IMP-087). Stdlib only. | 

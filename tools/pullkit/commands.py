@@ -59,8 +59,8 @@ def cmd_plan(rebuild=False):
             f"`python tools/pull.py plan --rebuild`: {', '.join(files[:12])}")
     loose = unmapped()
     if loose:
-        say(f"No card owns {sum(len(e['keys']) for e in loose)} ticket(s) under {len(loose)} Jira item(s): they wait on Sources "
-            "for the owner to map or skip. Do not digest them.")
+        say(f"No card owns {sum(len(e['keys']) for e in loose)} ticket(s) under {len(loose)} Jira item(s): Sources lists them "
+            "but cannot map or skip them; ask the owner which card each belongs to, or whether to skip it (pull.md, 4. Finish). Do not digest them.")
     todo = passes(s, cs)
     if not todo:
         say("Nothing to digest. Run `python tools/pull.py finish` for the brief.")
