@@ -4,7 +4,8 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
   const { X, briefLinks, xOn, loadX } = m_peopleData;
   const { startJob } = m_jobs;
   // ---- Search or ask (IMP-006, 2026-10-31 redesign): one box over any page, Ctrl K or / opens it ----
-  // Finds people, features and documents from the index built with the site; the first row asks Mantis instead.
+  // Finds people, features and documents from the index built with the site. The Ask row asks Mantis instead; it runs a model (a paid
+  // call), so only a click on it or Ctrl+Enter starts it: it is never selected, and Enter never reaches it (2026-12-23 review).
   const gs = $("#gsearch"), gr = $("#gresults"), pal = $("#palette");
   let openPalette = () => {}, closePalette = () => {};
   if (gs) {
@@ -18,10 +19,11 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
       return terms.reduce((h, t) => h.replace(new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig"), "<mark>$1</mark>"), esc(out));
     };
     const KIND = ["Feature", "Idea", "Person"];   // groups in this order, then the rest as the index names them
-    const pick = (i) => { const rows = $$(".gr", gr); sel = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((l, n) => l.classList.toggle("on", n === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: "nearest" }); };
+    const ROWS = ".gr:not(.gr-ask)";   // what the arrows and Enter move over: results and "show all", never the paid Ask
+    const pick = (i) => { const rows = $$(ROWS, gr); sel = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((l, n) => l.classList.toggle("on", n === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: "nearest" }); };
     function run() {
       const q = gs.value.trim(); sel = 0;
-      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis</p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">runs a model: a sourced answer, not a search</span></button>` : "";
+      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis</p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">runs a model, a paid call: click here or press Ctrl+Enter</span></button>` : "";
       if (q.length < 2) {   // before typing: the answers Mantis gave lately (MANTIS-IMP-081), each opening in place
         const answers = X.d ? briefLinks("", "answer") : "";
         gr.innerHTML = '<p class="gr-more">Type a name, a feature or a few words from a document. A longer phrase can go to Mantis as a question.</p>' +
@@ -51,8 +53,8 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
         const found = kinds.map((k) => `<p class="gr-h">${esc(k === "Person" ? "People" : k === "Idea" ? "Ideas" : k + "s")}</p>` + top.filter((r) => r.k === k).map(row).join("")).join("");
         gr.innerHTML = (found ? ask + found : `<p class="gr-more">Nothing found for "${esc(q)}".</p>` + ask) +
           (hits.length > 12 && !showAll ? `<button type="button" class="gr gr-showall" data-showall><span class="gr-t">Show all ${hits.length} results</span><span class="gr-w">${hits.length - 12} more</span></button>` : "") +
-          `<p class="gr-more">Searches the people, features and documents built into this site. Questions, tasks and meetings are searched in the app (Ctrl K there). It does not ask a model.</p>`;
-        pick(found ? (ask ? 1 : 0) : 0);   // a match comes first; Tab or ↑ reaches the question
+          `<p class="gr-more">Searches the people, features and documents built into this site; Enter opens the highlighted result. Questions, tasks and meetings are searched in the app (Ctrl K there). Only the Ask row runs a model, when you click it or press Ctrl+Enter.</p>`;
+        pick(0);   // the first match, if any; with no match nothing is selected, so Enter does nothing
       });
     }
     openPalette = () => {
@@ -69,9 +71,10 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
     gr.addEventListener("click", (e) => { if (e.target.closest("[data-showall]")) { showAll = true; run(); } });
     gs.addEventListener("input", () => { showAll = false; run(); });
     gs.addEventListener("keydown", (e) => {
-      const rows = $$(".gr", gr);
+      const rows = $$(ROWS, gr);
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); pick(sel + (e.key === "ArrowDown" ? 1 : -1)); }
-      else if (e.key === "Tab" && $(".gr-ask", gr)) { e.preventDefault(); pick(0); }
+      else if (e.key === "Tab" && !e.shiftKey && $(".gr-ask", gr)) { e.preventDefault(); $(".gr-ask", gr).focus(); }   // reach the Ask button; Enter or Space on it is a deliberate press
+      else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go($(".gr-ask", gr)); }
       else if (e.key === "Enter") { e.preventDefault(); go(rows[sel]); }
       else if (e.key === "Escape") closePalette();
     });

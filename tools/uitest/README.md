@@ -13,6 +13,7 @@ Setup once: `cd tools/uitest && npm install` (installs jsdom here, kept out of g
 | `node flows-check.js` | the owner's flows end to end with every write stubbed: new, edit and delete a meeting, filters, files, a pull, the search box, Growth (select all, Not now, Dismiss, Hidden), answers |
 | `node today-check.js` | Today's meeting sentence and the "Later today" split as a pure function, no server: none, all past, a mix, only tomorrow, midnight, a meeting exactly now. Times are the browser's local clock throughout (the project has no timezone setting) |
 | `node layout-check.js` | prints whether Today shows Waiting on, which widget leads Sources, and which tabs show (use after editing layout.json) |
+| `node palette-check.js` | the search box on content pages, no server: Enter never starts the paid Ask (no match, a match, the arrow keys); only a click on the Ask row or Ctrl+Enter does. Part of `guard.py full` |
 
 Save a fingerprint before a change (`node smoke.js > before.json`) and compare after; identical tabs mean the change did not move anything else.
 
