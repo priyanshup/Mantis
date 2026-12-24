@@ -99,7 +99,7 @@ def checks(level):
     if level == "full":
         out.append(sub("self-test (full)", [py, str(TOOLS / "selftest.py")], 400))
         out.append(sub("build reads only fingerprinted files", [py, str(TOOLS / "inputscheck.py")], 180))
-        out += jsdom_checks(["flows-check", "pagefn-check", "detail-check", "smoke"])
+        out += jsdom_checks(["flows-check", "pagefn-check", "detail-check", "smoke", "palette-check"])
         out.append(browser_check("all", sub))
     elif level == "affected":   # only what the changed files can affect (tools/affected.py); the quick set above always runs
         import affected
@@ -194,6 +194,12 @@ def problems():
 
 def main(argv):
     cmd = argv[0] if argv else "quick"
+    if cmd in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    if cmd not in ("quick", "full", "affected", "status") or len(argv) > 1:   # on 2026-12-03 `guard.py --help` ran the checks and saved a "--help" result
+        print(f"Unknown argument(s): {' '.join(argv)}. No check ran and nothing was recorded.\n{__doc__}", file=sys.stderr)
+        return 2
     if cmd == "status":
         for lvl, msg in problems():
             print(f"[{lvl}] {msg}")

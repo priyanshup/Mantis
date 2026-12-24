@@ -67,6 +67,14 @@ try:   # the owner's data is copied once a day (tools/backup.py); the site serve
 except Exception as e:   # the hook must never fail
     notes.append(f"The daily backup could not run ({e}). Tell the owner in one line; python tools/backup.py retries.")
 
+try:   # what the backup leaves uncovered (an old copy, sources missing from the vault) and a rebuild that could not get the build lock: read only
+    import backup, buildlock
+    for _msg in (backup.problem(), buildlock.failure()):
+        if _msg:
+            notes.append(_msg + " Tell the owner in one line.")
+except Exception as e:
+    notes.append(f"Backup and build-lock check failed: {e}")
+
 try:   # the safety net's last result (tools/guard.py): read only, it runs inside the site server
     import guard
     failing = [m for lvl, m in guard.problems() if lvl == "warn"]

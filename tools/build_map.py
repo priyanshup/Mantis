@@ -589,4 +589,7 @@ def main():
 
 
 if __name__ in ("__main__", "index_migrate"):
-    docs, gaps, asms, cfls = main()
+    try:
+        docs, gaps, asms, cfls = main()
+    except buildlock.LockTimeout as e:   # never build unlocked; the watcher and the job log show this, Health and the session start report it
+        sys.exit(f"Build not started: {e}")

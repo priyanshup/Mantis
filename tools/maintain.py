@@ -46,16 +46,34 @@ def prune_source_snapshots():
         return [f"source pruning skipped ({e})"]
 
 
+JUNK = ("*.tmp", "~$*", "*.bak", ".~lock*", "Thumbs.db", ".DS_Store")
+TMP_GRACE = 3600   # seconds: a younger *.tmp may be a write in progress, which an atomic write renames into place a moment later
+
+
+def junk_files(root=None, now=None):
+    """Editor and system leftovers that cleanup() deletes: never under 01_sources, and never a *.tmp younger than TMP_GRACE
+    (deleting one mid-write made that write fail; the next cleanup takes it if it is still there)."""
+    root, now = Path(root or ROOT), now or time.time()
+    out = []
+    for pat in JUNK:
+        for p in root.rglob(pat):
+            try:
+                if not p.is_file() or "01_sources" in p.parts or (pat == "*.tmp" and now - p.stat().st_mtime < TMP_GRACE):
+                    continue
+            except OSError:   # gone or held this instant
+                continue
+            out.append(p)
+    return out
+
+
 def cleanup():
     removed = [f"diagram candidate image ({n})" for n in range(prune_asset_files())]
     for p in list(ROOT.rglob("__pycache__")):
         shutil.rmtree(p, ignore_errors=True)
         removed.append(p.relative_to(ROOT).as_posix())
-    for pat in ("*.tmp", "~$*", "*.bak", ".~lock*", "Thumbs.db", ".DS_Store"):
-        for p in ROOT.rglob(pat):
-            if p.is_file() and "01_sources" not in p.parts:
-                p.unlink(missing_ok=True)
-                removed.append(p.relative_to(ROOT).as_posix())
+    for p in junk_files():
+        p.unlink(missing_ok=True)
+        removed.append(p.relative_to(ROOT).as_posix())
     for p in Path(tempfile.gettempdir()).glob("mantis-site-*"):
         if time.time() - p.stat().st_mtime > 86400:
             shutil.rmtree(p, ignore_errors=True)
@@ -304,9 +322,13 @@ def report():
     if tempcheck.problem():
         add("warn", "Temp", tempcheck.problem())
 
-    import backup   # the daily copy of the owner's data (tools/backup.py)
+    import backup   # the daily copy of the owner's data, and sources that lack their second copy (tools/backup.py)
     if backup.problem():
         add("warn", "Backup", backup.problem())
+
+    import buildlock   # a rebuild that could not get the build lock did not run (tools/buildlock.py)
+    if buildlock.failure():
+        add("warn", "Build", buildlock.failure())
 
     import reconcile_weekly   # the weekly reconcile's last run (tools/reconcile_weekly.py); silent until the task has run once
     if reconcile_weekly.problem():
@@ -386,8 +408,16 @@ def report():
 
 
 def main(args):
+    """Returns the exit code. --help and anything unknown only print the usage: cleanup deletes files, so nothing runs on a guess."""
+    if any(a in ("-h", "--help", "help") for a in args):
+        print(__doc__)
+        return 0
+    unknown = [a for a in args if a not in ("--if-due", "--report")]
+    if unknown:
+        print(f"Unknown argument(s): {' '.join(unknown)}. Nothing was cleaned up or written.\n{__doc__}", file=sys.stderr)
+        return 2
     if "--if-due" in args and STAMP.exists() and (time.time() - STAMP.stat().st_mtime) < 7 * 86400:
-        return
+        return 0
     removed = [] if "--report" in args else cleanup()
     items = report()
     if "--report" not in args:
@@ -395,7 +425,8 @@ def main(args):
         n = {k: sum(1 for i in items if i["level"] == k) for k in ("warn", "todo")}
         k = getattr(report, "unverified", 0)
         print(f"Maintenance: removed {len(removed)} temporary item(s); health: {n['warn']} to fix, {n['todo']} to do{f', {k} unverified' if k else ''}. See mantis/knowledge/map/health.md.")
+    return 0
 
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    sys.exit(main(sys.argv[1:]))

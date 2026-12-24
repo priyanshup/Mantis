@@ -1,7 +1,8 @@
 """Housekeeping does not remove source snapshots unless the owner turns it on (improvement plan M7, paused 2026-11-20).
 The prune and settings modules are replaced by stand-ins; nothing real is read or removed."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import unittest
+import os, tempfile, time, unittest
+from pathlib import Path
 from unittest import mock
 
 import maintain
@@ -42,6 +43,27 @@ class SourcePruningPause(unittest.TestCase):
         prune, removed = run_step({"auto_prune_sources": True}, [], [])
         prune.apply.assert_not_called()
         self.assertEqual(removed, [])
+
+
+class WritesInProgressAreLeftAlone(unittest.TestCase):
+    """The 2026-12-23 review: cleanup deleted every *.tmp, including one an atomic write (atlassian/atl_store.py and others) was about to
+    rename into place, so a pull or a save running at that moment failed."""
+
+    def test_a_fresh_tmp_file_stays_and_an_old_one_goes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            files = {}
+            for rel in ("mantis/mirror/state.json.123-456.tmp", "mantis/mirror/old.json.9-9.tmp", "mantis/tasks/tasks.json.bak",
+                        "mantis/01_sources/DOC-1/x.tmp", "mantis/knowledge/card.md"):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("x", encoding="utf-8")
+                files[rel] = p
+            two_hours_ago = time.time() - 7200
+            for rel in ("mantis/mirror/old.json.9-9.tmp", "mantis/01_sources/DOC-1/x.tmp"):
+                os.utime(files[rel], (two_hours_ago, two_hours_ago))
+            got = sorted(p.relative_to(root).as_posix() for p in maintain.junk_files(root))
+            self.assertEqual(got, ["mantis/mirror/old.json.9-9.tmp", "mantis/tasks/tasks.json.bak"])
 
 
 class BackupsAreNotTrimmedHere(unittest.TestCase):

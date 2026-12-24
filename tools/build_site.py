@@ -170,5 +170,8 @@ def build():
 
 if __name__ == "__main__":
     import buildlock   # never interleave with a full rebuild (MANTIS-IMP-063)
-    buildlock.acquire()
+    try:
+        buildlock.acquire()
+    except buildlock.LockTimeout as e:   # never build unlocked
+        sys.exit(f"Site build not started: {e}")
     build()
