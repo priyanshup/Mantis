@@ -131,9 +131,6 @@ def stale(root):
     out = [_line(msg, "mantis/config/core_review.json") for _, msg in corefresh.problems(root)]
     import backup
     out.append(_line(backup.problem() or "Daily backup is current.", "tools/backup.py"))
-    import skillscan
-    bad = skillscan.problems()
-    out.append(_line(f"{len(bad)} skill(s) not cleared by the skill scan" + (": " + ", ".join(f"{b['name']} ({b['state']})" for b in bad[:6]) if bad else ""), "skillscan.json (local)"))
     import vault
     d = _json(Path(vault.VAULT) / "last-drill.json")
     out.append(_line(f"Last restore drill: {d['when'][:10]}" if d else "No restore drill recorded yet: python tools/vault.py drill", "vault/last-drill.json"))

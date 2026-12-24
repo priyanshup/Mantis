@@ -1,4 +1,4 @@
-"""Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12).
+"""Optional, manual: run Claude skills through NVIDIA SkillSpector and keep a record. Nothing in Mantis calls this automatically or blocks on it (owner decision, 2026-12-16; it was a rule from 2026-11-12).
 
     python tools/skillscan.py             scan skills that are new or changed since their last scan
     python tools/skillscan.py --all       scan every skill again

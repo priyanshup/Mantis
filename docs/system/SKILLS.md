@@ -116,8 +116,8 @@ keeping citations, and it indexes code only. To restore it, put its entry back i
 | Project skills (20) | `.claude/skills/<name>/SKILL.md`, listed in `docs/system/skills.manifest.json` | the table above | each skill's `description` | `pm-*` frame and write; the drafting skills draft from records; `emil-design-eng`, `apple-motion`, `break-ui`, `review-animations` review the site's UI |
 | User skills | `~/.claude/skills/` (`humanizer`; `apple-design` is optional) | writing clean-up; HIG reviews | on all writing (`WRITING_STYLE.md`); by request | `apple-motion` was renamed so it no longer shadows `apple-design` |
 | Skill overrides | `.claude/settings.json` (`skillOverrides`): four skills are `user-invocable-only` | stops them starting by themselves | you type the name | your own overrides go in `mantis/config/skills.json` |
-| Hook | `.claude/settings.json` SessionStart runs `tools/session_start.py` | starts the site, reports the inbox, core files and unscanned skills, and offers drafting skills (`skill_suggest.py`) | every session | suggestions are one line, once a day, never run |
-| Safety scan | `tools/skillscan.py` (SkillSpector) | scans every skill before it is trusted | session start, `selftest` | a skill that fails is not used until you accept it in writing |
+| Hook | `.claude/settings.json` SessionStart runs `tools/session_start.py` | starts the site, reports the inbox and core files, and offers drafting skills (`skill_suggest.py`) | every session | suggestions are one line, once a day, never run |
+| Optional safety scan | `tools/skillscan.py` (SkillSpector) | scans skills when you run it; nothing calls it automatically | only when you run it | advisory: it blocks nothing and raises no warnings on Health, at session start or in `selftest` |
 | Manifest and restore | `tools/skills.py`, `docs/system/skills.manifest.json`, `docs/system/vendor/` | `list`, `verify`, `install`; checksums; the humanizer's licensed copy | new machine, `selftest` | `verify` fails on a missing, changed or undeclared skill |
 | Templates | `mantis/TEMPLATES/` | the shapes outputs and drafts take | named by each skill | seven added with the drafting skills: `impact-log`, `stakeholder-update`, `one-pager`, `prd-review`, `premortem`, `stakeholder-map`, `quarterly-review` |
 | Rules | `docs/rules/` and `docs/rules/workflow/` | how every task is done; `drafting.md` and `inbox.md` are the newest | `CLAUDE.md` reading order | skills point to the rules instead of repeating them |
@@ -149,10 +149,12 @@ keeping citations, and it indexes code only. To restore it, put its entry back i
 **unavailable** (an optional skill whose entry says `install: blocked`, because neither a copy nor its source and licence are recorded, so `install` cannot supply it). The four design skills
 derived from emilkowalski/skills are MIT-licensed; their licence text and a notice are in `docs/system/vendor/emil-skills/`, and `verify` fails if that notice is missing.
 
-## Scanning skills (SkillSpector) on a new machine
+## Scanning skills (SkillSpector): optional and manual
+
+Since 2026-12-16 the scan is not part of the normal workflow: session start, Health, the build and `selftest` no longer run or read it, and no skill is blocked because of it. The tool and its record (`%LOCALAPPDATA%/Mantis/skillscan.json`) are kept for the day you want a scan. Skills are still reviewed by reading them, and `tools/skills.py verify` still checks that project skills are present and unchanged. Claude Code itself and other tools that scan or restrict skills on their own are outside Mantis and are not affected by this change.
 
 A scan is a static, local pattern check (`--no-llm`); a SAFE verdict means it found no known pattern, not that the skill is safe. Reading the skill is still the owner's check.
-- **Prerequisites:** `uv` and the pinned SkillSpector install command in `tools/skillscan.py` (it needs Python 3.13 beside your own Python). `selftest` fails with that instruction when it is missing.
+- **Prerequisites:** `uv` and the pinned SkillSpector install command in `tools/skillscan.py` (it needs Python 3.13 beside your own Python). Nothing fails when it is missing.
 - **Keep the install path short on Windows:** SkillSpector's dependencies include files with very long names. If the tool folder's full path pushes any file past 260 characters, Python cannot import it, the scan reports "No module named ..." and every skill shows as blocked. A normal `%APPDATA%\uv\tools` is fine; a deeply nested folder is not. In one test this looked like dependency drift but was not: the newest dependencies (anthropic 2.16.0) scan correctly at a short path.
 - **Run:** `python tools/skillscan.py` scans every skill that is new or changed (about 6 minutes for 21 skills in a clean test), then `python tools/skillscan.py --list`.
 - **What recording writes:** one file, `%LOCALAPPDATA%/Mantis/skillscan.json`, outside the repository: per skill the verdict, score, findings, scope, scanner version, scan time, and a content fingerprint
@@ -160,7 +162,7 @@ A scan is a static, local pattern check (`--no-llm`); a SAFE verdict means it fo
   skill shows "changed" until it is scanned again; a CAUTION or DO_NOT_INSTALL verdict is usable only after you accept it in writing (`--accept <name> "<reason>"`), and that acceptance ends with the next edit.
 - **Expect two CAUTION verdicts on a new machine:** `break-ui` (its text quotes "ignore previous instructions" as something to flag) and `review-animations` (the scanner notes it analysed `STANDARDS.md` only partly). The owner accepted both in writing on
   2026-11-12 on the original machine; an acceptance is kept in that machine's `skillscan.json`, not in the repository, so on a new machine either restore that file from a backup or read the findings and accept again
-  (`python tools/skillscan.py --accept <name> "<reason>"`). Until then `selftest` reports them as "needs review".
+  (`python tools/skillscan.py --accept <name> "<reason>"`).
   A restored acceptance counts only while the skill's content fingerprint, the verdict and the SkillSpector version all match what was accepted; otherwise the skill shows "changed" or "scanned with an older SkillSpector" and needs a fresh acceptance. Nothing carries an old acceptance onto changed content.
 - **What a clean test could and could not show (2026-12-02):** with an empty home folder and empty `%LOCALAPPDATA%`, `skills.py install`, `verify`, `init`, `build_map.py` and the scan ran, and `selftest` failed only on those two verdicts. `pip install -r requirements.txt` and the
   SkillSpector install were not re-run from nothing in that test.
@@ -172,6 +174,6 @@ A scan is a static, local pattern check (`--no-llm`); a SAFE verdict means it fo
 
 Put it in `.claude/skills/<name>/SKILL.md` with a `name` and a one-line `description`
 saying when to use it (and when not to), keep it to one page, add a row above, and add its entry to
-`docs/system/skills.manifest.json` (`python tools/skills.py checksum <name>` prints the checksum). `python tools/skills.py verify` and `selftest` fail until it is listed. Run
-`python tools/skillscan.py` before using a new or changed skill. Anything adapted from a public repository goes in with its licence notice and the pinned commit in the manifest;
+`docs/system/skills.manifest.json` (`python tools/skills.py checksum <name>` prints the checksum). `python tools/skills.py verify` and `selftest` fail until it is listed. Optionally run
+`python tools/skillscan.py` on a new or changed skill. Anything adapted from a public repository goes in with its licence notice and the pinned commit in the manifest;
 `deanpeters/Product-Manager-Skills` (CC BY-NC-SA 4.0) is a source of ideas only and is never copied.

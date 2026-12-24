@@ -131,7 +131,7 @@ Reference examples of each output and the voice samples for this instance: `mant
 
 **Editable files.** When the owner needs a Word file or a deck, the Markdown page is the source and
 `tools/export.py` is only the last step. It runs locally, writes to `mantis/outputs/`, never
-overwrites without `--force`, and uses no skill: do not use the `pptx` or `docx` skills, which are not cleared.
+overwrites without `--force`, and uses no skill: do not use the `pptx` or `docx` skills for this output.
 
 - **Word file:** finish and check the page (the steps above), then `python tools/export.py docx <page>`.
 - **Deck: plan before you export.** A heading is not a slide. First, in chat, plan each slide: the

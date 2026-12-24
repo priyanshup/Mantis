@@ -107,10 +107,8 @@ Find code by the code map and the file names, not by opening files.
 - Loading shows a quiet skeleton. A failure message appears only if the app has not drawn, and only after a grace period (2.5 s after an
   error, 10 s overall); a recoverable error in one script never flashes a message over a page that is about to draw. The message
   carries the error text under Details. The first successful draw marks the app ready (`window.__appReady`).
-- **Skills and plugins are scanned before they are used.** Every Claude skill (project, user, synced, plugin) goes through NVIDIA SkillSpector
-  (`python tools/skillscan.py`, local, no LLM). A skill that is new, changed, or not SAFE is not used; a CAUTION verdict needs the owner's written
-  acceptance. A candidate is scanned before it is installed (`python tools/skillscan.py <folder>`). The self-test, the Health page and the session-start
-  notice report anything unscanned. Never install a skill pack, plugin or MCP server the owner has not named.
+- **Skills and plugins: read before you install.** Never install a skill pack, plugin or MCP server the owner has not named. The SkillSpector scan (`python tools/skillscan.py`, local, no LLM)
+  is optional and manual; nothing runs it or blocks on it (owner decision, 2026-12-16).
 - Escape every value you put in HTML (`esc`). Never build HTML from user text without it.
 - Writes go through the server's origin check; the site binds to localhost, and every request (GET, HEAD, POST) must carry a
   local Host header (`localhost`, `127.0.0.1` or `[::1]` on the server's port), which stops DNS rebinding from a web page.

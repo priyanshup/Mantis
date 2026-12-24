@@ -167,7 +167,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `scope.py` | Market scope for retrieval: which market a source is recorded for, and which one a question names. | standard library |
 | `site_pages.py` | Page types and their bundles for the content pages. | standard library |
 | `site_shell.py` | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | standard library |
-| `skillscan.py` | Run every Claude skill through NVIDIA SkillSpector before it is trusted, and keep a record (owner rule, 2026-11-12). | standard library |
+| `skillscan.py` | Optional, manual: run Claude skills through NVIDIA SkillSpector and keep a record. Nothing in Mantis calls this automatically or blocks on it (owner decision, 2026-12-16; it was a rule from 2026-11-12). | standard library |
 | `snapshots.py` | Structure snapshots of the built pages: a change to markup shows up as a diff the owner can accept (IMP-112 item 1). | standard library |
 | `tempcheck.py` | Leftover browser profiles and headless browsers in %TEMP% (IMP-112 item 7). Reports on Health; cleans only when asked. | standard library |
 | `thinking.py` | How Mantis thinks: one read-only Health section that answers five questions from files that already exist. | standard library |

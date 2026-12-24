@@ -352,19 +352,6 @@ def report():
     except Exception as e:
         skipped("Safety net", f"Safety-net status skipped: {e}")
 
-    try:   # skills the owner has not had scanned by SkillSpector, or that changed since (python tools/skillscan.py)
-        import skillscan
-        if not skillscan.installed():
-            add("warn", "Skills", "SkillSpector is not installed, so no skill can be checked. The install command is in tools/skillscan.py.", state="unverified")
-            unverified_areas.add("Skills")   # no scan ran: earlier "not cleared" findings stay visible, not resolved
-        else:
-            bad = skillscan.problems()
-            if bad:
-                add("warn", "Skills", f"{len(bad)} skill(s) not cleared by SkillSpector: " + "; ".join(f"{r['name']} ({r['state']})" for r in bad[:6])
-                    + ". Do not use them until `python tools/skillscan.py` is clean.")
-    except Exception as e:
-        skipped("Skills", f"Skill check skipped: {e}")
-
     for i in items:   # presentation state for the site, additive: pending (the owner can act), failed, stale (an earlier result), unverified (not checked), info
         i.setdefault("state", "info" if i["level"] == "info" else "pending")
     order = {"warn": 0, "todo": 1, "info": 2}

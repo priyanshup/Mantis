@@ -179,7 +179,7 @@ When you start a session in this folder, Claude Code starts the site for you and
 - *Ask* in the search box sends selected passages and summaries plus your question.
 - *Pull, briefs, handovers, deep answers and drafts* run Claude Code in this folder. It can read any file in the project, including `mantis/config/.env` where Jira and Confluence keys live. Mantis's rules tell it not to send credentials, but nothing technical stops a job that can read files from opening that file.
 
-**Other network use:** Jira and Confluence Cloud, read-only, if you connect them; `pip` downloads the Python packages once; the optional skill scanner downloads its tools once. The site's own pages and icons are bundled with it and load from your computer.
+**Other network use:** Jira and Confluence Cloud, read-only, if you connect them; `pip` downloads the Python packages once; the optional, manual skill scanner (`tools/skillscan.py`) downloads its tools once if you run it. The site's own pages and icons are bundled with it and load from your computer.
 
 **What does not happen:** nothing is sent until you start something, and Mantis does not write to Jira, Confluence or email. Your folder is only as private as where it lives: if it sits in OneDrive or another synced location, those files are synced too.
 

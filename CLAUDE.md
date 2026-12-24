@@ -17,5 +17,4 @@ Claude Code only:
   have no access: use `jira <JQL>` to list, or import `atlassian.atl_client` and `atl_jira.search`
   for fields, links and descriptions. `atl.py issue` and `page` write to the mirror (it changes what
   the next pull sees), so for a review or a one-off check read into the scratchpad instead.
-- Use only skills that `python tools/skillscan.py` has cleared.
 - One task per session; point to site pages instead of pasting them.

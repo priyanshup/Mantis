@@ -169,18 +169,12 @@ def incremental():
 
 
 def skills():
-    """Every skill is scanned by SkillSpector before it is trusted (owner rule, 2026-11-12). The project's skills are checked here;
-    the user-level ones are reported on the Health page and at session start."""
-    import skills as manifest   # present, unchanged and declared in docs/system/skills.manifest.json (python tools/skills.py install restores them)
+    """Project skills are present, unchanged and declared in docs/system/skills.manifest.json (python tools/skills.py install restores them).
+    The optional SkillSpector scan (tools/skillscan.py) is manual and is not part of this check (owner decision, 2026-12-16)."""
+    import skills as manifest
     for sev, msg in manifest.problems():
         if sev == "fail":
             check("skills", False, msg)
-    import skillscan
-    if not skillscan.installed():
-        check("skills", False, "SkillSpector is not installed; the install command is in tools/skillscan.py")
-        return
-    for r in skillscan.problems("project"):
-        check("skills", False, f"project skill {r['name']} is {r['state']}; run python tools/skillscan.py")
 
 
 def requirements():

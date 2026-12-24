@@ -122,7 +122,7 @@ class SessionLineTests(unittest.TestCase):
     def block():
         src = (TOOLS / "session_start.py").read_text(encoding="utf-8")
         a = src.index("try:   # items whose dependency changed")
-        b = src.index("try:   # every skill goes through SkillSpector")
+        b = src.index("try:   # the owner's data is copied once a day")
         return src[a:b]
 
     def run_block(self, mod):
