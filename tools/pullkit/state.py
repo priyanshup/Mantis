@@ -83,9 +83,25 @@ def deferred_files():
     return [n for n in _inbox_names() if n in d]
 
 
+def waiting_keys(s):
+    return set(s["pending"]["jira"]) | set(s["pending"]["confluence"])
+
+
+def kept_after(s, ids, cleared, before):
+    """The items asked for that still wait after a clear (s read after it): no packet of this pull showed them, or they changed after it did."""
+    asked = sorted(before) if ids == ["--all"] else list(dict.fromkeys(ids))
+    return [k for k in asked if k in waiting_keys(s) and k not in cleared]
+
+
 def cmd_skip(ids):
-    cleared = atl_updates.mark_digested(ids)
+    """Clear items that need no digest, but only as this pull's packets showed them (run.shown, pullkit/commands.py cmd_packet). One no packet
+    showed, or one that changed after its packet, stays waiting and is named: show it first. The mapping route's skip comes here too."""
+    s = state()
+    before = waiting_keys(s)
+    cleared = atl_updates.mark_digested(ids, expect=s["run"].get("shown", {}))
     s = state()
     s["run"]["skipped"] = sorted(set(s["run"]["skipped"]) | set(cleared))
     atl_updates.save_state(s)
-    say(f"Skipped {len(cleared)} item(s).")
+    kept = kept_after(s, ids, cleared, before)
+    say(f"Skipped {len(cleared)} item(s)." + (f" Kept {len(kept)} waiting that no packet of this pull showed as they are now: {', '.join(kept)}. "
+                                              "Show them first: python tools/pull.py packet <card>, or packet none for items with no card." if kept else ""))

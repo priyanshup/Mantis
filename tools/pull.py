@@ -6,8 +6,8 @@ only step 4, once per card, reading the changes alone (docs/rules/workflow/pull.
     python tools/pull.py                        1-3: fetch the active filters, set noise aside, print the plan
     python tools/pull.py plan [--rebuild]       the plan again without fetching (--rebuild first: after inbox digests)
     python tools/pull.py packet SLUG            4: one card's changes, compact, saved for citing ("none": items with no card)
-    python tools/pull.py done SLUG [ID ...]     clear what the card pass digested (all the card's items, or the IDs given)
-    python tools/pull.py skip ID [ID ...]       clear items that need no digest (unrelated to any card)
+    python tools/pull.py done SLUG [ID ...]     clear what the card pass digested (all the card's items, or the IDs given), only as this pull's packets showed them
+    python tools/pull.py skip ID [ID ...]       clear items that need no digest (unrelated to any card), only as this pull's packets showed them
     python tools/pull.py headline SLUG "text"   the card's line for the brief, plain words (" | " between two lines)
     python tools/pull.py needs "text"           a line for "Needs you" in the brief
     python tools/pull.py decide "question" --option "label | evidence | consequence" --option "..." [--source KEY ...] [--recommend "label"] [--unsure "text"]
@@ -56,7 +56,8 @@ def main(a):
         elif a[0] == "packet" and len(a) == 2:
             cmd_packet(a[1])
         elif a[0] == "done" and len(a) >= 2:
-            approval.require("pull.py done", state()["run"].get("started"))
+            s = state()
+            approval.require("pull.py done", s["run"].get("started"), rows=approval.waiting(s))
             cmd_done(a[1], a[2:])
         elif a[0] == "skip" and len(a) >= 2:
             cmd_skip(a[1:])
@@ -94,13 +95,18 @@ def main(a):
             return backlog.main(a[1:], state())
         elif a[0] == "approve" and len(a) == 2:
             from atlassian import atl_updates
-            approval.record(a[1], state()["run"].get("started"), atl_updates.now())
-            print("Approval recorded for this pull.")
+            s = state()
+            approval.record(a[1], s["run"].get("started"), atl_updates.now(), approval.waiting(s))
+            print("Approval recorded for this pull and the changes waiting now.")
         elif a[0] == "approval":
-            ok = approval.current(state()["run"].get("started"))
-            print(f"Approved: {ok['words']!r} at {ok['at']}" if ok else ("No approval for this pull." + (" The pull job is paused, so done and finish are refused." if approval.paused() else "")))
+            s = state()
+            ok = approval.current(s["run"].get("started"))
+            late = approval.unseen(ok, approval.waiting(s)) if ok else []
+            print(f"Approved: {ok['words']!r} at {ok['at']}" + (f"; {len(late)} waiting change(s) came after it and need a new approval" if late else "") if ok
+                  else ("No approval for this pull." + (" The pull job is paused, so done and finish are refused." if approval.paused() else "")))
         elif a[0] == "finish":
-            approval.require("pull.py finish", state()["run"].get("started"))
+            s = state()
+            approval.require("pull.py finish", s["run"].get("started"), rows=approval.waiting(s))
             cmd_finish()
         elif a[0] == "brief":
             print_brief(load_brief().get("last"))

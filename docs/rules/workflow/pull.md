@@ -15,9 +15,24 @@ no longer paused and a diff-before-apply step exists.
 
 **What is not approval.** "Pull", "digest", "pull and digest", "go on", "yes" and "ok" ask for the proposal; they never approve it, however the
 request is worded. Approval is the owner writing "apply" (or "approve") after seeing the proposal. Then record it: `python tools/pull.py approve "<their words>"`.
-While `pull` is paused, `pull.py done`, `pull.py finish` and `pulldraft.py apply|cardnote|all` refuse without it. This is a procedural check, not a technical lock: Claude Code can
-still edit files directly, so the rule is a promise to show first. The owner's words are kept in `mantis/tasks/pull-approval.json`. Inbox digests, register entries and card edits made
+While `pull` is paused, `pull.py done`, `pull.py finish` and `pulldraft.py apply|cardnote|all` refuse without it. An approval covers the changes waiting when it was
+recorded; one queued or changed after it (a second fetch in the same pull, the weekly reconcile) makes them refuse again until the owner has seen it and written
+"apply" again. The owner's words are kept in `mantis/tasks/pull-approval.json`. Inbox digests, register entries and card edits made
 by hand are covered by the same rule. A write made without approval is reported to the owner, never quietly kept or reverted.
+
+**What the approval check does not do.** Keep this list true when the check changes (the same list is in `tools/pullkit/approval.py`):
+- It is procedural, not a technical lock. Claude Code can run `approve` itself and can edit cards and digests directly, so the rule is a promise to show
+  first. The recorded words make a wrong use visible afterwards; they do not prevent it.
+- The word check looks for "apply" or "approve". It does not read meaning: "don't apply" passes.
+- An approval covers every change waiting when it was recorded, not only the cards whose diffs were shown, and it binds those changes, not the text
+  shown: `pulldraft.py apply` computes the digest and card text again when it runs.
+- `pull.py skip` (and the mapping route's skip), hand edits and the site's Apply are not checked against it. Skip writes no knowledge; the site's Apply
+  has its own preview and click.
+- An approval recorded while no pull is open stops counting when a pull starts; until then only the changes it saw bound it.
+
+**Clearing only what was shown.** `pull.py packet` records each change as the packet showed it. `pull.py done` and `pull.py skip` (the mapping route's
+skip included) clear only those, and only while unchanged; the site's Apply clears only items still as its preview showed them. A change queued or merged
+in after the packet or preview stays waiting, and the command names it: run the packet again to see it before clearing it.
 
 ## Two routes: the limited in-app route and the full pull in chat
 
@@ -26,8 +41,9 @@ Confluence and writes only the mirror, the pull state and one proposal file (`ma
 this month and changes it can read, the proposal holds the exact bytes of: the digest's dated section (with its Summary sentence and Change Log line), the card's "Changes of
 <date>" paragraph, the copy of the source packet, and the digested mark. The owner ticks cards (or "Select all eligible") and presses Apply. Apply writes those saved bytes
 and nothing regenerated, after checking the proposal's id, seal and age (24 hours), the source packet, every destination's hash and that the items still wait unchanged; a card
-that fails a check is refused and nothing of it is written. A backup comes first; items are marked digested only after all the card's writes are verified; a failed write is put
-back; a repeated click writes nothing again; Undo puts back only files still exactly as written. Code: `tools/pullkit/apply.py`, `appview.py`; tests: `tests/test_pullapply.py`.
+that fails a check is refused and nothing of it is written. A backup comes first; items are marked digested only after all the card's writes are verified, and only
+those still exactly as the preview showed them (an item a fetch changed during the apply keeps waiting and is named in the card's result); a failed write is put
+back; a repeated click writes nothing again; Undo puts back only files still exactly as written, and only the items this route cleared. Code: `tools/pullkit/apply.py`, `appview.py`; tests: `tests/test_pullapply.py`.
 
 *Verification status, 2026-11-30:* a live fetch and preview passed (nothing was pending, so the proposal was empty and no knowledge changed). **The first live Apply is not yet verified**: it waits for a genuine Jira or Confluence update, and the owner approves that card's exact diff first.
 
@@ -47,13 +63,16 @@ rebuilds; the finish rebuilds once.
 
 `python tools/pull.py`. It pulls the active filters (`python tools/pull.py filters`), sets the noise
 aside and prints the plan: inbox files, then one pass per card, followed cards first. Say nothing yet.
-Tickets no card owns are not digested: they wait on Sources for the owner to map to a card or skip.
+Tickets no card owns are not digested. Sources lists them but has no control to map or skip them; that is the owner's
+decision, taken in the chat pull (step 4, Finish).
 
 The fetch prints one line per product: complete up to its cutoff, or INCOMPLETE and why (a search
 that hit a cap or stalled, or an item that could not be read). After an incomplete run nothing is
 "up to date": the checkpoint stays, what was fetched is kept and queued, and the next fetch covers
 the same window again. Jira windows are epoch milliseconds (the Jira user's zone is not this
 computer's); a filter that never ran also takes the items older than its first window.
+If the pull state cannot be read, `python tools/backup.py restore mantis/mirror/state.json` puts back, together from one daily
+backup, the waiting list, both mirror indexes and each filter's checkpoint; the next fetch then covers everything since that copy.
 `python tools/atl.py reconcile` lists everything in scope with no time window and reports three
 things apart: inventory (is everything listed), freshness (is what the mirror holds current: body,
 comments and attachments compared on their own) and digestion (waiting for approval, no card). With
@@ -151,7 +170,11 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
    what follows), what changed (with its digest and ticket links), what happens next, and maintenance warnings apart, with impact and urgency (core-file
    reviews, freshness flags, the safety net, backup; read live, not part of the pull). Give the owner the report as printed and nothing else unless asked.
    Tickets no card owns are never mapped or skipped by a pull: `python tools/pull.py unmapped` lists them in groups of four items with a word-overlap hint
-   (a prompt, not a decision), and `python tools/pull.py unmapped <KEY>` pages through one item's tickets. The owner maps or skips on Sources.
+   (a prompt, not a decision), and `python tools/pull.py unmapped <KEY>` pages through one item's tickets. The Sources page lists them
+   but has no control to map or skip, and `pull.py` has no command for it. Record a mapping or skip only when the owner names it:
+   the site's mapping endpoint (`POST /api/mapping` with the root and a card, or "skip") does it; otherwise add the root to
+   `card_jira` or `jira_skip` in `mantis/config/atlassian.json`. A skip through the endpoint clears only rows a packet showed ("Clearing only
+   what was shown").
 
 ## Token rules
 

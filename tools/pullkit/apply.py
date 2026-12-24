@@ -7,8 +7,10 @@ to-dos, new pages, cards with no digest this month) is left for the full pull in
 Preview computes the exact bytes of each write with the same functions the chat route uses (pulldraft.digest_after, card_after) and saves them in
 mantis/tasks/pull-proposal.json with the hash of every destination as it is now. It writes nothing else. Apply writes those saved bytes, never a regenerated draft,
 and only after checking: the proposal's id and seal, its age, the source packet, each destination's hash, and that the items still wait unchanged. A card that fails a
-check is refused and nothing of it is written. A backup is taken before any write; items are marked digested only after all of a card's writes are verified;
-a failed write is rolled back where the file is still as written. Undo puts back only files still exactly as this route wrote them.
+check is refused and nothing of it is written. A backup is taken before any write; items are marked digested only after all of a card's writes are verified,
+and only those still exactly as the preview showed them: a change a fetch merged into an item during the apply keeps it waiting for the next pull, named in
+the card's result (atl_updates.mark_digested with expect). A failed write is rolled back where the file is still as written. Undo puts back only files still
+exactly as this route wrote them, and only the items this route cleared.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import base64, contextlib, difflib, hashlib, io, json, os, threading, time, uuid
@@ -22,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 M = ROOT / "mantis"
 MAX_AGE_H, LOCK_STALE_S = 24, 600
 _APPLY, _FETCH = threading.Lock(), threading.Lock()
-MARK = lambda ids: atl_updates.mark_digested(ids)   # replaced in tests
+MARK = lambda ids, expect=None: atl_updates.mark_digested(ids, expect=expect)   # replaced in tests
 
 
 def _t(name):
@@ -98,6 +100,21 @@ def _pending_sig(state, ids):
     return sha(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode("utf-8"))
 
 
+def _expect(state, ids):
+    """{key: row fingerprint} of a card's items as they wait in state: the only versions its mark may clear (atl_updates.mark_digested)."""
+    return {k: atl_updates.row_sig(state["pending"][s][k]) for s in ("jira", "confluence") for k in ids if k in state["pending"][s]}
+
+
+def _kept_note(expect, cleared):
+    kept = [k for k in expect if k not in cleared]
+    return f" {len(kept)} changed after the preview and still wait for the next pull: {', '.join(kept)}." if kept else ""
+
+
+def _cleared_marks(rows, base, cleared, expect):
+    """What Undo may put back: the rows and bases of the items this apply cleared, and the fingerprints a retried mark checks against."""
+    return {"rows": {k: v for k, v in rows.items() if k in cleared}, "base": {k: v for k, v in base.items() if k in cleared}, "cleared": cleared, "expect": expect}
+
+
 def make_preview():
     """Build packets for the cards with something waiting, plan each, and save the proposal. Writes the packets (mirror) and the proposal file only."""
     from pullkit.commands import cmd_packet
@@ -108,7 +125,7 @@ def make_preview():
     out = {}
     for slug in [k for k in cs if k in g]:
         with contextlib.redirect_stdout(io.StringIO()):
-            cmd_packet(slug)
+            cmd_packet(slug, record=False)   # apply checks its own rows (pending_sig, _expect); the chat pass's record stays as it is
         pp = M / "mirror" / "packets" / f"{day}-{slug}.md"
         plan = plan_card(slug, pp.read_text(encoding="utf-8"), day)
         waiting = len(g[slug]["jira"]) + len(g[slug]["confluence"])
@@ -163,8 +180,9 @@ def _state():
     return atl_updates.load_state()
 
 
-def _write_card(p, slug, undo_dir):
-    """All of one card's writes, verified, then the digested mark. Returns the card's result record."""
+def _write_card(p, slug, undo_dir, expect):
+    """All of one card's writes, verified, then the digested mark for the items still as expect (_expect, taken when the card was checked).
+    Returns the card's result record."""
     c, done = p["cards"][slug], []
     try:
         for i, w in enumerate(c["writes"]):
@@ -181,11 +199,12 @@ def _write_card(p, slug, undo_dir):
     rows = {k: s["pending"][src][k] for src in ("jira", "confluence") for k in c["ids"] if k in s["pending"][src]}
     base = {k: s["base"].get(k) for k in c["ids"] if k in s["pending"]["confluence"]}
     try:
-        cleared = MARK(list(c["ids"]))
+        cleared = MARK(list(c["ids"]), expect)
     except Exception as e:
         return {"state": "written_not_marked", "detail": f"The files were written and verified but the items could not be marked digested ({e}). Apply this card again to retry the marks.",
-                "marks": {"rows": rows, "base": base, "cleared": []}}
-    return {"state": "applied", "detail": f"{len(c['writes'])} files written, {len(cleared)} item(s) marked digested.", "marks": {"rows": rows, "base": base, "cleared": cleared}}
+                "marks": {"rows": rows, "base": base, "cleared": [], "expect": expect}}
+    return {"state": "applied", "detail": f"{len(c['writes'])} files written, {len(cleared)} item(s) marked digested." + _kept_note(expect, cleared),
+            "marks": _cleared_marks(rows, base, cleared, expect)}
 
 
 def _rollback(c, done, undo_dir, slug, why):
@@ -236,8 +255,8 @@ def apply_proposal(pid, slugs):
                 backup.make()
             except Exception as e:
                 raise ValueError(f"The backup could not be made ({e}). Nothing was written.") from None
-            for slug in todo:
-                results[slug] = _write_card(p, slug, _t("pull-undo") / pid)
+            for slug in todo:   # the items as they were when the card was checked: a change merged in during the backup or the writes is not cleared
+                results[slug] = _write_card(p, slug, _t("pull-undo") / pid, _expect(state, p["cards"][slug]["ids"]))
         recorded = False
         for slug, r in results.items():
             if r["state"] not in ("already_applied", "refused"):
@@ -253,9 +272,17 @@ def apply_proposal(pid, slugs):
 
 def _retry_marks(p, slug):
     c = p["cards"][slug]
+    prev = p["applied"][slug].get("marks", {})
+    expect = prev.get("expect")
+    if expect is None:   # a failed mark recorded before marks kept their fingerprints: retry only while every item still waits as the preview showed it
+        s = _state()
+        if _pending_sig(s, c["ids"]) != c.get("pending_sig"):
+            return {"state": "written_not_marked", "marks": prev,
+                    "detail": "The items changed since the preview, so none was marked digested; they wait for the next pull."}
+        expect = _expect(s, c["ids"])
     try:
-        cleared = MARK(list(c["ids"]))
+        cleared = MARK(list(c["ids"]), expect)
     except Exception as e:
-        return {"state": "written_not_marked", "detail": f"Still could not mark the items digested ({e}).", "marks": p["applied"][slug].get("marks", {})}
-    marks = dict(p["applied"][slug].get("marks", {}), cleared=cleared)
-    return {"state": "applied", "detail": f"Marks retried: {len(cleared)} item(s) marked digested.", "marks": marks}
+        return {"state": "written_not_marked", "detail": f"Still could not mark the items digested ({e}).", "marks": prev}
+    marks = _cleared_marks(prev.get("rows") or {}, prev.get("base") or {}, cleared, expect)
+    return {"state": "applied", "detail": f"Marks retried: {len(cleared)} item(s) marked digested." + _kept_note(expect, cleared), "marks": marks}

@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pullkit.brief import auto_closed, load_brief, print_brief
 from pullkit.grouping import grouped, month_digest, new_sources, passes, unmapped
-from pullkit.state import BRIEF, CAP_ITEM, CAP_PACKET, INBOX, K, PACKETS, ROOT, cards, inbox_files, say, state
+from pullkit.state import BRIEF, CAP_ITEM, CAP_PACKET, INBOX, K, PACKETS, ROOT, cards, inbox_files, kept_after, say, state, waiting_keys
 
 
 # ------------------------------------------------------------------ 1-3: fetch, set noise aside, plan
@@ -129,7 +129,21 @@ def page_block(pid, r):
                       f"mantis/mirror/confluence/pages/{pid}.md", "", text.split("\n---\n", 2)[-1][:2000].strip()])
 
 
-def cmd_packet(slug):
+def _record_shown(shown):
+    """Keep, for this pull, each row a packet showed as it showed it (atl_updates.row_sig): done and skip clear only those, and only unchanged."""
+    for attempt in range(3):
+        s = state()
+        s["run"].setdefault("shown", {}).update(shown)
+        try:
+            atl_updates.save_state(s)
+            return
+        except atl_updates.StateConflict:   # a fetch saved meanwhile: record on top of its save
+            if attempt == 2:
+                raise
+
+
+def cmd_packet(slug, record=True):
+    """One card's changes, saved and printed. record=False (the in-app preview, which checks its own rows) leaves the pull state alone."""
     s, cs = state(), cards()
     g = grouped(s, cs).get(slug, {"jira": [], "confluence": []})
     card = cs.get(slug)
@@ -159,7 +173,7 @@ def cmd_packet(slug):
         news = new_sources(card)
         if news:
             L += ["", "## New sources not yet in the card's summary (peek.py for more)", ""] + [f"- {d}: {t}. {one}" for d, t, one in news]
-    budget, rest = CAP_PACKET, []
+    budget, rest, shown = CAP_PACKET, [], {}
     for head, rows, fn in (("Jira", g["jira"], jira_block), ("Confluence", g["confluence"], page_block)):
         if not rows:
             continue
@@ -171,27 +185,38 @@ def cmd_packet(slug):
                 continue
             budget -= len(b)
             L += [b, ""]
+            shown[k] = atl_updates.row_sig(r)
     if rest:
         L += ["## Not shown (packet full)", "", "Run `python tools/pull.py done " + slug + " <IDs shown>` after this pass, then "
               "`python tools/pull.py packet " + slug + "` again for: " + ", ".join(rest)]
     text = "\n".join(L).rstrip() + "\n"
     p = atl_store.write(f"{PACKETS}/{day}-{slug}.md", text)
+    if record and shown:
+        _record_shown(shown)
     say(f"Saved: {p.relative_to(ROOT).as_posix()} (copy it as the source of this card's pull digest)\n")
     say(text)
 
 
 # ------------------------------------------------------------------ clearing, headlines
 def cmd_done(slug, ids):
+    """Clear what the card pass digested: the card's items, or the IDs given, but only as this pull's packets showed them (run.shown). An item no
+    packet showed, or one that changed after its packet (a later fetch merged a newer change into it), stays waiting and is named."""
     s, cs = state(), cards()
     g = grouped(s, cs).get(slug, {"jira": [], "confluence": []})
     mine = [k for k, _ in g["jira"]] + [p for p, _ in g["confluence"]]
     ids = ids or mine
-    cleared = atl_updates.mark_digested(ids)
+    before = waiting_keys(s)
+    cleared = atl_updates.mark_digested(ids, expect=s["run"].get("shown", {}))
     s = state()
     s["run"]["done"].setdefault(slug, [])
     s["run"]["done"][slug] = sorted(set(s["run"]["done"][slug]) | set(cleared))
     atl_updates.save_state(s)
-    say(f"{slug}: cleared {len(cleared)} item(s)" + (f"; not waiting: {', '.join(set(ids) - set(cleared))}" if set(ids) - set(cleared) else ""))
+    kept = kept_after(s, ids, cleared, before)
+    gone = sorted(set(ids) - set(cleared) - set(kept) - {"--all"})
+    say(f"{slug}: cleared {len(cleared)} item(s)"
+        + (f"; kept {len(kept)} waiting that no packet of this pull showed as they are now: {', '.join(kept)}. "
+           f"Run python tools/pull.py packet {slug} to see them" if kept else "")
+        + (f"; not waiting: {', '.join(gone)}" if gone else ""))
 
 
 def cmd_headline(slug, text):

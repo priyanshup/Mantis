@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import pulldraft
+from atlassian import atl_store, atl_updates
 from pullkit import apply, appview
 from tests.test_pulldraft import CARD, DAY, DIGEST, DOC, PACKET
 
@@ -26,10 +27,10 @@ class Base(unittest.TestCase):
             p = self.M / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(text.encode("utf-8"))
-        self.marked = []
+        self.marked, self.expects = [], []
         self.state = {"pending": {"jira": {k: {"v": 1} for k in IDS[:3]}, "confluence": {"555": {"version": 9}}}, "base": {}}
         for patch in (mock.patch.object(apply, "M", self.M), mock.patch.object(appview, "M", self.M),
-                      mock.patch.object(apply, "MARK", lambda ids: self.marked.append(list(ids)) or list(ids)),
+                      mock.patch.object(apply, "MARK", lambda ids, expect=None: self.marked.append(list(ids)) or self.expects.append(expect) or list(ids)),
                       mock.patch.object(apply, "_state", lambda: self.state), mock.patch.object(appview, "_state", lambda: self.state),
                       mock.patch.object(appview, "_restore_marks", lambda marks: self.restored.append(marks)), mock.patch("backup.make", lambda *a, **k: None)):
             patch.start()
@@ -158,10 +159,66 @@ class Apply(Base):
         self.assertEqual(apply.apply_proposal("abc123", ["widgets", "widgets"])["widgets"]["state"], "already_applied")
         self.assertEqual({k for k, v in tree(self.M).items() if k != "tasks/pull-proposal.json" and snap.get(k) != v}, set())
         self.assertEqual(self.marked, [IDS])
+        self.assertEqual(self.expects, [{k: atl_updates.row_sig(r) for src in ("jira", "confluence") for k, r in self.state["pending"][src].items()}])   # as checked
         apply._APPLY.acquire()
         self.addCleanup(lambda: apply._APPLY.locked() and apply._APPLY.release())
         with self.assertRaisesRegex(ValueError, "Another apply"):
             apply.apply_proposal("abc123", ["widgets"])
+
+
+class AChangeDuringTheApply(Base):
+    """The real pull state on a temporary mirror: a fetch that merges a newer change into an item while the apply makes its backup or writes must not
+    have that change cleared unseen (round 8, 2026-12-24). Before, the mark cleared every item of the card, as it was at mark time."""
+
+    def setUp(self):
+        super().setUp()
+        mirror = self.M / "mirror"
+        for patch in (mock.patch.object(atl_store, "MIRROR", mirror), mock.patch.object(apply, "_state", atl_updates.load_state),
+                      mock.patch.object(apply, "MARK", lambda ids, expect=None: atl_updates.mark_digested(ids, expect=expect))):
+            patch.start()
+            self.addCleanup(patch.stop)
+        s = atl_updates.load_state()
+        s["pending"] = json.loads(json.dumps(self.state["pending"]))
+        atl_updates.save_state(s)
+        self.state = atl_updates.load_state()
+
+    def fetch_merges(self, key, *a, **k):
+        s = atl_updates.load_state()
+        s["pending"]["jira"][key] = {"v": 2, "changes": ["description edited"]}
+        atl_updates.save_state(s)
+
+    def test_an_item_changed_during_the_backup_stays_waiting_and_is_named(self):
+        self.proposal()
+        with mock.patch("backup.make", lambda *a, **k: self.fetch_merges("AB-11")):
+            res = apply.apply_proposal("abc123", ["widgets"])
+        r = res["widgets"]
+        self.assertEqual(r["state"], "applied")
+        left = atl_updates.load_state()["pending"]
+        self.assertEqual(set(left["jira"]), {"AB-11"})
+        self.assertEqual(left["jira"]["AB-11"]["v"], 2)
+        self.assertIn("AB-11", r["detail"])
+        self.assertNotIn("AB-11", r["marks"]["rows"])   # Undo puts back only what this apply cleared
+        self.assertEqual(sorted(r["marks"]["cleared"]), sorted(["AB-10", "AB-12", "555"]))
+
+    def test_a_retried_mark_uses_the_fingerprints_of_the_check(self):
+        self.proposal()
+        with mock.patch.object(apply, "MARK", mock.Mock(side_effect=RuntimeError("state locked"))):
+            self.assertEqual(apply.apply_proposal("abc123", ["widgets"])["widgets"]["state"], "written_not_marked")
+        self.fetch_merges("AB-12")
+        again = apply.apply_proposal("abc123", ["widgets"])["widgets"]
+        self.assertEqual(again["state"], "applied")
+        self.assertEqual(set(atl_updates.load_state()["pending"]["jira"]), {"AB-12"})
+        self.assertIn("AB-12", again["detail"])
+
+    def test_a_failed_mark_recorded_without_fingerprints_retries_only_while_nothing_changed(self):
+        p = self.proposal()
+        p["applied"]["widgets"] = {"state": "written_not_marked", "marks": {"rows": {}, "base": {}, "cleared": []}}
+        p["seal"] = apply._seal(p)
+        apply._write(self.M / "tasks" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
+        self.fetch_merges("AB-10")
+        r = apply.apply_proposal("abc123", ["widgets"])["widgets"]
+        self.assertEqual(r["state"], "written_not_marked")
+        self.assertEqual(len(atl_updates.load_state()["pending"]["jira"]), 3)
 
 
 class Undo(Base):
