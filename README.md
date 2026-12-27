@@ -72,7 +72,7 @@ flowchart LR
         CAP["Capture<br/>add a note or file"] --> SRC["Sources<br/>inbox, Jira and Confluence updates"]
     end
     subgraph KB["2. Knowledge"]
-        LIB["Library<br/>each document, summarised"] --> FEAT["Features<br/>one card per subject"]
+        LIB["Library<br/>pages, notes, diagrams, decisions"] --> FEAT["Features<br/>one card per subject"]
         FEAT <--> QUEST["Questions<br/>gaps and conflicts you settle"]
     end
     subgraph DAY["3. Your day"]
@@ -88,7 +88,7 @@ flowchart LR
     style DAY fill:#f4f7f5,stroke:#c9d6cf,color:#1d1d1f
 ```
 
-The left rail has three groups. **Work** holds Today, Tasks, Meetings, Questions and Features. **Reference** holds Library, People (everyone Mantis knows about) and Growth (your record of wins and learning). **Manage** holds Sources. The search box at the top (Ctrl K) finds anything and is also where you ask a question. A System health page shows checks and recent jobs; it is not in the rail.
+The left rail has three groups. **Work** holds Today, Tasks, Meetings, Questions and Features. **Reference** holds Library, People (everyone Mantis knows about) and Growth (your record of wins and learning). **Manage** holds Sources. The search box at the top (Ctrl K) finds what Mantis holds, source summaries included, and is also where you ask a question. A System health page lists what needs you, the backups and checks with what each does not prove, and engine maintenance; it is not in the rail. A job shows its progress and result in a panel in the corner.
 
 ## Where things live
 
@@ -138,7 +138,7 @@ Mantis/
 - **Ask what changed.** Ask in plain words, for example *"What changed in the onboarding document?"* or *"history of the promotions page"*. Ask then adds the earlier versions Mantis kept, marked as archived and not current, with the date Mantis processed each one. That is not when anything changed, and Ask does not say when something was true: that date is not recorded. A difference in wording is flagged, but it does not prove the meaning changed. Ordinary questions never use the archive.
 - **Get ready for a meeting.** Say *"I'm meeting Sam, what should I discuss?"* and Mantis writes a brief from what it holds about Sam and the topics involved. You decide what to raise. After the meeting, save the takeaways: your actions become tasks and what others owe you becomes follow-ups.
 - **Make sense of messy notes.** Paste a transcript. Mantis writes a cited summary and lists unclear names, missing dates and contradictions as questions. You answer them.
-- **Ask what you already know.** Type a question in the search box (Ctrl K) and choose *Ask Mantis*. The answer quotes its sources, and the quotes are checked against those sources. Whether the reading of a quote is fair is still your call.
+- **Ask what you already know.** Type a question in the search box (Ctrl K) and choose *Ask Mantis*, a paid model call. In the app it opens the Library search box with your question typed in, and starts only when you click *Ask* there or press Ctrl+Enter. The answer quotes its sources, and the quotes are checked against those sources. Whether the reading of a quote is fair is still your call.
 - **Draft something for others.** Ask for a weekly impact log, a one-pager for leadership, an epic or a handover. Nothing is sent and nothing in Jira is edited; you review and paste.
 - **Plan your day.** Tasks rank themselves by priority, then nearest date, then shortest. Today suggests a next step and says why. Mantis suggests deadlines but never sets one without you.
 
@@ -167,7 +167,7 @@ python tools/serve.py --open     # opens http://localhost:8000
    It appears on **Sources → Inbox**, waiting. Nothing is read or changed yet.
 3. **Pull.** Open the folder in VS Code, start a Claude Code chat and say *"pull"*. This is the step that uses the AI and your subscription.
 4. **Review.** Read the proposed changes and answer *"apply"* only if they look right.
-5. **Find the result.** The summary should appear in **Library**, a page for the subject in **Features**, and anything unresolved on **Questions**. Try *"I'm meeting Sam, what should I discuss?"* next.
+5. **Find the result.** The summary should appear in search (Ctrl K), a page for the subject in **Features**, and anything unresolved on **Questions**. Try *"I'm meeting Sam, what should I discuss?"* next.
 
 When you start a session in this folder, Claude Code starts the site for you and reports what is waiting in the inbox. To connect Jira and Confluence, see [`docs/system/SETUP.md`](docs/system/SETUP.md).
 

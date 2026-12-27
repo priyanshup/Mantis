@@ -17,15 +17,15 @@ assets.py | 456 | Knowledge assets: reusable diagrams and visuals from the sourc
 assoc.py | 40 | How an open question relates to a feature card (stdlib only). | 
 atl.py | 510 | Jira and Confluence, read-only: fetch, mirror and compare with what Mantis already holds (MANTIS-IMP-087). Stdlib only. | noconsole
 away.py | 160 | Away planner and handover (MANTIS-IMP-038). | brief, followups, people, schedule, steps, tasks_store
-backup.py | 429 | Daily local copy of the owner's data, with a restore command (IMP-112 item 6). | buildlock, datafile, noconsole, vault
+backup.py | 492 | Daily local copy of the owner's data, with a restore command (IMP-112 item 6). | buildlock, datafile, noconsole, vault
 blocked.py | 126 | Blocked tickets for the daily brief (MANTIS-IMP-116), read from the local Jira mirror. No model, no call to Jira, nothing written. | 
-brief.py | 408 | Meeting briefs (MANTIS-IMP-037): "I'm meeting Sam now, what should I discuss?" | followups, growth, people, readiness, repeats, schedule, steps, tasks_store
+brief.py | 410 | Meeting briefs (MANTIS-IMP-037): "I'm meeting Sam now, what should I discuss?" | extra, followups, growth, people, readiness, repeats, schedule, steps
 briefcheck.py | 32 | Is today's daily brief worth preparing? (IMP-099) A pure rule used by session_start.py. | 
 build_map.py | 596 | Build Mantis's navigation map and reference graph (stdlib only, deterministic). | answered, archgraph, assets, backup, build_site, buildlock, cardkeys, cards
 build_site.py | 178 | Build the read-only Mantis website from the Markdown files. | buildlock, layout, noconsole, pagebuild/changes, pagebuild/feature, pagebuild/frame, pagebuild/library, pagebuild/loaders
 buildlock.py | 237 | One build at a time (MANTIS-IMP-063): the site server, a background job and a chat session can all start one. | 
 cardkeys.py | 91 | The Jira keys and Confluence page IDs each card stands on (IMP-113): a generated map, never hand-kept. | textcache
-cardreview.py | 140 | Record that a source was reviewed for one card and needs no change there (stdlib only). | backup, cards, frontmatter
+cardreview.py | 160 | Record that a source was reviewed for one card and needs no change there (stdlib only). | backup, cards, frontmatter, knowledge_log
 cards.py | 296 | Cards: the reading layer for every subject (MANTIS-IMP-014). Stdlib only, deterministic. | frontmatter
 changes.py | 358 | What changed, and which card summaries are behind (MANTIS-IMP-043, MANTIS-IMP-044). Stdlib only. | followups, frontmatter, schedule, steps, textcache
 citations.py | 137 | Citation checks that code can do (MANTIS-IMP-078): do the cited sources exist and belong where they are cited? | entry, frontmatter
@@ -42,14 +42,14 @@ decisions.py | 146 | Decisions know what they rest on (MANTIS-IMP-080). | frontm
 diagramdraft.py | 420 | Draw a diagram DRAFT from one card (MANTIS-IMP-115): code gathers the evidence and checks structure and source links, Claude writes the content. | diagramrender, frontmatter
 diagramrender.py | 678 | Draw a validated diagram spec (flow, sequence or context) as Mermaid source and as an inline SVG (stdlib only, pure, deterministic). | 
 digesthealth.py | 132 | The digest-health report (IMP-109): is the knowledge staying cheap to read? | textcache
-docdate.py | 98 | When was the document written, not when did Mantis add it? (IMP-055) | 
+docdate.py | 105 | When was the document written, not when did Mantis add it? (IMP-055) | knowledge_log
 edit_common.py | 63 | Shared by build_site.py and apply_edits.py: what part of an output file the owner can edit. | 
-entities.py | 126 | Batch changes to the entity register in one call (MANTIS-IMP-057). Stdlib only. | 
-entry.py | 427 | Read and write Mantis registers: one file per entry (stdlib only). | answered, textcache
+entities.py | 138 | Batch changes to the entity register in one call (MANTIS-IMP-057). Stdlib only. | knowledge_log
+entry.py | 483 | Read and write Mantis registers: one file per entry (stdlib only). | answered, knowledge_log, textcache
 estimates.py | 155 | Import the team's estimation sheet onto the roadmap cards (MANTIS-IMP-053). | build_site, local_config
 evaluate.py | 563 | Evaluation set: does Mantis still get known cases right? (MANTIS-IMP-077) | ask, classify, contradictions, support
 export.py | 469 | Turn a finished Mantis Markdown page into an editable Word file or slide deck, locally. No network, no AI, no skill. | noconsole
-extra.py | 209 | Live data for the Today and People pages: follow-ups, suggested deadlines, meetings, away, briefs. | brief, deadlines, focus_rank, followups, people, schedule, steps, tasks_store
+extra.py | 226 | Live data for the Today and People pages: follow-ups, suggested deadlines, meetings, away, briefs. | brief, deadlines, focus_rank, followups, people, schedule, steps, tasks_store
 extract.py | 182 | Turn inbox files into clean Markdown before Claude reads them (saves most of the reading tokens). | mishear
 focus_rank.py | 306 | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Stdlib only. Read-only: it changes no task and no list. | people
 folderguide.py | 177 | Folder guide: what every folder is for, written once in docs/system/FOLDERS.json and shown in two generated places (stdlib only). | 
@@ -60,22 +60,23 @@ glossary.py | 82 | Look up glossary terms instead of reading the whole glossary 
 graph.py | 103 | Query the Mantis entity graph (built by build_map.py into map/entities.json). | 
 growth.py | 436 | The owner's growth record (Growth tab): opportunities to step up, what came of them, learnings, recognition. | datafile, people, steps, tasks_store
 guard.py | 224 | The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page. | affected, noconsole
-guard_browser.py | 144 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
+guard_browser.py | 151 | Real-browser checks of the running site, run by the Playwright interpreter (not by Mantis's Python). IMP-112 item 1. | noconsole
 healthstate.py | 149 | Health history: what is wrong now, what stopped being wrong, what could not be checked. Stdlib only. | textcache
 history.py | 146 | History on request: earlier versions of a document, read from the archive, for questions that explicitly ask about the past. | frontmatter, queryterms, search
-inbox_outcomes.py | 342 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | local_config
+inbox_outcomes.py | 486 | What happened to each file in mantis/00_inbox: an explicit outcome, remembered by name and content hash (stdlib only). | knowledge_log, local_config
 index_gen.py | 137 | Generate the knowledge index entries (registers/documents/<ID>.md) from digests (MANTIS-IMP-013). | textcache
 init.py | 161 | Create an empty Mantis knowledge base on a new machine (MANTIS-IMP-036). | 
 inputscheck.py | 92 | Does the incremental build know every file it reads? (IMP-111 step 7) | noconsole, sitecache
 jobguard.py | 384 | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). Stdlib only. | 
 jobs.py | 393 | Background jobs started from the site's buttons (MANTIS-IMP-034, MANTIS-IMP-035). | ask, inbox_outcomes, jobguard, local_config, noconsole, pull, tasks_store
 kgraph.py | 188 | Entity knowledge graph for Mantis (MANTIS-IMP-004). Stdlib only, deterministic. | answered, local_config, textcache
+knowledge_log.py | 206 | Append-only history of knowledge changes made through Mantis's own write routes (review B19). | buildlock
 layout.py | 88 | The layout: site_config/layout.json -> window.APP_LAYOUT, plus checks (stdlib only; MANTIS-IMP-107). | 
 leakcheck.py | 109 | Check that files bound for the public engine repo carry no knowledge (MANTIS-IMP-036). | noconsole
 learn.py | 314 | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. Stdlib only. | 
 local_config.py | 39 | Read this instance's local settings (mantis/config/settings.json). Never committed (MANTIS-IMP-036). | 
-maintain.py | 433 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, buildlock, cards, citations, classify, corefresh
-meetingnotes.py | 205 | Recurring-meeting notes without a full source and digest each time (IMP-105). | brief, noconsole, schedule
+maintain.py | 441 | Mantis housekeeping: safe automatic cleanup plus a health report (MANTIS-IMP-015). | answered, assets, backup, buildlock, cards, citations, classify, corefresh
+meetingnotes.py | 211 | Recurring-meeting notes without a full source and digest each time (IMP-105). | brief, knowledge_log, noconsole, schedule
 mishear.py | 56 | Mishearings: words speech-to-text gets wrong (MANTIS-IMP-051). Stdlib only. | 
 noconsole.py | 54 | No console windows from background work (Windows). | 
 pagecheck.py | 88 | Static checks for the packages tools/pagebuild/ (page builders), tools/webserver/ (the site server) and tools/pullkit/ (the pull), run by selftest.py. | 
@@ -83,13 +84,14 @@ peek.py | 98 | Read a digest in two tiers: the short form (title, confidence, op
 people.py | 103 | People the owner works with (MANTIS-IMP-022), read from mantis/knowledge/people.md. | local_config
 peopleview.py | 32 | The people command line: list everyone, or show one person with their follow-ups (the part of tools/people.py that needs tools/followups.py). | followups, people
 pilot.py | 440 | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? Stdlib only. | ask, support
+protect_status.py | 95 | What protects the owner's data and catches engine breakage, as facts for Today and System health (read only). | backup, guard, knowledge_log, vault
 prune_sources.py | 147 | Free space in the source snapshots without losing evidence (MANTIS-IMP-089). Stdlib for planning; pypdf to keep text. | extract
 pull.py | 128 | Pull: what changed in Jira, Confluence and the inbox since the last pull, digested card by card (MANTIS-IMP-094). | noconsole, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/state
-pulldraft.py | 280 | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | pullkit/state
+pulldraft.py | 324 | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | knowledge_log, pullkit/state
 queryterms.py | 52 | The words of a question, and what they expand to: shared by ask.py and search.py so neither imports the other (stdlib only). | classify
 readiness.py | 203 | Decision readiness of roadmap features: problem evidence, measurement plan, launch review (MANTIS-IMP-074 to 076). | frontmatter, textcache
 readme_html.py | 155 | Make docs/mantis-readme.html from README.md: one page, light and dark theme, a contents list, diagrams drawn offline. | 
-reconcile_weekly.py | 219 | The weekly reconcile, as Windows Task Scheduler runs it: `atl.py reconcile --fetch`, once, with a lock and bounded retries. | noconsole
+reconcile_weekly.py | 228 | The weekly reconcile, as Windows Task Scheduler runs it: `atl.py reconcile --fetch`, once, with a lock and bounded retries. | noconsole
 refresh_report.py | 114 | What a card refresh changed and what it cost: curated part before and after, plus exact token use (MANTIS-IMP-090). Stdlib only. | 
 repeats.py | 102 | Repetition check: what an output says twice (MANTIS-IMP-094). Stdlib, no AI. | answered
 schedule.py | 258 | The owner's recurring meetings and away periods (MANTIS-IMP-037, MANTIS-IMP-038). | datafile, people
@@ -98,10 +100,10 @@ search.py | 349 | Search index for questions: SQLite full-text search plus the e
 selftest.py | 364 | Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does). | decisions, folderguide, layout, noconsole, pagecheck, pull, readiness, readme_html
 serve.py | 77 | Serve the Mantis site at http://localhost:8000 and rebuild it when Markdown changes. | jobs, noconsole, webserver/config, webserver/handler, webserver/lifecycle, webserver/watching
 session_start.py | 156 | SessionStart hook: start the site and tell Claude what is waiting in the inbox. | backup, brief, briefcheck, buildlock, corefresh, followups, freshness, guard
-site_app.py | 208 | The front end (2026-11-11): the approved mock's own screens, run on live data. | assoc, blocked, layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
+site_app.py | 310 | The front end (2026-11-11): the approved mock's own screens, run on live data. | assoc, blocked, layout, pagebuild/day, pagebuild/feature, pagebuild/paths, pagebuild/registry, site_chrome
 site_chrome.py | 121 | Page chrome both page shells share: head links, theme-colour meta tags and the theme switch (stdlib only; MANTIS-IMP-107). | layout, theme
 site_pages.py | 114 | Page types and their bundles for the content pages (stdlib only; MANTIS-IMP-107). | 
-site_shell.py | 41 | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | site_chrome
+site_shell.py | 42 | The shell of the content pages (feature, topic, people, library, documents, changes, work): the app's header, a main area, and | site_chrome
 sitecache.py | 143 | Incremental site build (Phase 3, task 1). Stdlib only. | 
 skill_suggest.py | 198 | When to suggest a drafting skill: one line each, shown at most once a day, easy to dismiss, never run (docs/rules/workflow/drafting.md). | frontmatter, schedule
 skills.py | 214 | The skills Mantis relies on: one manifest, one command to restore them on a new machine (stdlib only). | 
@@ -126,12 +128,12 @@ pagebuild/changes.py | 70 | The changes page. | pagebuild/frame, pagebuild/label
 pagebuild/day.py | 66 | Rules for what is yours, what needs attention today and the health line. No page of its own; the app and the tests use it. | pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry
 pagebuild/decisions.py | 34 | The decisions view of the Library page. | pagebuild/paths, pagebuild/text
 pagebuild/diagrams.py | 42 | The diagrams view of the Library page. | pagebuild/registry, pagebuild/text
-pagebuild/feature.py | 291 | The feature card page, and the helpers a card shares with the topic page. | pagebuild/day, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/registry
+pagebuild/feature.py | 298 | The feature card page, and the helpers a card shares with the topic page. | pagebuild/day, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/registry
 pagebuild/frame.py | 177 | The pieces of a page around its content: the shell call, copy bar, Jira and sync panels, redirects and small widgets. | edit_common, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text, site_shell
-pagebuild/glance.py | 46 | The top of a feature card's Overview: stage, a question the card itself lists, and how its sources stand. Existing facts only. | assoc, pagebuild/frame, pagebuild/text
+pagebuild/glance.py | 64 | The top of a feature card's Overview and Evidence tab, and the one rule for counting a card's questions (scopes). Existing facts only. | assoc, pagebuild/frame, pagebuild/text
 pagebuild/labels.py | 91 | Status words, pill classes and the vocabularies the pages share. | pagebuild/text
-pagebuild/library.py | 125 | The library page, the single-document page and the search index. | pagebuild/decisions, pagebuild/diagrams, pagebuild/frame, pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text
-pagebuild/loaders.py | 149 | Reading the knowledge files into the pages' data: features, work, topics, library items, who can answer what. | pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text, people
+pagebuild/library.py | 154 | The library page, the single-document page and the search index. | pagebuild/decisions, pagebuild/diagrams, pagebuild/frame, pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text
+pagebuild/loaders.py | 158 | Reading the knowledge files into the pages' data: features, work, topics, library items, who can answer what. | pagebuild/labels, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text, people
 pagebuild/markup.py | 65 | Markdown to page HTML: renders a card or digest with its links, images and status tags, and reads a file from the knowledge folder. | pagebuild/labels, pagebuild/paths, pagebuild/registry, pagebuild/text
 pagebuild/paths.py | 15 | Where things live: the repository, the knowledge folder and the generated site folder. | 
 pagebuild/people.py | 61 | The People page and the side panel's people list. | pagebuild/frame, pagebuild/markup, pagebuild/paths, pagebuild/registry, pagebuild/text, people
@@ -142,22 +144,24 @@ pagebuild/work.py | 40 | The epic and story pages (a feature's work, and work th
 webserver/cardlinks.py | 23 | A card is a roadmap feature (features/<slug>.html) or any other subject (topics/<slug>.html). A link that names the | 
 webserver/config.py | 47 | Where the server lives: the port, the folders it watches and the site it serves. | 
 webserver/focus.py | 71 | The owner's follow, archive and roadmap choices from the Features page (knowledge/focus.json). | datafile, webserver/config, webserver/watching
-webserver/handler.py | 143 | The request handler: the static files, the GET routes, and POST through webserver/routes.py (one plain function per route). | extra, growth, jobs, pull, tasks_store, webserver/cardlinks, webserver/config, webserver/inbox
+webserver/handler.py | 159 | The request handler: the static files, the GET routes, and POST through webserver/routes.py (one plain function per route). | extra, growth, jobs, knowledge_log, pull, tasks_store, webserver/cardlinks, webserver/config
 webserver/inbox.py | 126 | What the site posts to the inbox: answers, edited pages, dropped files and Undo of an automatic close. | jobs, webserver/config, webserver/watching
 webserver/lifecycle.py | 30 | Stop a running site by the process ID it recorded at start. | webserver/config
-webserver/routes.py | 206 | The site's POST routes as plain functions: body in, (status, answer) out. IMP-112 item 10. | edit_common, extra, focus_rank, growth, inbox_outcomes, jobs, pull, tasks_store
+webserver/routes.py | 241 | The site's POST routes as plain functions: body in, (status, answer) out. IMP-112 item 10. | edit_common, extra, focus_rank, growth, inbox_outcomes, jobs, knowledge_log, pull
 webserver/watching.py | 112 | Rebuild the site when a hand edit changes a source; Claude and the site's buttons rebuild themselves. | backup, buildlock, guard, jobs, vault, webserver/config
-pullkit/apply.py | 289 | The limited in-app pull route (deterministic, no model): fetch, preview, then apply exactly the proposal you approved, card by card. | backup, pulldraft, pullkit/commands, pullkit/grouping, pullkit/state
+pullkit/apply.py | 292 | The limited in-app pull route (deterministic, no model): fetch, preview, then apply exactly the proposal you approved, card by card. | backup, pulldraft, pullkit/applylog, pullkit/commands, pullkit/grouping, pullkit/state
+pullkit/applylog.py | 26 | Knowledge-history entries for the site's Apply (pullkit/apply.py): one per card written, with the proposal as the approval reference. | knowledge_log
 pullkit/approval.py | 108 | The approval boundary while the pull job is paused: proposed knowledge changes are shown first, and only "apply" from the owner lets them be written. | atlassian/atl_updates, local_config
-pullkit/appview.py | 98 | The limited in-app pull route, part two: Undo, the background fetch and what Sources shows (pullkit/apply.py holds preview and apply). | pullkit/apply, pullkit/commands
+pullkit/appview.py | 111 | The limited in-app pull route, part two: Undo, the background fetch and what Sources shows (pullkit/apply.py holds preview and apply). | knowledge_log, pullkit/apply, pullkit/commands
 pullkit/backlog.py | 212 | The pending backlog in manageable batches, current work first, each item with the reason it is where it is (read only). | 
-pullkit/brief.py | 97 | The Since-last-pull brief: what it holds, what closed by itself, and how it prints. | pullkit/grouping, pullkit/state
+pullkit/brief.py | 138 | The Since-last-pull brief: what it holds, what closed by itself, and how it prints. | protect_status, pullkit/grouping, pullkit/state, reconcile_weekly
 pullkit/commands.py | 293 | The pull's steps: fetch, plan, one card's packet, done, skip, headline, needs and finish. | jobs, pullkit/brief, pullkit/grouping, pullkit/state
 pullkit/filters.py | 88 | What a pull fetches: list, add, change, remove and test a filter (also used by the site). | pullkit/state
-pullkit/grouping.py | 97 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | frontmatter, pullkit/state, textcache
+pullkit/grouping.py | 221 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | buildlock, frontmatter, pullkit/state, textcache
 pullkit/report.py | 139 | The pull report the owner reads: decisions first, then what changed and what happens next, then maintenance apart (read only). | backup, corefresh, freshness, guard
+pullkit/skipundo.py | 142 | What a skip on Sources cleared, so its Undo can put exactly those rows back (pullkit/grouping.py apply_mapping, undo_mapping). | buildlock
 pullkit/state.py | 108 | Where a pull keeps things, the pull state and the cards it can pass. | frontmatter, inbox_outcomes, local_config, textcache
-pullkit/unmapped_review.py | 68 | Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides in the chat pull; Sources has | 
+pullkit/unmapped_review.py | 68 | Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides on Sources > Updates or in th | 
 atlassian/atl_client.py | 145 | Read-only Jira and Confluence Cloud client: login, API gateway fallback, pacing (MANTIS-IMP-087). Stdlib only. | datafile
 atlassian/atl_compare.py | 278 | Match mirrored Confluence pages to Mantis digests by title and content, and diff the ones that changed (MANTIS-IMP-087). Stdlib only. | extract, frontmatter
 atlassian/atl_confluence.py | 177 | Confluence reads: a folder or page tree, one page as Markdown, its old versions, and a mirror sync (MANTIS-IMP-087). Stdlib only. | 
@@ -182,8 +186,8 @@ app/behaviour-controls.js | 32 | v8 controls behaviour
 app/behaviour-core.js | 75 | behaviour: motion, toasts, delegated clicks, drawers, search
 app/behaviour-group-reorder.js | 30 | v15 behaviour: groups reorder when priorities change, and can be ranked as a whole
 app/behaviour-plan-settle.js | 43 | v14 behaviour: how the plan settles after you tick, add, move or snooze a task
-app/behaviour-questions-growth.js | 67 | v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader
-app/behaviour-tasks-palette.js | 102 | v6 behaviour: add and edit tasks, drag between groups, inbox, command palette, zing
+app/behaviour-questions-growth.js | 68 | v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader
+app/behaviour-tasks-palette.js | 112 | v6 behaviour: add and edit tasks, drag between groups, inbox, command palette, zing
 app/board-drag.js | 118 | board-drag.js: the board's own area, and dragging a whole card to another lane (pointer events, no handle). The board is a fixed-height area
 app/boot.js | 54 | boot.js: the app loader. It fetches the live data, runs the scripts in order, and decides when to say something went wrong. Rule: a failure 
 app/controls-kit.js | 16 | v8 controls kit: themed combobox, date picker, auto-growing text. Replaces every native select, datalist and date input.
@@ -192,43 +196,46 @@ app/feature-capture.js | 69 | feature-capture.js: quick capture from anywhere (I
 app/feature-filters.js | 30 | feature-filters.js: add, edit, test and remove what a pull reads from Jira and Confluence (the Sources tab). Saved through POST api/filters.
 app/feature-focusrank.js | 52 | feature-focusrank.js: the "Focus ranking" card on Today (the shadow trial, tools/focus_rank.py). It shows what the ranking would put first a
 app/feature-growth.js | 49 | feature-growth.js: the Growth tab's actions. The server holds the record (tools/growth.py); this file only asks it to change and redraws. Ad
-app/feature-inbox-items.js | 104 | feature-inbox-items.js: every inbox file gets an outcome you choose (tools/inbox_outcomes.py). Digest (read on the next pull, through its pr
-app/feature-inbox.js | 22 | feature-inbox.js: files go to the inbox for the next pull: Choose a file, or drop one on the box (Sources tab). Saved through POST api/inbox
+app/feature-inbox-items.js | 110 | feature-inbox-items.js: every inbox file gets an outcome you choose (tools/inbox_outcomes.py). Viewing only reads ("list" saves nothing); a 
+app/feature-inbox.js | 24 | feature-inbox.js: files go to the inbox for the full pull in chat: Choose a file, or drop one on the box (Sources tab). Saved through POST a
+app/feature-mapping.js | 131 | feature-mapping.js: "Tickets no card owns" on Sources > Updates. Each Jira item that waits with no card can be mapped to a card or skipped, 
 app/feature-meetings.js | 52 | feature-meetings.js: add, edit and delete a regular meeting (the Meetings tab). Saved through POST api/schedule (tools/schedule.py).
-app/feature-pullpreview.js | 89 | feature-pullpreview.js: the limited in-app pull route on Sources (tools/pullkit/apply.py, no model). "Fetch and preview" reads Jira and Conf
+app/feature-pullpreview.js | 96 | feature-pullpreview.js: the limited in-app pull route on Sources (tools/pullkit/apply.py, no model). "Fetch and preview" reads Jira and Conf
 app/feature-reader.js | 66 | feature.js (2026-11-11): a feature's page, from the mock's screens, filled from static.json (the card, its epic, stories and page).
 app/group-ranking.js | 20 | v15: a group ranks by its most urgent task; the order is recomputed when priorities change, not when tasks are ticked off
 app/groups-refill.js | 26 | v14: groups that refill from "more", expanded groups, and a plain "nothing left" state
-app/live-data.js | 181 | live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE (the live end
+app/live-data.js | 291 | live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE (the live end
 app/motion-delight.js | 19 | motion-delight.js: the tab underline and a few small things. Transform and opacity only; durations come from the motion tokens.
 app/motion-indicators-peek.js | 55 | motion-indicators-peek.js: the tab underline, rows that move to their new place, meeting previews, a drawer that can be pulled away, back to
 app/platform.js | 132 | platform.js: what every feature builds on. A feature never fetches, builds a dialog or binds a click by itself. Api requests that fail with 
 app/save-live.js | 141 | post.js (2026-11-11): after all of the mock's scripts. Saves what you change through the live APIs, and sends People, Library and the theme 
 app/screens-base.js | 70 | Mantis redesign mock v4. Real numbers from data.js; the rest is illustrative where stated in notes.md.
-app/screens-questions-growth.js | 73 | v5 additions and overrides: ranking, stickers, message preview, answering, growth, feature reader
+app/screens-questions-growth.js | 83 | v5 additions and overrides: ranking, stickers, message preview, answering, growth, feature reader
 app/snooze-history.js | 9 | v12: snooze to tomorrow, history with snoozed tasks, week uses all tasks
 app/start.js | 19 | start.js: runs last. Every function exists by now, so the first screen is drawn once, with the final versions. Observers that call functions
+app/status.css | 9 | status.css: rules for the status screens that app.css and work.css do not cover (widgets-today.js: System health's engine section). Colours,
 app/task-status.js | 129 | task-status.js: the owner's own task statuses (New, In progress, Blocked, Done) and the board that groups the plan by them. These are Mantis
-app/tasks-add-edit-inbox.js | 46 | v6: add task, edit task, groups by drag between, inbox
-app/today-features-layout.js | 15 | v11: week back in the right column (whole week, vertical), Features as a ruled list, plainer people lines
+app/tasks-add-edit-inbox.js | 49 | v6: add task, edit task, groups by drag between, inbox
+app/today-features-layout.js | 14 | v11: week back in the right column (whole week, vertical), Features as a ruled list, plainer people lines
 app/tooltips.js | 40 | tooltips.js: a small themed tip for icon-only controls and titled elements, on every page. It appears quickly (instantly when another tip wa
 app/ui.js | 40 | ui.js: the small component library and the layout engine. Load this first. A widget is written once, UI.widget("tab.name", ctx => innerHtml)
 app/week-view.js | 21 | v10: full week view, plain copy, sources on topics
 app/widgets-features.js | 14 | widgets-features.js: the widgets on Features (the list) and on a feature's page, and both screens. layout.json decides where each one sits.
 app/widgets-growth.js | 12 | widgets-growth.js: the widgets on Growth, and the screen. layout.json decides where each one sits.
-app/widgets-meetings-questions.js | 46 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
-app/widgets-sources.js | 22 | widgets-sources.js: the widgets on Sources, and the screen. layout.json decides where each one sits.
-app/widgets-today.js | 97 | widgets-today.js: the widgets on Today and the Tasks screen. Each returns what goes inside its card; layout.json decides where it sits. Toda
+app/widgets-history.js | 53 | widgets-history.js: the knowledge history on Sources > History (review B19). It shows what tools/knowledge_log.py recorded, read from GET ap
+app/widgets-meetings-questions.js | 66 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
+app/widgets-sources.js | 26 | widgets-sources.js: the widgets on Sources, and the screen. layout.json decides where each one sits.
+app/widgets-today.js | 141 | widgets-today.js: the widgets on Today and the Tasks screen. Each returns what goes inside its card; layout.json decides where it sits. Toda
 app/work.css | 199 | work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css. Rules here us
-chrome.css | 197 | chrome.css: the shared surface and control layer of the app and every content page (loaded last). Design 05 (2026-12-02): quiet neutral surf
+chrome.css | 207 | chrome.css: the shared surface and control layer of the app and every content page (loaded last). Design 05 (2026-12-02): quiet neutral surf
 header.css | 116 | header.css: the shared shell of the app and the content pages (tools/site_chrome.py writes the markup). Design 05, 2026-12-02. Wide screens:
-nav.js | 49 | nav.js: shared by the app and the content pages. 1. The navigation can collapse to an icon rail. The choice is remembered in this browser (l
+nav.js | 60 | nav.js: shared by the app and the content pages. 1. The navigation can collapse to an icon rail. The choice is remembered in this browser (l
 pages/css/base.css | 20 | base.css: fonts, keyframes and other at-rules every page needs. Every rule starts with /*@n
 pages/css/changes.css | 41 | changes.css: rules used only by: changes. Every rule starts with /*@n
-pages/css/common.css | 506 | common.css: rules every content page uses. Every rule starts with /*@n
+pages/css/common.css | 497 | common.css: rules every content page uses. Every rule starts with /*@n
 pages/css/document-feature-topic.css | 14 | document-feature-topic.css: rules used only by: document, feature, topic. Every rule starts with /*@n
 pages/css/document-feature.css | 32 | document-feature.css: rules used only by: document, feature. Every rule starts with /*@n
-pages/css/feature-topic.css | 52 | feature-topic.css: rules used only by: feature, topic. Every rule starts with /*@n
+pages/css/feature-topic.css | 65 | feature-topic.css: rules used only by: feature, topic. Every rule starts with /*@n
 pages/css/feature.css | 38 | feature.css: rules used only by: feature. Every rule starts with /*@n
 pages/css/library-people-work.css | 13 | library-people-work.css: rules used only by: library, people, work. Every rule starts with /*@n
 pages/css/library.css | 54 | library.css: rules used only by: library. Every rule starts with /*@n
@@ -247,10 +254,10 @@ pages/js/datepicker.js | 65 | datepicker: the small calendar behind any .dp-btn.
 pages/js/drafts.js | 37 | drafts: Draft a message to whoever can answer.
 pages/js/drawer.js | 111 | drawer: the People and Library side panel.
 pages/js/editor.js | 188 | editor: edit pages, epics and stories; rich text in, Markdown out.
-pages/js/jobs.js | 122 | jobs: buttons that run background jobs.
+pages/js/jobs.js | 99 | jobs: buttons that run background jobs.
 pages/js/library-chips.js | 49 | library-chips: the Library page's view switch (Documents, Diagrams, Decisions), search and independent filters.
 pages/js/menus.js | 26 | menus: details.pop menus close on an outside click or Esc.
-pages/js/palette.js | 96 | palette: search or ask over any page (Ctrl K).
+pages/js/palette.js | 102 | palette: search or ask over any page (Ctrl K).
 pages/js/people-brief.js | 39 | people-brief: the brief and handover links shown under a person, and the viewer that opens one.
 pages/js/people-data.js | 8 | people-data: what the drawer and the palette take from the people modules, in one place.
 pages/js/people-follow.js | 48 | people-follow: follow-up rows with one Actions menu, and the People page's open counts.

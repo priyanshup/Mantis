@@ -157,8 +157,8 @@ saved session adds a dated section and keeps no transcript). Both keep earlier s
 
 Backups. Each day the authoritative set is copied to `%LOCALAPPDATA%/Mantis/backups`, outside OneDrive (the last 14 days,
 plus one copy a week for 8 weeks): tasks, the growth record, settings, knowledge, digests, the archive, outputs, the evaluation
-cases, the inbox, the pull state (`mirror/state.json` with its waiting list, `inventory.json` and the two mirror indexes), the
-review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `ARCHITECTURE_DECISIONS.md`,
+cases, the inbox, the pull state (`mirror/state.json` with its waiting list, `inventory.json`, the two mirror indexes and `skip-undo.json`,
+the record of what each skip on Sources cleared), the review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `ARCHITECTURE_DECISIONS.md`,
 `CLAUDE.local.md`). Left out: the credentials file (`.env`); temporary, lock, `.bak` and `.before-restore` files; browser
 profile folders and files over 25 MB under `docs/project`; the other generated map files (rebuilt); and the rest of the
 Atlassian mirror (fetched again). The waiting list, both mirror indexes and the filters' checkpoints are read while the copy
@@ -167,8 +167,10 @@ get the locks in 30 seconds is skipped and the last good one stays. Not every wr
 (written by the reconcile) and configuration saves other than the checkpoints (a mapping, a skip, a filter change) can land at
 any moment, so the copy holds whichever whole version was on disk, and such a save can still overwrite a checkpoint. Knowledge
 files are read after that moment, which makes it likely, not certain, that a copy holds the digest of any change it no longer
-lists as waiting. Restoring `mirror/state.json` puts back the waiting list, the indexes, the inventory and the checkpoints
-from one copy. Changes made after that copy come back only through later fetches that succeed: they need working access to
+lists as waiting. Restoring `mirror/state.json` puts back the waiting list, the indexes, the inventory, the skip record and the
+checkpoints from one copy. The skip list itself is not rolled back: a skip taken back after the copy gets its rows back on the
+restored list, and a skip made after the copy finds its rows waiting as they were then, with no record, so its Undo puts no
+rows back. Either way such a row must be shown again by a packet before anything clears it. Changes made after that copy come back only through later fetches that succeed: they need working access to
 Jira and Confluence, the same scope and filters, and items still readable by the API user. A change that was digested after
 the copy can be queued again; one that the source no longer shows is not recovered. Sources are not in the zip; a second, hash-named copy of each is in the vault
 (`%LOCALAPPDATA%/Mantis/vault`). Each daily run adds new sources to it but compares only path and size, so a source edited
