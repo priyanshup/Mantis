@@ -98,6 +98,7 @@ def mark(slug, doc, reason=""):
     _backup()
     _write_ids(c["path"], entries)
     print(f"Marked {doc} reviewed on {c['slug']} (no change needed)" + (f": {reason.strip()}" if reason.strip() else "") + ". It stops counting as new until its content changes.")
+    return c["path"]
 
 
 def unmark(slug, doc):
@@ -110,6 +111,7 @@ def unmark(slug, doc):
     _backup()
     _write_ids(c["path"], entries)
     print(f"Unmarked {doc} on {c['slug']}: it counts as new again.")
+    return c["path"]
 
 
 def listing(slug=None):
@@ -123,12 +125,30 @@ def listing(slug=None):
             print(f"  {label}: {', '.join(ids) if ids else '-'}")
 
 
+def _history(route, action, path, slug, doc, outcome="ok", why=""):
+    """Log the front-matter write after it is made (the reason the owner typed is not copied: it may quote the source)."""
+    import knowledge_log
+    rel = Path(path).resolve().relative_to(cards.ROOT.resolve()).as_posix() if path and Path(path).resolve().is_relative_to(cards.ROOT.resolve()) else (Path(path).name if path else "")
+    return knowledge_log.record(route, action, [rel] if rel else [], detail=f"{doc} on card {slug}" + (f" ({why})" if why else ""), outcome=outcome)
+
+
+def _run(route, action, fn, slug, doc, *args):
+    try:
+        path = fn(slug, doc, *args)
+    except OSError as e:   # the write itself failed: logged as failed (nothing is half-written: _write_ids replaces the file whole)
+        if not _history(route, action, None, slug, doc, "failed", type(e).__name__):
+            print(f"This failure is not recorded in the history either.")
+        raise
+    if not _history(route, action, path, slug, doc):
+        print("Marked, but not recorded in the history." if route.endswith(".mark") else "Unmarked, but not recorded in the history.")
+
+
 def main(a):
     if a[:1] == ["mark"] and len(a) >= 3:
         reason = a[a.index("--reason") + 1] if "--reason" in a and a.index("--reason") + 1 < len(a) else ""
-        mark(a[1], a[2], reason)
+        _run("cardreview.mark", "marked a source reviewed, no change needed", mark, a[1], a[2], reason)
     elif a[:1] == ["unmark"] and len(a) == 3:
-        unmark(a[1], a[2])
+        _run("cardreview.unmark", "unmarked a reviewed source", unmark, a[1], a[2])
     elif a[:1] == ["list"] and len(a) <= 2:
         listing(a[1] if len(a) == 2 else None)
     else:

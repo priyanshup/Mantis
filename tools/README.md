@@ -156,6 +156,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `history.py` | History on request: earlier versions of a document, read from the archive, for questions that explicitly ask about the past. | standard library |
 | `inputscheck.py` | Does the incremental build know every file it reads? (IMP-111 step 7) | standard library |
 | `jobguard.py` | Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). | standard library |
+| `knowledge_log.py` | Append-only history of knowledge changes made through Mantis's own write routes (review B19). | standard library |
 | `learn.py` | Learning from what you tell Mantis: it is filed where it belongs, only after you approve. | standard library |
 | `meetingnotes.py` | Recurring-meeting notes without a full source and digest each time (IMP-105). | standard library |
 | `noconsole.py` | No console windows from background work (Windows). | standard library |

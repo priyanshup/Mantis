@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import entry
+import knowledge_log
 
 GAP = "MANTIS-GAP-001"
 CFL = "MANTIS-CFL-001"
@@ -37,6 +38,9 @@ class Gate(unittest.TestCase):
             p = mock.patch.object(entry, name, value)
             p.start()
             self.addCleanup(p.stop)
+        p = mock.patch.object(knowledge_log, "LOG", Path(self.tmp.name) / "log" / "knowledge-history.jsonl")   # the history goes to the temp folder
+        p.start()
+        self.addCleanup(p.stop)
         p = mock.patch.dict(os.environ, {}, clear=False)
         p.start()
         self.addCleanup(p.stop)

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+import knowledge_log
 import pulldraft
 from atlassian import atl_store, atl_updates
 from pullkit import apply, appview
@@ -23,6 +24,8 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.M = Path(self.tmp.name)
+        self.logdir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.logdir.cleanup)
         for rel, text in (("02_digests/" + DOC + ".md", DIGEST), ("knowledge/features/widgets.md", CARD), (f"mirror/packets/{DAY}-widgets.md", PACKET)):
             p = self.M / rel
             p.parent.mkdir(parents=True, exist_ok=True)
@@ -32,7 +35,8 @@ class Base(unittest.TestCase):
         for patch in (mock.patch.object(apply, "M", self.M), mock.patch.object(appview, "M", self.M),
                       mock.patch.object(apply, "MARK", lambda ids, expect=None: self.marked.append(list(ids)) or self.expects.append(expect) or list(ids)),
                       mock.patch.object(apply, "_state", lambda: self.state), mock.patch.object(appview, "_state", lambda: self.state),
-                      mock.patch.object(appview, "_restore_marks", lambda marks: self.restored.append(marks)), mock.patch("backup.make", lambda *a, **k: None)):
+                      mock.patch.object(appview, "_restore_marks", lambda marks: self.restored.append(marks)), mock.patch("backup.make", lambda *a, **k: None),
+                      mock.patch.object(knowledge_log, "LOG", Path(self.logdir.name) / "knowledge-history.jsonl")):   # the history goes to its own temp folder
             patch.start()
             self.addCleanup(patch.stop)
         self.restored = []

@@ -47,6 +47,15 @@ KINDS = {  # kind: (ID prefix, digits, folder)
 STATUS_RE = re.compile(r"(?m)^- \*\*Status:\*\*.*(?:\n {2,}\S.*)*")
 
 
+WRITTEN = []   # entry files written in this run, in order, for the knowledge history (main logs them once the command ends)
+
+
+def _put(p, text):
+    p.write_text(text, encoding="utf-8")
+    if p not in WRITTEN:
+        WRITTEN.append(p)
+
+
 def folder(kind):
     return REG / KINDS[kind][2]
 
@@ -144,7 +153,7 @@ def cmd_add(kind, src, still_new=False):
             sys.exit(f"Already in the register, nothing written: {clash}")
         folder(kind).mkdir(parents=True, exist_ok=True)
         for rid, body in new:
-            path_of(rid).write_text(body, encoding="utf-8")
+            _put(path_of(rid), body)
 
     locked(write)
     print(f"Added to registers/{KINDS[kind][2]}/: {', '.join(ids)}")
@@ -194,7 +203,7 @@ def cmd_status(rid, new_status, approval=""):
         if not m:
             sys.exit(f"{rid} has no '- **Status:**' line.")
         print(f"{rid} was: {' '.join(m.group(0).split())}")
-        p.write_text(text[:m.start()] + f"- **Status:** {new_status}" + text[m.end():], encoding="utf-8")
+        _put(p, text[:m.start()] + f"- **Status:** {new_status}" + text[m.end():])
         print(f"{rid} now: {new_status}")
 
     locked(change)
@@ -258,7 +267,7 @@ def set_priority(rid, level, why=""):
         m = re.search(r"(?m)^- \*\*Topic:\*\*.*\n(?: {2,}\S.*\n)*", text)
         at = m.end() if m else text.find("\n", text.find("### ")) + 1
         text = text[:at] + ("" if text[at - 1:at] == "\n" else "\n") + line + text[at:]
-    p.write_text(text, encoding="utf-8")
+    _put(p, text)
     print(f"{rid}: priority {level.lower() if level == 'None' else level}")
 
 
@@ -266,7 +275,7 @@ def cmd_note(rid, label, text):
     def append():
         p, body = read(rid)
         line = f"- **{label} ({time.strftime('%Y-%m-%d')}):** {' '.join(text.split())}"
-        p.write_text(body.rstrip("\n") + "\n" + line + "\n", encoding="utf-8")
+        _put(p, body.rstrip("\n") + "\n" + line + "\n")
         print(f"{rid}: added {label}")
 
     locked(append)
@@ -336,7 +345,7 @@ def cmd_apply(src, dry=False, approval=""):
                 if not m:
                     sys.exit(f"{rid} has no '- **Status:**' line; stopped after the changes before it.")
                 body = body[:m.start()] + f"- **Status:** {b}" + body[m.end():]
-            p.write_text(body, encoding="utf-8")
+            _put(p, body)
             if op == "priority":   # reuses the single-entry logic, already under this lock
                 set_priority(rid, a, b)
 
@@ -385,7 +394,54 @@ def check():
     return problems
 
 
+LOGGED = {"add": "added entries", "status": "changed the status", "close": "closed an open question", "reopen": "reopened an open question",
+          "priority": "set the priority", "note": "added a note", "apply": "applied a batch of notes, statuses and priorities"}
+
+
+def _history(cmd, a, approval, failed=None):
+    """Log what this command wrote, after it ends. A refusal writes nothing and is not logged; a command that stopped after writing some
+    entries logs them as partial. Returns False only when something was written and the history could not record it."""
+    if cmd not in LOGGED or not WRITTEN and failed is None:
+        return True
+    if not WRITTEN and isinstance(failed, SystemExit):
+        return True
+    import knowledge_log
+    ids = [p.stem for p in WRITTEN]
+    outcome = "ok" if failed is None else ("partial" if WRITTEN else "failed")
+    detail = ", ".join(ids[:6]) + (f" and {len(ids) - 6} more" if len(ids) > 6 else "")
+    if cmd == "priority" and len(a) > 2:
+        detail += f": {a[2].lower()}"
+    if failed is not None:
+        detail += f" (stopped: {type(failed).__name__})"
+    rel = [(p.resolve().relative_to(ROOT.resolve()).as_posix() if p.resolve().is_relative_to(ROOT.resolve()) else p.name) for p in WRITTEN]
+    return knowledge_log.record(f"entry.{cmd}", LOGGED[cmd], rel, approval=" ".join(approval.split()) or None, detail=detail, outcome=outcome)
+
+
 def main(a):
+    del WRITTEN[:]
+    cmd = a[0] if a else ""
+    approval = ""
+    if "--owner-approved" in a:
+        i = a.index("--owner-approved")
+        approval = a[i + 1] if i + 1 < len(a) else ""
+    if cmd == "apply" and "--dry-run" in a:
+        cmd = "apply --dry-run"
+    try:
+        _main(a)
+    except BaseException as e:
+        if not _history(cmd, a, approval, failed=e):
+            print(f"Some of this was {knowledge_log_note()}.")
+        raise
+    if not _history(cmd, a, approval):
+        print(f"Changes {knowledge_log_note()}.")
+
+
+def knowledge_log_note():
+    import knowledge_log
+    return knowledge_log.NOT_RECORDED
+
+
+def _main(a):
     if a[:2] == ["apply", "--help-format"]:
         sys.exit(APPLY_HELP)
     if not a or a[0] in ("-h", "--help"):

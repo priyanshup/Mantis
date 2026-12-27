@@ -112,9 +112,21 @@ def apply(src, dry=False):
     if dry:
         print(f"Dry run: {changed} change(s), {len(done) - changed} already recorded. Nothing written.")
         return
+    ok = True
     if changed:
-        FILE.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Applied {changed} change(s) to the entity register; {len(done) - changed} already recorded.")
+        import knowledge_log
+        try:
+            FILE.write_text("\n".join(lines), encoding="utf-8")
+        except OSError as e:
+            knowledge_log.record("entities.apply", "change the entity register", [_rel(FILE)], detail=f"{changed} change(s): stopped with {type(e).__name__}", outcome="failed")
+            raise
+        ok = knowledge_log.record("entities.apply", "changed the entity register", [_rel(FILE)], detail=f"{changed} change(s), {len(done) - changed} already recorded")
+    print(f"Applied {changed} change(s) to the entity register; {len(done) - changed} already recorded." + ("" if ok else " Written, but not recorded in the history."))
+
+
+def _rel(p):
+    root = Path(__file__).resolve().parent.parent
+    return p.resolve().relative_to(root).as_posix() if p.resolve().is_relative_to(root) else p.name
 
 
 if __name__ == "__main__":

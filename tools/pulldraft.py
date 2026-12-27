@@ -14,6 +14,7 @@ questions, the card's own claims and the headline.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re, shutil
+import knowledge_log
 from datetime import date as _date
 from pathlib import Path
 
@@ -22,6 +23,7 @@ M = ROOT / "mantis"
 MARK = "<!-- GENERATED"
 BULLET_MAX = 260
 ITEM_BULLETS = 4
+WRITTEN = []   # the files apply() and cardnote() wrote in this run, for the knowledge history (main logs them)
 
 
 def clean(text):
@@ -187,9 +189,11 @@ def apply(card, day, mantis=M):
     except ValueError as e:
         raise ValueError(f"{doc}: {e}") from None
     p.write_bytes(out)
+    WRITTEN.append(p)
     dest = mantis / "01_sources" / doc
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copy(pp, dest / f"{day}.md")
+    WRITTEN.append(dest / f"{day}.md")
     return doc
 
 
@@ -243,6 +247,7 @@ def cardnote(card, day, doc, mantis=M):
     if not cp:
         raise ValueError(f"no card '{card}'")
     cp.write_bytes(card_after(cp.read_bytes(), (mantis / "02_digests" / f"{doc}.md").read_bytes(), day, doc, cp.name))
+    WRITTEN.append(cp)
     return cp
 
 
@@ -262,16 +267,55 @@ def main(argv):
         from pullkit.state import state
         s = state()
         approval.require(f"pulldraft.py {cmd}", s["run"].get("started"), rows=approval.waiting(s))
+        ref = _approval_ref(approval, s)
         if cmd in ("apply", "all"):
-            doc = apply(card, day)
-            print(f"{doc}: section {day}, Summary and Change Log written; packet copied to 01_sources/{doc}/{day}.md")
+            del WRITTEN[:]
+            try:
+                doc = apply(card, day)
+            except (ValueError, OSError) as e:
+                _log_failed("pulldraft.apply", "wrote digest section", card, day, ref, e)
+                raise
+            ok = _log("pulldraft.apply", "wrote digest section, Summary and Change Log; copied the packet", card, day, ref, doc)
+            print(f"{doc}: section {day}, Summary and Change Log written; packet copied to 01_sources/{doc}/{day}.md" + knowledge_log.suffix(ok))
         if cmd in ("cardnote", "all"):
             doc = doc or pull_digest(packet_path(card, day).read_text(encoding="utf-8"))
-            print(f"{cardnote(card, day, doc).name}: 'Changes of {month_name(day)}' written from {doc}")
+            del WRITTEN[:]
+            try:
+                cp = cardnote(card, day, doc)
+            except (ValueError, OSError) as e:
+                _log_failed("pulldraft.cardnote", "wrote card paragraph", card, day, ref, e)
+                raise
+            ok = _log("pulldraft.cardnote", f"wrote 'Changes of {month_name(day)}' on the card", card, day, ref, doc)
+            print(f"{cp.name}: 'Changes of {month_name(day)}' written from {doc}" + knowledge_log.suffix(ok))
     except (ValueError, OSError) as e:
         print(e)
         return 1
     return 0
+
+
+def _approval_ref(approval, s):
+    """The recorded approval's time, when the pull job is paused and one covers this pull; None otherwise (no gate, no reference)."""
+    try:
+        if not approval.paused():
+            return None
+        a = approval.current(s["run"].get("started"))
+        return f"chat approval recorded {a['at']}" if a and a.get("at") else None
+    except Exception:   # an unreadable approval only leaves the history entry without a reference; it never claims one
+        return None
+
+
+def _log(route, action, card, day, ref, doc=""):
+    return knowledge_log.record(route, action, list(WRITTEN), approval=ref, detail=f"card {card}, pull of {day}" + (f", digest {doc}" if doc else ""))
+
+
+def _log_failed(route, action, card, day, ref, e):
+    """A refusal (ValueError before anything is written) is not a change and is not logged; a write that stopped part way is."""
+    if not WRITTEN and isinstance(e, ValueError):
+        return
+    outcome = "partial" if WRITTEN else "failed"
+    ok = knowledge_log.record(route, action, list(WRITTEN), approval=ref, detail=f"card {card}, pull of {day}: stopped with {type(e).__name__}", outcome=outcome)
+    if not ok:
+        print(f"This {outcome} write is not recorded in the history either.")
 
 
 if __name__ == "__main__":

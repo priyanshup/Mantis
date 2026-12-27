@@ -4,6 +4,7 @@ import contextlib, io, json, os, threading, time
 from datetime import datetime
 
 from atlassian import atl_updates
+import knowledge_log
 from pullkit import apply as core
 from pullkit.apply import LOCK_STALE_S, M, _FETCH, _check_card, _load, _seal, _state, _t, _write, sha
 
@@ -17,19 +18,31 @@ def undo(pid, slugs=None):
     for slug, a in list(p["applied"].items()):
         if (slugs and slug not in slugs) or a.get("state") not in ("applied", "written_not_marked"):
             continue
-        c, kept = p["cards"][slug], []
-        for i in reversed(range(len(c["writes"]))):
-            w, path = c["writes"][i], M / c["writes"][i]["path"]
-            if not path.exists() or sha(path.read_bytes()) != w["after_sha"]:
-                kept.append(w["path"])
-                continue
-            before = _t("pull-undo") / pid / slug / f"{i}.before"
-            path.write_bytes(before.read_bytes()) if before.exists() else path.unlink()
-        if not kept:
-            _restore_marks(a.get("marks") or {})
+        c, kept, put = p["cards"][slug], [], []
+        try:
+            for i in reversed(range(len(c["writes"]))):
+                w, path = c["writes"][i], M / c["writes"][i]["path"]
+                if not path.exists() or sha(path.read_bytes()) != w["after_sha"]:
+                    kept.append(w["path"])
+                    continue
+                before = _t("pull-undo") / pid / slug / f"{i}.before"
+                path.write_bytes(before.read_bytes()) if before.exists() else path.unlink()
+                put.append(w["path"])
+            if not kept:
+                _restore_marks(a.get("marks") or {})
+        except Exception as e:   # stopped part way: what was put back is logged, then the error goes to the site as before
+            knowledge_log.record("site.undo", "undo stopped with an error", [f"mantis/{x}" for x in put], approval=f"proposal {pid}",
+                                 detail=f"card {slug}: {type(e).__name__}", outcome="partial" if put else "failed")
+            raise
         out[slug] = {"state": "undone" if not kept else "undo_partial",
                      "detail": "Put back." if not kept else f"Left as they are, edited since: {', '.join(kept)}. The items stay marked digested."}
-        p["applied"][slug] = {**a, **out[slug]}
+        ok = True if kept and not put else knowledge_log.record("site.undo", "undid the apply and restored the digested marks" if not kept else "undid the apply for the files still as written",
+                                  [f"mantis/{x}" for x in put], approval=f"proposal {pid}", detail=f"card {slug}" + (f", {len(kept)} file(s) left as edited" if kept else ""),
+                                  outcome="ok" if not kept else "partial")
+        out[slug]["history"] = bool(ok)
+        if not ok:
+            out[slug]["detail"] += " Written, but not recorded in the history."
+        p["applied"][slug] = {**a, **{k: v for k, v in out[slug].items() if k != "history"}}
     _write(_t("pull-proposal.json"), json.dumps(p, indent=1, ensure_ascii=False).encode("utf-8"))
     return out
 

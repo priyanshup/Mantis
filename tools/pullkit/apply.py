@@ -19,6 +19,7 @@ from pathlib import Path
 
 from atlassian import atl_updates
 import pulldraft
+from pullkit.applylog import record as _history
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 M = ROOT / "mantis"
@@ -257,6 +258,8 @@ def apply_proposal(pid, slugs):
                 raise ValueError(f"The backup could not be made ({e}). Nothing was written.") from None
             for slug in todo:   # the items as they were when the card was checked: a change merged in during the backup or the writes is not cleared
                 results[slug] = _write_card(p, slug, _t("pull-undo") / pid, _expect(state, p["cards"][slug]["ids"]))
+        for slug, r in results.items():
+            _history(p, pid, slug, r)
         recorded = False
         for slug, r in results.items():
             if r["state"] not in ("already_applied", "refused"):

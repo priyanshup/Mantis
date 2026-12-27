@@ -187,9 +187,15 @@ def main(argv):
             print(e)
             return 2
         except (ValueError, OSError) as e:
+            if isinstance(e, OSError):   # a write may have stopped part way: say so in the history (a ValueError is refused before anything is written)
+                import knowledge_log
+                knowledge_log.record("meetingnotes.add", "save a meeting session", [], detail=f"stopped with {type(e).__name__}", outcome="failed")
             print(f"Nothing saved: {e}")
             return 1
-        print(f"{'Created' if res['created'] else 'Updated'} the rolling digest {res['doc']} ({res['lines']} line(s) for this session).")
+        import knowledge_log
+        ok = knowledge_log.record("meetingnotes.add", ("created" if res["created"] else "updated") + " a rolling meeting digest",
+                                  [f"mantis/02_digests/{res['doc']}.md", f"mantis/01_sources/{res['doc']}/pointers.md"], detail=f"{res['doc']}, {res['lines']} line(s) for one session")
+        print(f"{'Created' if res['created'] else 'Updated'} the rolling digest {res['doc']} ({res['lines']} line(s) for this session)." + knowledge_log.suffix(ok))
         print(f"Cite its durable facts on the card as: {res['citation']}")
         if res["card_points"]:
             print("Open points for the card (under \"Open points for grooming\", not the gap register):")
