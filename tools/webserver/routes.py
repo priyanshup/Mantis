@@ -48,8 +48,43 @@ def focus_rank_act(b):   # {"action": "correct", "task", "kind", "note"} or {"ac
     raise ValueError("unknown action")
 
 
-def mapping(b):   # {"root": "<Jira key>", "card": "<slug>" or "skip"}
-    return 200, {"items": pull.map_ticket(str(b.get("root", "")), str(b.get("card", "")))}
+MAPPING_FILES = ["mantis/config/atlassian.json"]
+
+
+def _record_mapping(route, action, detail, files, outcome="ok"):
+    """The shared knowledge history (tools/knowledge_log.py). False when it could not be written: the answer then says so."""
+    try:
+        import knowledge_log
+        return bool(knowledge_log.record(route, action, files=files, approval=None, detail=detail, outcome=outcome))
+    except Exception:   # the contract says record never raises; a broken import must not turn a made change into an error
+        return False
+
+
+def mapping(b):   # {"root": "<Jira key>", "card": "<slug>" or "skip", "undo": true?}: the owner's map, skip or undo from Sources (pullkit/grouping.py)
+    from pullkit import grouping
+    if not isinstance(b, dict):
+        raise ValueError("Send the Jira item and the card. Nothing was changed.")
+    root, card = str(b.get("root", "")), str(b.get("card", ""))
+    if b.get("undo") is True:
+        out = grouping.undo_mapping(root, card)
+        route, action = "mapping.undo", "took back a skip" if out["card"] == "skip" else "took back a mapping"
+        detail = f"{out['root']} no longer " + ("skipped" if out["card"] == "skip" else f"mapped to {out['card']}")
+        if out["card"] == "skip":
+            detail += f": {len(out['restored'])} row(s) put back, {len(out['kept_newer'])} left as newer" + ("" if out.get("had_record") else " (no record of the skip)")
+        files = MAPPING_FILES + (["mantis/mirror/state.json"] if out.get("restored") else [])
+    else:
+        out = grouping.apply_mapping(root, card)
+        skip = out["action"] == "skip"
+        route, action = ("mapping.skip", "skipped a Jira item") if skip else ("mapping.map", "mapped a Jira item to a card")
+        detail = f"{out['root']} skipped: {len(out['cleared'])} row(s) cleared, {len(out['kept'])} kept waiting" if skip else f"{out['root']} to {out['card']}"
+        files = MAPPING_FILES + (["mantis/mirror/state.json"] if out["cleared"] else [])
+        if not out["changed"] and not out["cleared"]:   # already skipped and nothing newly cleared: nothing was written, so nothing to record
+            files = []
+    out["logged"] = _record_mapping(route, action, detail, files, "partial" if out.get("note") else "ok") if files else None
+    if out["logged"] is False:
+        out["log_note"] = "The change was made but is not recorded in the history (the history could not be written)."
+    _log(f"Mapping: {detail}" + ("" if out["logged"] is not False else " (not in the history)"))
+    return 200, out
 
 
 def inbox(b):   # a note, transcript or file dropped on the site: {"name", "text" or base64 "data", "meeting"}

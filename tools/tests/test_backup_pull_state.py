@@ -235,5 +235,143 @@ class RestoringTheSet(PullStateCase):
         self.assertEqual(set(atl_store.load_index("jira")), {"CUD-0"})
 
 
+class SkipRecord(PullStateCase):
+    """mirror/skip-undo.json (pullkit/skipundo.py) is copied with the waiting list it belongs to and comes back with it."""
+    def write_record(self, rows):
+        from pullkit import skipundo
+        skipundo._update(lambda d: d.update({"CUD-0": {"complete": True, "rows": rows, "added_to_run": [], "at": "2026-12-24T10:00:00+05:30"}}))
+        return self.mirror / "skip-undo.json"
+
+    def test_the_copy_holds_the_record_and_a_restore_brings_it_back_with_the_list(self):
+        cfg = json.loads(self.cfg.read_text(encoding="utf-8")); cfg["jira_skip"] = ["CUD-0"]; self.cfg.write_text(json.dumps(cfg), encoding="utf-8")   # still skipped
+        rec = self.write_record({"CUD-0": {"updated": "2026-12-24T10:00"}})
+        saved = rec.read_bytes()
+        backup.make("2026-12-24")
+        with zipfile.ZipFile(next(self.dir.glob("*.zip"))) as z:
+            self.assertEqual(z.read("mantis/mirror/skip-undo.json"), saved)
+        self.write_record({"CUD-9": {"updated": "later"}})
+        _, done = backup.restore_pull_state()
+        self.assertIn("mirror/skip-undo.json", done)
+        self.assertEqual(rec.read_bytes(), saved)
+        self.assertTrue(rec.with_name("skip-undo.json.before-restore").exists(), "the record it replaced is kept beside it")
+
+    def test_a_copy_made_without_a_record_sets_the_live_one_aside(self):
+        backup.make("2026-12-24")
+        rec = self.write_record({"CUD-9": {"updated": "later"}})
+        _, done = backup.restore_pull_state()
+        self.assertIn("mirror/skip-undo.json (set aside)", done)
+        self.assertFalse(rec.exists())
+        self.assertTrue(rec.with_name("skip-undo.json.before-restore").exists())
+
+    def test_a_skip_record_write_waits_while_the_copy_reads(self):
+        import buildlock
+        from pullkit import skipundo
+        self.write_record({})
+        with backup._PullLocks():
+            t = threading.Thread(target=self.write_record, args=({"CUD-1": {}},)); t.start(); t.join(0.5)
+            self.assertTrue(t.is_alive(), "the record is not written while the copy holds the locks")
+        t.join(10)
+        self.assertIn("CUD-1", json.loads((self.mirror / "skip-undo.json").read_text(encoding="utf-8"))["CUD-0"]["rows"])
+
+
+class SkipHelpers(PullStateCase):
+    """A skip on Sources and its Undo, as their files show them (helpers only, no tests)."""
+    def skip_now(self, key="CUD-0"):
+        """What a skip on Sources leaves: the item on the skip list, its row cleared, the row kept in the record."""
+        from pullkit import skipundo
+        s = atl_updates.load_state(); row = s["pending"]["jira"].pop(key); atl_updates.save_state(s)
+        cfg = json.loads(self.cfg.read_text(encoding="utf-8")); cfg.setdefault("jira_skip", []).append(key); self.cfg.write_text(json.dumps(cfg), encoding="utf-8")
+        skipundo._update(lambda d: d.update({key: {"complete": True, "rows": {key: row}, "added_to_run": [], "at": "t"}}))
+        return row
+
+    def take_back(self, key="CUD-0"):
+        from pullkit import skipundo
+        out = skipundo.restore(key, atl_updates.load_state)
+        cfg = json.loads(self.cfg.read_text(encoding="utf-8")); cfg["jira_skip"].remove(key); self.cfg.write_text(json.dumps(cfg), encoding="utf-8")
+        skipundo.forget(key)
+        return out
+
+    def skip_list(self):
+        return json.loads(self.cfg.read_text(encoding="utf-8")).get("jira_skip", [])
+
+    def record(self):
+        p = self.mirror / "skip-undo.json"
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+class SkipListKept(SkipHelpers):
+    """A restore keeps the live skip list (config/atlassian.json beyond the checkpoints). The restored waiting list and skip record must agree
+    with it (backup._match_skip_list)."""
+    def test_a_skip_taken_back_after_the_copy_gets_its_rows_back_on_the_restored_list(self):
+        row = self.skip_now()
+        backup.make("2026-12-24")            # the copy: CUD-0 skipped, its row cleared, the record holds it
+        self.take_back()                     # later, the owner undoes the skip: the row waits again, the skip list is empty
+        _, done = backup.restore_pull_state()
+        self.assertEqual(self.skip_list(), [], "the live skip list is kept")
+        self.assertEqual(atl_updates.load_state()["pending"]["jira"].get("CUD-0"), row, "the row waits, as the kept skip list says it should")
+        self.assertEqual(self.record(), {}, "no record is left for an item that is not skipped")
+        self.assertTrue(any("skips taken back since the copy (CUD-0)" in x for x in done), done)
+
+    def test_a_skip_still_in_force_keeps_its_row_cleared_and_its_record(self):
+        row = self.skip_now()
+        backup.make("2026-12-24")
+        backup.restore_pull_state()
+        self.assertEqual(self.skip_list(), ["CUD-0"])
+        self.assertNotIn("CUD-0", atl_updates.load_state()["pending"]["jira"])
+        self.assertEqual(self.record()["CUD-0"]["rows"], {"CUD-0": row}, "its Undo can still put the row back")
+
+    def test_a_skip_made_after_the_copy_leaves_its_rows_waiting_and_its_undo_says_there_is_no_record(self):
+        from pullkit import skipundo
+        backup.make("2026-12-24")            # the copy: CUD-0 waiting, no skip
+        row = self.skip_now()                # skipped after the copy
+        backup.restore_pull_state()
+        self.assertEqual(self.skip_list(), ["CUD-0"], "the live skip list is kept")
+        self.assertEqual(atl_updates.load_state()["pending"]["jira"].get("CUD-0"), row, "the row is back as it waited in the copy")
+        self.assertIsNone(self.record(), "the live record does not match the restored list, so it is set aside")
+        self.assertFalse(skipundo.restore("CUD-0", atl_updates.load_state)["had_record"])
+
+
+class RestoredRowsStayReviewable(SkipHelpers):
+    """Regression (2026-12-24): a row the copy held waiting, under an item skipped after the copy, came back still marked as shown by a packet
+    from before the copy, so `pull.py skip` cleared it at once without the owner seeing it again. Now it must be shown again first."""
+    def mark_shown(self, key="CUD-0"):
+        s = atl_updates.load_state(); s.setdefault("run", {}).setdefault("shown", {})[key] = atl_updates.row_sig(s["pending"]["jira"][key]); atl_updates.save_state(s)
+
+    def clear_as_pull_skip(self, key="CUD-0"):
+        from pullkit import state as pstate
+        with mock.patch("builtins.print"):
+            pstate.cmd_skip([key])
+        return key in atl_updates.load_state()["pending"]["jira"]
+
+    def test_a_row_skipped_after_the_copy_must_be_shown_again_before_it_is_cleared(self):
+        self.mark_shown()                    # a packet showed CUD-0 before the copy
+        backup.make("2026-12-24")
+        self.skip_now()                      # skipped after the copy
+        backup.restore_pull_state()
+        s = atl_updates.load_state()
+        self.assertIn("CUD-0", s["pending"]["jira"], "the row is back, not suppressed")
+        self.assertNotIn("CUD-0", s["run"].get("shown", {}), "its mark from before the copy is dropped")
+        self.assertTrue(self.clear_as_pull_skip(), "pull.py skip keeps it waiting until a packet shows it again")
+        self.mark_shown()                    # the next pull's packet shows it
+        self.assertFalse(self.clear_as_pull_skip(), "once shown again, the owner's skip clears it")
+
+    def test_rows_put_back_for_a_skip_taken_back_since_the_copy_must_be_shown_again(self):
+        self.mark_shown()
+        self.skip_now()
+        backup.make("2026-12-24")            # the copy: skipped and cleared, its shown mark still in the run
+        self.take_back()
+        backup.restore_pull_state()
+        s = atl_updates.load_state()
+        self.assertIn("CUD-0", s["pending"]["jira"])
+        self.assertNotIn("CUD-0", s["run"].get("shown", {}))
+        self.assertTrue(self.clear_as_pull_skip())
+
+    def test_a_row_under_no_skip_keeps_its_shown_mark(self):
+        self.step(1); self.mark_shown("CUD-1")
+        backup.make("2026-12-24")
+        backup.restore_pull_state()
+        self.assertIn("CUD-1", atl_updates.load_state()["run"]["shown"], "a restore mid-pull does not make unrelated rows be shown again")
+
+
 if __name__ == "__main__":
     unittest.main()

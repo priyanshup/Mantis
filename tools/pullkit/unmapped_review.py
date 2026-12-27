@@ -1,4 +1,4 @@
-"""Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides in the chat pull; Sources has no control for it).
+"""Read-only review of the tickets no card owns, in manageable groups. It maps nothing and skips nothing (the owner decides on Sources > Updates or in the chat pull).
 
     python tools/pull.py unmapped                  the Jira items waiting, GROUP_SIZE per page, each with its ticket count, status mix and the closest cards (words only)
     python tools/pull.py unmapped --page 2         the next page of items

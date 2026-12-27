@@ -27,11 +27,13 @@ class Case(unittest.TestCase):
         self.conf = {"card_jira": {"pricing": {"feature": None, "items": ["CUD-1"]}}}
         self.saved = []
         self.skipped = []
-        for target, value in (("load_index", lambda kind: INDEX),):
+        self.tmp_lock = tempfile.TemporaryDirectory()   # the mapping's lock file goes here, not into the mirror
+        self.addCleanup(self.tmp_lock.cleanup)
+        for target, value in (("load_index", lambda kind: INDEX), ("MIRROR", Path(self.tmp_lock.name))):
             p = mock.patch.object(grouping.atl_store, target, value)
             p.start()
             self.addCleanup(p.stop)
-        for target, value in (("load_config", lambda: self.conf), ("save_config", lambda c: self.saved.append(c))):
+        for target, value in (("load_config", lambda: self.saved[-1] if self.saved else self.conf), ("save_config", lambda c: self.saved.append(c))):
             p = mock.patch.object(grouping.atl_client, target, value)
             p.start()
             self.addCleanup(p.stop)
@@ -106,7 +108,7 @@ class Unmapped(Case):
     def setUp(self):
         super().setUp()
         self.conf = {}
-        for target, value in (("state", lambda: pending(["CUD-3", "CUD-9", "CUD-2"])), ("cards", lambda: CARDS), ("cmd_skip", lambda keys: self.skipped.extend(keys))):
+        for target, value in (("state", lambda: pending(["CUD-3", "CUD-9", "CUD-2"])), ("cards", lambda: CARDS), ("cmd_skip", lambda keys: self.skipped.extend(keys)), ("_hints", lambda e, i, c: {})):
             p = mock.patch.object(grouping, target, value)
             p.start()
             self.addCleanup(p.stop)
@@ -123,15 +125,17 @@ class Unmapped(Case):
 
     def test_mapping_adds_the_item_to_the_card_and_it_stops_waiting(self):
         left = grouping.map_ticket("CUD-1", "pricing")
-        self.assertEqual(self.conf["card_jira"]["pricing"]["items"], ["CUD-1"])
+        self.assertEqual(self.saved[-1]["card_jira"]["pricing"]["items"], ["CUD-1"])
+        self.assertNotIn("card_jira", self.conf)   # the settings are read again and changed as a copy, never in place
         self.assertEqual([e["root"] for e in left], ["CUD-9"])
         with self.assertRaises(ValueError):   # already mapped: it is no longer waiting for a card
             grouping.map_ticket("CUD-1", "pricing")
 
     def test_skipping_records_the_root_once_and_clears_its_waiting_tickets(self):
         grouping.map_ticket("CUD-9", "skip")
-        grouping.map_ticket("CUD-9", "skip")
-        self.assertEqual(self.conf["jira_skip"], ["CUD-9"])
+        grouping.map_ticket("CUD-9", "skip")   # still waiting (the stand-in clears nothing): asked again, it is saved once and cleared again
+        self.assertEqual(len(self.saved), 1)
+        self.assertEqual(self.saved[-1]["jira_skip"], ["CUD-9"])
         self.assertEqual(self.skipped, ["CUD-9", "CUD-9"])
 
     def test_a_ticket_that_is_not_waiting_or_a_card_that_does_not_exist_is_refused(self):
@@ -139,7 +143,7 @@ class Unmapped(Case):
             grouping.map_ticket("CUD-404", "pricing")
         with self.assertRaises(ValueError):
             grouping.map_ticket("CUD-1", "ghost")
-        self.assertNotIn("card_jira", self.conf)
+        self.assertEqual(self.saved, [])
 
 
 if __name__ == "__main__":

@@ -13,6 +13,20 @@ from webserver.config import PORT, host_allowed
 from webserver.inbox import pending_answers, pending_edits
 
 
+HISTORY_MAX = 200
+
+
+def knowledge_history(path):
+    """GET /api/knowledge-history?limit=N (1 to HISTORY_MAX, default 50): knowledge_log.read, which never raises and holds no file contents."""
+    import knowledge_log
+    from urllib.parse import parse_qs, urlsplit
+    try:
+        n = int((parse_qs(urlsplit(path).query).get("limit") or ["50"])[0])
+    except ValueError:
+        n = 50
+    return knowledge_log.read(max(1, min(HISTORY_MAX, n)))
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -84,7 +98,7 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 return self.reply(500, {"error": str(e)})
         if self.path.split("?")[0] == "/api/unmapped":   # tickets no card owns, for the owner to map or skip
             try:
-                return self.reply(200, {"items": pull.unmapped(), "cards": [{"slug": k, "title": v["title"]} for k, v in pull.cards().items()]})
+                return self.reply(200, {"items": pull.unmapped(hints=True), "cards": [{"slug": k, "title": v["title"]} for k, v in pull.cards().items()]})
             except (OSError, ValueError) as e:
                 return self.reply(500, {"error": str(e)})
         if self.path.split("?")[0] == "/api/growth":   # the Growth tab (tools/growth.py)
@@ -103,6 +117,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 return self.reply(200, pull.pull_status())
             except (OSError, ValueError, KeyError) as e:
                 return self.reply(500, {"error": str(e)})
+        if self.path.split("?")[0] == "/api/knowledge-history":   # Sources > History: the newest logged knowledge changes, paths and short lines only (read only)
+            return self.reply(200, knowledge_history(self.path))
         if self.path.split("?")[0] == "/api/pull-brief":
             return self.reply(200, {**pull.load_brief(), "pending": pull.pending_counts()})
         if self.path.startswith("/api/brief?id="):

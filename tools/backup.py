@@ -11,8 +11,8 @@
 
 What is copied: everything the owner writes or that cannot be fetched again: tasks, follow-ups, schedule, Growth, focus, briefs, the Atlassian and local
 settings (not the .env credentials), the knowledge (cards, registers, glossary), the digests, the archive, the outputs and the evaluation cases, runs and
-verdicts; the inbox (files and answers waiting for the next pull); the pull state (mirror/state.json with the waiting list, inventory.json and the two
-mirror indexes); the review state among the generated files (knowledge/map/freshness.json, health-state.json); the local project notes (docs/project,
+verdicts; the inbox (files and answers waiting for the next pull); the pull state (mirror/state.json with the waiting list, inventory.json, the two
+mirror indexes and skip-undo.json, the record of what each skip on Sources cleared); the review state among the generated files (knowledge/map/freshness.json, health-state.json); the local project notes (docs/project,
 without browser profiles or files over 25 MB), docs/system/ARCHITECTURE_DECISIONS.md and CLAUDE.local.md. Not copied: the sources (tools/vault.py keeps
 those: each daily run adds new ones to the vault, which never removes a file), the rest of the Atlassian mirror (it can be fetched again) and the other
 generated map files. One zip per day in %LOCALAPPDATA%/Mantis/backups, outside OneDrive so a sync mishap cannot touch it. Kept: the last 14 days, plus
@@ -38,7 +38,11 @@ this order, not on a lock: a digest and its clearing are two commands.
 Restoring one file first saves the current one next to it as <name>.before-restore, so a restore can itself be undone. Restoring
 mantis/mirror/state.json restores the whole pull state from that copy instead (restore_pull_state), under the same locks: the waiting list, both
 indexes and the inventory, and each filter's checkpoint rolled back to the copy's (or removed, so that filter starts fresh), so the next fetch
-finds again everything that changed since the copy. A journal an interrupted pull left is set aside, and the restored list is saved with a newer
+finds again everything that changed since the copy. The record of what skips cleared (mirror/skip-undo.json) comes back with the list it belongs
+to; a copy made before it was kept has none, so the live record is set aside and an Undo of such a skip puts no rows back and says so.
+The live skip list is kept, so the restored list and record are matched to it (_match_skip_list): a skip taken back after the copy gets its
+rows back on the restored list and loses its record; a skip made after the copy finds its rows waiting as they were then, with no record.
+A row under an item skipped then or now loses its "shown" mark (_reshow_skipped), so nothing clears it until a packet shows it again. A journal an interrupted pull left is set aside, and the restored list is saved with a newer
 _rev, so a pull still holding the old list is refused its save (atl_updates.StateConflict).
 Residual risk: the zips and the vault are on this laptop, the working folder is in OneDrive on the same account; nothing is kept off this one device and account.
 """
@@ -62,8 +66,11 @@ PROFILE = re.compile(r"(?i)profile")      # a headless browser's profile folder 
 NOTES_MAX = 25 * 2 ** 20
 KEEP_DAYS, KEEP_WEEKS = 14, 8
 STALE_HOURS = 36
-PULL_LOCKS = ["mirror/jira/index.lock", "mirror/confluence/index.lock", "mirror/state.lock"]   # under mantis/, always taken in this order
-PULL_STATE = ["config/atlassian.json", "mirror/state.json", "mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json"]
+PULL_LOCKS = ["mirror/jira/index.lock", "mirror/confluence/index.lock", "mirror/state.lock", "mirror/skip-undo.lock"]   # under mantis/, always taken in this order
+# skip-undo.json: what each skip on Sources cleared, so its Undo can put those rows back (pullkit/skipundo.py). It belongs to the waiting list it
+# was taken from, so it is copied and restored with it.
+PULL_STATE = ["config/atlassian.json", "mirror/state.json", "mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json",
+              "mirror/skip-undo.json"]
 PULL_WAIT_S = 30   # for all the locks together; a pull writer holds one for seconds at most
 
 
@@ -72,8 +79,8 @@ class BackupBusy(ValueError):
 
 
 class _PullLocks:
-    """Hold every pull writer's lock (PULL_LOCKS, in order) for one read or one restore. No pull writer holds two of them at once, so the
-    fixed order cannot deadlock. A lock whose folder does not exist yet has no writer and is not taken."""
+    """Hold every pull writer's lock (PULL_LOCKS, in order) for one read or one restore. The one writer that holds two of them at once, a skip on
+    Sources, takes state.lock and then skip-undo.lock, the same order as this list, so the fixed order cannot deadlock. A lock whose folder does not exist yet has no writer and is not taken."""
 
     def __enter__(self):
         import buildlock
@@ -176,17 +183,21 @@ def write_zip(final):
                     n += 1
                 except OSError:   # a file held open by OneDrive for a moment: the next copy has it
                     continue
-        for attempt in range(6):
-            try:
-                os.replace(tmp, final)
-                break
-            except PermissionError:   # Windows refuses for a moment while another process reads the zip or replaces it
-                if attempt == 5:
-                    raise
-                time.sleep(0.2 * (attempt + 1))
+        _replace(tmp, final)
     finally:
         tmp.unlink(missing_ok=True)   # gone after the replace (the usual case); after a failure, this copy's own temporary file
     return n
+
+
+def _replace(src, dst):
+    """os.replace, retried: Windows refuses for a moment while another process (OneDrive, a scanner, a reader of the zip) holds either file."""
+    for attempt in range(6):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.2 * (attempt + 1))
 
 
 def make(day=None):
@@ -294,13 +305,13 @@ def _copy_for(day):
 def _put(target, data):
     """Replace target with data, keeping the current file as <name>.before-restore. data None: set the current file aside only."""
     if target.exists():
-        os.replace(target, target.with_name(target.name + ".before-restore")) if data is None else \
+        _replace(target, target.with_name(target.name + ".before-restore")) if data is None else \
             target.with_name(target.name + ".before-restore").write_bytes(target.read_bytes())
     if data is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".restore.tmp")
         tmp.write_bytes(data)
-        os.replace(tmp, target)
+        _replace(tmp, target)
 
 
 def restore_pull_state(day=None):
@@ -321,11 +332,12 @@ def restore_pull_state(day=None):
             live_rev = 0   # unreadable: the reason to restore
         st = json.loads(got["mirror/state.json"].decode("utf-8"))
         st["_rev"] = max(int(st.get("_rev") or 0), live_rev) + 1   # a pull holding the old list is refused its save
+        undone = _match_skip_list(st, got, datafile.read(M / "config" / "atlassian.json", {}) if (M / "config" / "atlassian.json").exists() else {})
         _put(live, json.dumps(st, indent=1, ensure_ascii=False).encode("utf-8"))
         done.append("mirror/state.json")
-        for rel in ("mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json"):
+        for rel in ("mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json", "mirror/skip-undo.json"):
             if rel in got or (M / rel).exists():
-                _put(M / rel, got.get(rel))   # absent from the copy: set aside, so the next fetch rebuilds it
+                _put(M / rel, got.get(rel))   # absent from the copy: set aside (an index the next fetch rebuilds; a skip record that does not match this list)
                 done.append(rel if rel in got else f"{rel} (set aside)")
         for kind in ("jira", "confluence"):
             j = M / "mirror" / "journal" / f"{kind}.json"
@@ -346,7 +358,58 @@ def restore_pull_state(day=None):
             cfg_path.with_name(cfg_path.name + ".before-restore").write_bytes(cfg_path.read_bytes())
             datafile.write(cfg_path, cur, indent=2)
             done.append("config/atlassian.json (filter checkpoints)")
+    if undone:
+        done.append(f"skips taken back since the copy ({', '.join(undone)}): the rows they cleared put back on the restored list")
     return when, done
+
+
+def _reshow_skipped(st, got, live_skips):
+    """A row under an item skipped now or in the copy must be shown again before anything clears it: its mark from a packet shown before the
+    copy (run.shown) is dropped. Without this, `pull.py skip` or a skip right after a restore clears a row that came back from the copy without
+    the owner seeing it again (a skip made after the copy, or rows put back for a skip taken back since)."""
+    shown = (st.get("run") or {}).get("shown") or {}
+    if not shown:
+        return
+    try:
+        copy_skips = set(json.loads(got["config/atlassian.json"].decode("utf-8")).get("jira_skip", []) or []) if "config/atlassian.json" in got else set()
+        idx = json.loads(got["mirror/jira/index.json"].decode("utf-8")) if "mirror/jira/index.json" in got else {}
+    except ValueError:
+        copy_skips, idx = set(), {}
+    roots = live_skips | copy_skips
+    for k in list(shown):
+        key, seen = k, set()
+        while key not in roots and (idx.get(key) or {}).get("parent") and key not in seen:   # walk up to the top item, as grouping.top does
+            seen.add(key)
+            key = idx[key]["parent"]
+        if key in roots:
+            del shown[k]
+
+
+def _match_skip_list(st, got, live_cfg):
+    """Make the restored waiting list and skip record agree with the live skip list, which a restore keeps (only the checkpoints roll back).
+    A skip in the copy's record that the live list no longer holds was taken back after the copy: its Undo had put its rows back, so they are
+    put back on the restored list too (a row already waiting is left as it is), and its record is dropped. Changes got["mirror/skip-undo.json"]
+    and st in place; returns the items so handled. A skip made after the copy has no record in it: the restored list holds its rows as they
+    waited then, which is the state "skipped, rows still waiting until a pull has shown them", and its Undo says it has no record."""
+    skipped = set(live_cfg.get("jira_skip", []) or [])
+    pend = st.setdefault("pending", {}).setdefault("jira", {})
+    _reshow_skipped(st, got, skipped)
+    raw = got.get("mirror/skip-undo.json")
+    if not raw:
+        return []
+    try:
+        rec = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        return []   # an unreadable record is put back as it is; skipundo.load() then refuses it and says so
+    undone = sorted(r for r in rec if r not in skipped)
+    for r in undone:
+        x = rec.pop(r)
+        if x.get("complete"):
+            for k, row in (x.get("rows") or {}).items():
+                pend.setdefault(k, row)
+    if undone:
+        got["mirror/skip-undo.json"] = json.dumps(rec, indent=1, ensure_ascii=False, sort_keys=True).encode("utf-8")
+    return undone
 
 
 def restore(rel, day=None):

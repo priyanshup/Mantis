@@ -63,8 +63,8 @@ rebuilds; the finish rebuilds once.
 
 `python tools/pull.py`. It pulls the active filters (`python tools/pull.py filters`), sets the noise
 aside and prints the plan: inbox files, then one pass per card, followed cards first. Say nothing yet.
-Tickets no card owns are not digested. Sources lists them but has no control to map or skip them; that is the owner's
-decision, taken in the chat pull (step 4, Finish).
+Tickets no card owns are not digested. Mapping or skipping them is the owner's decision: on Sources > Updates (Map to a card,
+Skip, each confirmed first and undoable) or in the chat pull (step 4, Finish). Nothing maps or skips them automatically.
 
 The fetch prints one line per product: complete up to its cutoff, or INCOMPLETE and why (a search
 that hit a cap or stalled, or an item that could not be read). After an incomplete run nothing is
@@ -170,10 +170,12 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
    what follows), what changed (with its digest and ticket links), what happens next, and maintenance warnings apart, with impact and urgency (core-file
    reviews, freshness flags, the safety net, backup; read live, not part of the pull). Give the owner the report as printed and nothing else unless asked.
    Tickets no card owns are never mapped or skipped by a pull: `python tools/pull.py unmapped` lists them in groups of four items with a word-overlap hint
-   (a prompt, not a decision), and `python tools/pull.py unmapped <KEY>` pages through one item's tickets. The Sources page lists them
-   but has no control to map or skip, and `pull.py` has no command for it. Record a mapping or skip only when the owner names it:
-   the site's mapping endpoint (`POST /api/mapping` with the root and a card, or "skip") does it; otherwise add the root to
-   `card_jira` or `jira_skip` in `mantis/config/atlassian.json`. A skip through the endpoint clears only rows a packet showed ("Clearing only
+   (a prompt, not a decision), and `python tools/pull.py unmapped <KEY>` pages through one item's tickets. The owner can map or skip
+   each item on Sources > Updates; `pull.py` has no command for it. In chat, record a mapping or skip only when the owner names it:
+   the site's mapping endpoint (`POST /api/mapping` with the root and a card, "skip", or `"undo": true`) does it and writes a
+   knowledge-history entry; otherwise add the root to `card_jira` or `jira_skip` in `mantis/config/atlassian.json`. A skip made through
+   the endpoint keeps a record of the rows it cleared, and its undo puts them back unless a newer change waits under the same ticket;
+   a skip made by editing `atlassian.json` has no such record. A skip through the endpoint clears only rows a packet showed ("Clearing only
    what was shown").
 
 ## Token rules
