@@ -1,9 +1,13 @@
 /* feature-inbox-items.js: every inbox file gets an outcome you choose (tools/inbox_outcomes.py).
-   Digest (read on the next pull, through its preview and Undo) · Used as reference (knowledge unchanged, linked to where it was used) · Not relevant (with a reason;
+   Viewing only reads ("list" saves nothing); a decision or an undo is the only write, and the server says when the knowledge history could not record it.
+   Digest (read by the next full pull in chat, which proposes the changes before writing) · Used as reference (knowledge unchanged, linked to where it was used) · Not relevant (with a reason;
    it stays away unless its content changes) · Snooze (back on a date). Several files can be handled at once. History shows every outcome and can undo one.
    Nothing here deletes a file or digests anything. The rules that keep files out of the inbox are managed on Sources > Connections. */
-Object.assign(ST, { ibxData: null, ibxSel: [], ibxForm: null, ibxLoading: false, ibxHistOpen: false });
-const IBX_LABEL = { digest: "Queued for the next pull", reference: "Used as reference", dismissed: "Not relevant", snoozed: "Snoozed", digested: "Digested by a pull", pending: "Needs a decision" };
+Object.assign(ST, { ibxData: null, ibxSel: [], ibxForm: null, ibxLoading: false, ibxHistOpen: false, ibxWarn: "" });
+/* digested: a copy of the file is kept with the sources and a digest names it. unknown: it left the inbox without that evidence, so it is not known whether a pull read it. */
+const IBX_LABEL = { digest: "Queued for the next pull", reference: "Used as reference", dismissed: "Not relevant", snoozed: "Snoozed", digested: "Digested", unknown: "Left the inbox: outcome unknown", gone: "Left the inbox: outcome unknown", pending: "Needs a decision" };
+/* After a decision or undo the server says whether the knowledge history has it; the line stays until a later one is recorded. */
+const ibxNoteHistory = (j) => { if (!j || typeof j !== "object") return; if (j.warning) ST.ibxWarn = String(j.warning); else if (j.recorded === true) ST.ibxWarn = ""; };
 const IBX_KINDS = [["meeting", "Meeting"], ["task", "Task"], ["decision", "Decision"], ["chat", "Chat"], ["other", "Other"]];
 
 /* The answer is used only when it has the shape tools/inbox_outcomes.py payload() returns; anything else keeps the previous state and is reported. */
@@ -19,7 +23,7 @@ async function ibxCall(body, then) {
     const e = er instanceof Error ? er : new Error(IBX_BAD);
     toast(e.message || IBX_BAD); e.ibxShown = true; throw e;   // previous ST.ibxData and the inbox count stay as they were
   }
-  ST.ibxData = j; LV.inboxN = j.pending; if (typeof updInbox === "function") updInbox();
+  ST.ibxData = j; LV.inboxN = j.pending; ibxNoteHistory(j); if (typeof updInbox === "function") updInbox();
   if (then) then(j);
   if ($("#main") && /^#?sources/.test(location.hash.slice(1) || "")) show("sources");
   return j;
@@ -58,8 +62,9 @@ function inboxItemsHtml() {
   const sel = ST.ibxSel.filter((n) => d.items.some((x) => x.name === n && x.state === "pending"));
   const bulk = sel.length ? `<div class="ibulk" role="group" aria-label="${sel.length} selected"><b>${sel.length} selected</b><button type="button" class="link" data-act="ibx-bulk" data-o="reference">Used as reference</button><button type="button" class="link" data-act="ibx-bulk" data-o="dismissed">Not relevant</button><button type="button" class="link" data-act="ibx-bulk" data-o="snoozed">Snooze</button><button type="button" class="link" data-act="ibx-bulk" data-o="digest">Digest</button><button type="button" class="link" data-act="ibx-bulk-clear">Clear</button></div>` : "";
   const pend = need.length || stale.length;
-  return `<p class="muted u-mb6">Choose what happens to each file. Nothing is deleted, and nothing is digested until you apply a pull preview.</p>
-  ${ST.ibxForm ? ibxForm(ST.ibxForm) : ""}${bulk}
+  const warn = ST.ibxWarn ? `<p class="pstate bad" role="alert"><b>${esc(ST.ibxWarn)}</b><span class="muted">Your decision is kept; only its entry in the knowledge history is missing.</span></p>` : "";
+  return `<p class="muted u-mb6">Choose what happens to each file. Looking at this list changes nothing. Nothing is deleted, and nothing is digested until the full pull in chat proposes it and you say apply.</p>
+  ${warn}${ST.ibxForm ? ibxForm(ST.ibxForm) : ""}${bulk}
   ${pend ? `<ul class="rows ibrows">${need.map(ibxRow).join("")}</ul>` : '<p class="hint" role="status">Nothing needs a decision.</p>'}
   ${stale.length ? `<details class="hdet ibstale" open><summary>Still relevant? ${stale.length} ${stale.length === 1 ? "file has" : "files have"} waited ${d.stale_days} days or more</summary><ul class="rows ibrows">${stale.map(ibxRow).join("")}</ul></details>` : ""}
   ${queued.length ? `<h3 class="muted u-mt12 u-mb6">Queued for the next pull (${queued.length})</h3><ul class="rows ibrows">${queued.map(ibxRow).join("")}</ul>` : ""}
@@ -79,14 +84,15 @@ UI.widget("sources.rules", () => {
 const ibxSay = { digest: "Queued for the next pull", reference: "Marked as used as reference", dismissed: "Marked as not relevant", snoozed: "Snoozed" };
 function ibxApply(names, outcome, extra) {
   return ibxCall({ action: "decide", names, outcome, ...(extra || {}) }, () => { ST.ibxSel = ST.ibxSel.filter((n) => !names.includes(n)); ST.ibxForm = null; })
-    .then(() => toast(`${ibxSay[outcome]}${names.length > 1 ? `: ${names.length} files` : ""}`, () => Promise.all(names.map((n) => Api.post("api/inbox-outcome", { action: "undo", name: n }))).then(() => ibxCall({ action: "list" })).catch(ibxFail)));
+    .then((j) => toast(`${ibxSay[outcome]}${names.length > 1 ? `: ${names.length} files` : ""}${j && j.warning ? `. ${j.warning}` : ""}`, () => Promise.all(names.map((n) => Api.post("api/inbox-outcome", { action: "undo", name: n })))
+      .then((rs) => { const w = rs.find((r) => r && r.warning); ST.ibxWarn = w ? String(w.warning) : rs.every((r) => r && r.recorded === true) ? "" : ST.ibxWarn; return ibxCall({ action: "list" }); }).catch(ibxFail)));
 }
 UI.action("ibx-retry", () => { ST.ibxData = null; ST.ibxLoading = false; show("sources"); });
 UI.action("ibx-do", (el) => { const o = el.dataset.o, n = el.dataset.n; if (o === "digest") return ibxApply([n], o).catch(ibxFail); ST.ibxForm = { names: [n], outcome: o }; show("sources"); setTimeout(() => { const f = $("[data-ibx-form] input, [data-ibx-form] select"); if (f) f.focus(); }, 0); });
 UI.action("ibx-bulk", (el) => { const o = el.dataset.o; if (o === "digest") return ibxApply(ST.ibxSel.slice(), o).catch(ibxFail); ST.ibxForm = { names: ST.ibxSel.slice(), outcome: o }; show("sources"); setTimeout(() => { const f = $("[data-ibx-form] input, [data-ibx-form] select"); if (f) f.focus(); }, 0); });
 UI.action("ibx-bulk-clear", () => { ST.ibxSel = []; show("sources"); });
 UI.action("ibx-cancel", () => { ST.ibxForm = null; show("sources"); });
-UI.action("ibx-undo", (el) => ibxCall({ action: "undo", name: el.dataset.n }).then(() => toast("Back in the inbox")).catch(ibxFail));
+UI.action("ibx-undo", (el) => ibxCall({ action: "undo", name: el.dataset.n }).then((j) => toast(`Back in the inbox${j.warning ? `. ${j.warning}` : ""}`)).catch(ibxFail));
 UI.action("ibx-rule-remove", (el) => ibxCall({ action: "rule-remove", pattern: el.dataset.p }).then(() => toast("Rule removed")).catch(ibxFail));
 document.addEventListener("change", (e) => {
   const c = e.target.closest && e.target.closest("[data-ibx-sel]");

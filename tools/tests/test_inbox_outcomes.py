@@ -14,10 +14,19 @@ import inbox_outcomes as io
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
-        self._old = (io.INBOX, io.CONFIG); io.INBOX = root / "00_inbox"; io.CONFIG = root / "config" / "inbox.json"; io.INBOX.mkdir(); io._confirmed.clear()
+        self._old = (io.INBOX, io.CONFIG, io.KEPT_COPIES); io.INBOX = root / "00_inbox"; io.CONFIG = root / "config" / "inbox.json"; io.INBOX.mkdir(); io._confirmed.clear()
+        self.sources = root / "01_sources"; io.KEPT_COPIES = (self.sources, root / "03_archive"); io._copy_hash.clear()
+        import knowledge_log   # decisions are recorded in the knowledge history: never the real one from a test
+        self._rec = unittest.mock.patch.object(knowledge_log, "record", return_value=True); self._rec.start()
 
     def tearDown(self):
-        io.INBOX, io.CONFIG = self._old; self.tmp.cleanup()
+        self._rec.stop(); io.INBOX, io.CONFIG, io.KEPT_COPIES = self._old; self.tmp.cleanup()
+
+    def ingest(self, name, doc="MANTIS-DOC-0001", dated="2026-12-01.md"):
+        """What ingest does: the original is saved under the sources (renamed), leaves the inbox, and the digest names it as its source."""
+        dest = self.sources / doc / dated; dest.parent.mkdir(parents=True, exist_ok=True); (io.INBOX / name).replace(dest)
+        dg = self.sources.parent / "02_digests"; dg.mkdir(exist_ok=True)
+        (dg / f"{doc}.md").write_text(f"---\ndocument_id: {doc}\nsource_file: 01_sources/{doc}/{dated}\n---\n", encoding="utf-8")
 
     def put(self, name, text="hello"):
         (io.INBOX / name).write_text(text, encoding="utf-8")
@@ -115,8 +124,8 @@ class Outcomes(Base):
         self.put("a.md"); io.decide(["a.md"], "digest")
         self.assertEqual(io.waiting_names(), ["a.md"]); self.assertEqual(io.needs_decision(), [])
 
-    def test_a_file_a_pull_moved_out_is_recorded_as_digested_not_deleted_by_us(self):
-        self.put("a.md"); io.refresh(); (io.INBOX / "a.md").unlink()
+    def test_a_file_a_pull_moved_to_the_sources_is_recorded_as_digested(self):
+        self.put("a.md"); io.refresh(); self.ingest("a.md")
         io.refresh()
         self.assertEqual(io.load()["items"]["a.md"]["state"], "digested")
         self.assertEqual(io.payload()["history"][0]["state"], "digested")
@@ -124,7 +133,7 @@ class Outcomes(Base):
     def test_undo_puts_a_decision_back_but_not_a_digested_file(self):
         self.put("a.md"); io.decide(["a.md"], "dismissed"); io.undo("a.md")
         self.assertEqual(io.needs_decision(), ["a.md"])
-        self.put("b.md"); io.refresh(); (io.INBOX / "b.md").unlink(); io.refresh()
+        self.put("b.md"); io.refresh(); self.ingest("b.md"); io.refresh()
         with self.assertRaises(ValueError):
             io.undo("b.md")
 
@@ -153,7 +162,7 @@ class Lifecycle(Base):
         io.refresh(); self.assertEqual(io.waiting_names(), ["a.md"]); self.assertEqual(io.load()["items"]["a.md"]["state"], "digest")
         io.undo("a.md"); self.assertEqual(io.load()["items"]["a.md"]["state"], "pending")
         io.decide(["a.md"], "digest")
-        (io.INBOX / "a.md").rename(io.INBOX.parent / "moved-out-by-the-pull.md")   # ingest step 9: the original leaves the inbox after the owner approved the digest
+        self.ingest("a.md")   # ingest steps 4 and 9: the original is saved with the sources and leaves the inbox after the owner approved the digest
         io.refresh(); self.assertEqual(io.load()["items"]["a.md"]["state"], "digested")
         self.assertEqual(io.payload()["history"][0]["state"], "digested"); self.assertEqual(io.waiting_names(), [])
         with self.assertRaises(ValueError):

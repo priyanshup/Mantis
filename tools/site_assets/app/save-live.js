@@ -71,17 +71,17 @@
   if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { sig = s; flush(); } }, 1200);
 
   // ---- the pull, the inbox, takeaways, filters, answers, Growth ----
-  const livePull = () => UI.invoke("pull-fetch");   // fetch and preview (feature-pullpreview.js); the full AI pull is run in chat
+  const livePull = () => UI.invoke("pull-fetch");   // fetch and preview (feature-pullpreview.js): Jira and Confluence only, never the inbox; the full pull, which reads the inbox, runs in chat
   document.addEventListener("click", (e) => {
     const t = e.target; let b;
     if (b = t.closest("[data-pull]")) { e.stopImmediatePropagation(); e.preventDefault(); livePull(); return; }
     if (b = t.closest("[data-add]")) {
       const text = ($("#ctext") || {}).value || "", name = (($("#ctitle") || {}).value || "").trim();
-      if (text.trim()) jsonPost("api/inbox", { name: (name || "notes") + ".md", text }).then(() => { LV.inboxN++; }).catch((er) => toast(er.message)); return;
+      if (text.trim()) jsonPost("api/inbox", { name: (name || "notes") + ".md", text }).then(() => { LV.inboxN++; toast("Saved to the inbox. The full pull in chat reads it."); if (window.ibxReload) window.ibxReload(); }).catch((er) => toast(er.message)); return;
     }
     if (b = t.closest("[data-savetake]")) {
       const box = b.closest("#take"), text = (box.querySelector("textarea") || {}).value || "", name = (box.querySelector("input") || {}).value || "notes", meet = (($("#mdet h2") || {}).textContent || "");
-      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).then(() => { LV.inboxN++; close(); toast("Saved to the inbox. It is processed on the next pull; nothing is digested or published yet."); }).catch((er) => toast("Not saved: " + er.message + " Your text is still here; try again.")); else toast("Write the takeaways first."); return;
+      if (text.trim()) jsonPost("api/inbox", { name: name + ".md", text, meeting: meet }).then(() => { LV.inboxN++; close(); toast("Saved to the inbox. The full pull in chat reads it; nothing is digested or published yet."); if (window.ibxReload) window.ibxReload(); }).catch((er) => toast("Not saved: " + er.message + " Your text is still here; try again.")); else toast("Write the takeaways first."); return;
     }
     if (b = t.closest(".sw[data-fid]")) { jsonPost("api/filters", { action: "set", id: b.dataset.fid, active: !b.classList.contains("on") }).catch((er) => toast(er.message)); return; }
   }, true);
