@@ -43,6 +43,7 @@ function readForm(){ const t=$("#gtitle"), w=$("#gwhy"); if(t) ST.gform.title=t.
 function renderForm(){ readForm(); $("#gform").innerHTML=gFormHtml(); if(ST.gform.title) $("#gtitle").value=ST.gform.title; if(ST.gform.why) $("#gwhy").value=ST.gform.why; }
 
 document.addEventListener("click",e=>{ const t=e.target; let b;
+  if(b=t.closest("[data-qmore]")){ const acc=b.previousElementSibling, k=b.dataset.qmore; ST.qMore=ST.qMore||new Set(); if(acc&&acc.classList.contains("open")) ST.qMore.add(k); else ST.qMore.delete(k); return; }   // behaviour-core's [data-more] has already opened or closed it; remember that, so a redraw (search, filter) keeps it
   if(b=t.closest("[data-sort]")){ openSort(b); return; }
   if(b=t.closest("[data-ps]")){ const o=b.dataset.ps; if(o==="reset"){ ST.manual=null; ST.sort="mantis"; } else ST.sort=o; $$(".pop").forEach(p=>p.remove()); rerenderPlan(); return; }
   if(b=t.closest("[data-showover]")){ const rows=$$("#plan .trow[data-over='1']:not(.done)"); if(!rows.length) return; const g=rows[0].closest(".grp"); if(g&&!g.classList.contains("open")) g.querySelector(".gh").click();

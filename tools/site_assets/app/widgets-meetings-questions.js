@@ -23,6 +23,26 @@ function meetListHtml(cur) {
     return `<div class="day-l cap ${d === TODAY_D ? "today" : "muted"}">${d} ${DATES[d].split(" ")[0]}</div>${ms.length ? ms.map(([m, i]) => meetRow(m, i, cur)).join("") : `<p class="muted u-note">No meetings.</p>`}`;
   }).join("");
 }
+/* A meeting's agenda by section (Decide, Ask, Chase, ...): five items each, the rest behind "N more" in the page (DESIGN.md rule 8).
+   The section names and sizes come from the server's agenda (api/extra, tools/extra.py), which keeps every item; the rows are
+   MEET[i].ag, flattened from the same sections in the same order, so the row index stays the key "Mark as raised" uses.
+   If the two ever disagree, one list without headings is shown rather than wrong headings. */
+const AGENDA_SHOWN = 5;
+function meetSections(m) {
+  const raw = ((((window.__LIVE || {}).extra || {}).meetings) || []).find((x) => x.id === m.id), secs = (raw && raw.agenda) || [];
+  const n = secs.reduce((a, s) => a + ((s.items || []).length), 0);
+  return n && n === m.ag.length ? secs.filter((s) => (s.items || []).length).map((s) => ({ name: s.name || "", n: s.items.length })) : [{ name: "", n: m.ag.length }];
+}
+function meetAgendaHtml(i) {
+  const m = MEET[i]; if (!m) return "";
+  if (!m.ag.length) return `<p class="zero">No discussion items are recorded. That does not mean there is nothing to raise.</p>`;
+  let j = 0;
+  return meetSections(m).map((s) => {
+    const rows = m.ag.slice(j, j + s.n).map((a, k) => raiseRow(i, j + k, a)), rest = rows.length - AGENDA_SHOWN; j += s.n;
+    const head = s.name ? `<div class="qgh"><h3 class="t">${esc(s.name)}<small>${s.n} ${s.n === 1 ? "item" : "items"}</small></h3></div>` : "";
+    return `<div class="qg agsec">${head}<ul class="rows">${rows.slice(0, AGENDA_SHOWN).join("")}</ul>${rest > 0 ? `<div class="acc more-acc"><div class="in"><ul class="rows">${rows.slice(AGENDA_SHOWN).join("")}</ul></div></div><button type="button" class="more" data-more data-t="${rest} more">${rest} more</button>` : ""}</div>`;
+  }).join("");
+}
 UI.widget("meetings.filter", () => `<div class="mfilter" id="mfilter"><div class="mchips seg" id="mchips" role="group" aria-label="Meetings to show">${meetChips()}</div><input type="search" id="mq" class="mq" placeholder="Search meetings" aria-label="Search meetings" value="${esc(ST.mq || "")}"></div>`);
 UI.widget("meetings.list", ({ cur }) => meetListHtml(cur));
 UI.widget("meetings.detail", ({ cur }) => (MEET[cur] ? meetDetail(cur) : UI.empty("No meeting is open. Pick one, or add the first with New meeting.")));

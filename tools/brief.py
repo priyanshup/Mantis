@@ -82,10 +82,11 @@ def card_lines(slugs):
 
 
 def open_items(slugs, person=None):
+    from extra import housekeeping   # Mantis's own upkeep is not meeting work (the same marker the agendas use)
     items = _json(K / "map" / "open-items.json", [])
     out = []
     for o in items:
-        if set(o.get("features", [])) & set(slugs):
+        if set(o.get("features", [])) & set(slugs) and not housekeeping(o):
             out.append(o)
     if person:   # items whose notes say to ask this person float up
         out.sort(key=lambda o: person.split()[0].lower() not in json.dumps(o).lower())
@@ -168,7 +169,8 @@ def gather(who):
         for f in done_recent:
             print(f"  Closed since last brief: {f['topic']}")
     # Questions this person can answer (MANTIS-IMP-046), whatever card they sit on (in a 1-1)
-    asked = [o for o in _json(K / "map" / "open-items.json", []) if (o.get("ask") or {}).get("name") in names]
+    from extra import housekeeping
+    asked = [o for o in _json(K / "map" / "open-items.json", []) if (o.get("ask") or {}).get("name") in names and not housekeeping(o)]
     for o in sorted(asked, key=lambda o: o["ask"]["how"] != "named"):
         if not any(keep(c) for c in o["features"] or [""]):
             aside.append(f"Question for {o['ask']['name']} on {', '.join(o['features']) or 'no card'}: {o['topic'][:120]}")

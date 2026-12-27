@@ -36,6 +36,19 @@ def _qkey(rid):
     return hashlib.sha1(rid.encode("utf-8")).hexdigest()[:10]
 
 
+# Mantis housekeeping is not meeting work (2026-12-24, review finding B2): an open item about Mantis itself never goes
+# on a meeting agenda. It is known by a marker, never by its wording: the kinds the build makes for Mantis's own
+# upkeep ("name": two names that may be one thing, "term": a word no source explains; the Questions page calls them
+# "tidy"), or an item marked `"about": "mantis"` (the field a register entry about Mantis itself carries). The item
+# is not dropped: it stays where it already is (Questions, or the names and terms list), only off the agendas.
+HOUSEKEEPING_KINDS = ("name", "term")
+
+
+def housekeeping(o):
+    """True for an open item about Mantis's own upkeep rather than the owner's work (see HOUSEKEEPING_KINDS)."""
+    return o.get("kind") in HOUSEKEEPING_KINDS or str(o.get("about", "")).strip().lower() == "mantis"
+
+
 def _who(m):
     return {people.find(a)["name"] if people.find(a) else a for a in m.get("attendees", [])}
 
@@ -72,12 +85,15 @@ def agenda(m, fus, open_items, titles, brief_cards):
     """A regular meeting's agenda, built from what is open (MANTIS-IMP-094): decide, ask, chase, update.
     Each section lists links, never restated text, so one fact has one home (the question, the follow-up).
     `open_items` and `brief_cards` are already narrowed to what this meeting owns (see owners()).
-    What it draws on (schedule.DRAWS) keeps a topic meeting to its subjects, or to the owner's written agenda alone."""
+    What it draws on (schedule.DRAWS) keeps a topic meeting to its subjects, or to the owner's written agenda alone.
+    Every item is returned: the screen shows five per section and puts the rest behind "N more" (DESIGN.md rule 8),
+    so nothing is dropped here. Housekeeping items (housekeeping()) never enter."""
     dr = m["draws"]
     if not dr:
         return []
     who = _who(m)
     cards = set(m.get("cards", []))
+    open_items = [o for o in open_items if not housekeeping(o)]   # Mantis's own upkeep is not meeting work
     on_subj = lambda feats: "subjects" in dr and bool(set(feats) & cards)
     card = lambda o: titles.get(next((s for s in o.get("features", []) if s in cards), ""), "")
     decide = [o for o in open_items if o["status"] != "Open" and on_subj(o.get("features", []))]
@@ -90,7 +106,8 @@ def agenda(m, fus, open_items, titles, brief_cards):
     mine = [x for p in who for x in fus.get(p, {}).get("items", []) if ("people" in dr and not scope(m) == "group") or on_subj([x.get("card")])]
     secs = [("Decide", [q(o) for o in decide]),
             ("Ask", [f(x) for x in mine if x["kind"] == "raise"] + [q(o) for o in ask]),
-            ("Chase", [f(x) for x in mine if x["kind"] == "wait"]),
+            # the earliest chase date first, undated last: the screen shows five per section, so the most pressing lead
+            ("Chase", [f(x) for x in sorted((x for x in mine if x["kind"] == "wait"), key=lambda x: x.get("chase") or "9999")]),
             ("Update them on", [{"text": line, "note": c["title"]} for c in brief_cards if c["slug"] in cards for line in c["lines"]
                                 if not QUIET.match(line.strip())] if "subjects" in dr else [])]
     if len(cards) <= 3 and "subjects" in dr:   # a meeting about one or two subjects: what is still open on them is worth raising too
@@ -118,7 +135,7 @@ def payload():
     today = date.today()
     mp = ROOT / "mantis" / "knowledge" / "map"
     read = lambda n: json.loads((mp / n).read_text(encoding="utf-8")) if (mp / n).exists() else []
-    open_items = [o for o in read("open-items.json") if o["kind"] in ("gap", "conflict", "assumption")]
+    open_items = [o for o in read("open-items.json") if o["kind"] in ("gap", "conflict", "assumption") and not housekeeping(o)]
     titles = {c["slug"]: c["title"] for c in read("features.json") + read("topics.json")}
     try:
         last = json.loads((ROOT / "mantis" / "tasks" / "pull-brief.json").read_text(encoding="utf-8")).get("last") or {}
