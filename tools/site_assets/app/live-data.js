@@ -1,5 +1,122 @@
 /* live.js (2026-11-11): runs after the mock's app files and before its first screen. It fills the mock's data from window.__LIVE
    (the live endpoints and static.json), defines the few screens that need live content, and saves changes through the live APIs. */
+/* status:start */
+/* COUNTS: every number Today, Sources and System health show about the pull and the engine, defined once here. Each is computed in one place
+   (named after the colon) and every screen that shows it reads that value, so the same thing never shows two numbers.
+   - waiting (per source): changes fetched into the local mirror and not yet digested that a card owns: "waiting for your review".
+       Jira = queued tickets minus those no card owns; Confluence = every queued page. Server: pullkit/brief.per_source.
+   - unmapped (Jira): queued tickets no card owns: "tickets no card owns". Never added to waiting. Server: pullkit/brief.per_source.
+   - things to do (LV.healthNeeds): the rows of "Things to do" on System health (one row per kind of action, however many findings it groups;
+       site_app.health_view "act") plus the rows of "Backups and checks" marked as needing you (statusProtect: need). The settings gear,
+       Today's footer link and System health's heading all show this number.
+   - decisions (LV.decide): what "Needs your decision" on Today draws from, in this order: the last pull's open decisions, then things to do on
+       System health (warnings first), then the last pull's other requests. Today shows at most three; the rest are counted by where they live.
+   - a finding (the n of a Health row): one line of the health report (maintain.py). A row says how many it groups; that is not a "thing to do" count.
+   Pure functions: tools/uitest/status-check.js runs them without a server. `when` formats an ISO time; `now` is a Date. */
+const statusName = { jira: "Jira", confluence: "Confluence" };
+
+/* One source's line: what was read, whether the last run read everything, what waits, and when the weekly comparison last passed. */
+function statusSource(t, x, rec, when) {
+  if (!x) return { name: statusName[t], head: "Not available", parts: [], tone: "attn" };
+  const run = x.run, parts = [];
+  let head, tone = "";
+  if (!run && !x.last_ok) { head = "Not fetched yet"; tone = "attn"; }
+  else if (run && !run.complete) {
+    head = `Last run incomplete, ${when(run.at)}${run.reason ? ": " + run.reason : ""}. ${x.last_ok ? "Last complete fetch " + when(x.last_ok) : "No complete fetch yet"}`;
+    tone = "bad";
+  } else head = `Last complete fetch ${when(x.last_ok || (run || {}).at)}`;
+  parts.push(x.waiting ? `${x.waiting} ${x.waiting === 1 ? "change" : "changes"} waiting for your review` : "Nothing waiting for your review");
+  if (t === "jira" && x.unmapped) parts.push(`${x.unmapped} ${x.unmapped === 1 ? "ticket" : "tickets"} no card owns`);
+  if (!rec) parts.push("Weekly full comparison has not run");
+  else if (rec.state === "failed") parts.push(`Weekly full comparison failed ${when(rec.last_end)}${x.verified ? "; last passed " + when(x.verified) : ""}`);
+  else if (rec.state === "unreadable") parts.push("Weekly full comparison could not be read");
+  else parts.push(x.verified ? `Weekly full comparison last passed ${when(x.verified)}` : "Weekly full comparison has never passed");
+  return { name: statusName[t], head, parts, tone };
+}
+
+/* The pull's headline. "Waiting for your review" (fetched, not applied) is never mixed up with "Applied" (written to your knowledge). */
+function statusHeadline(phase, waitingN, lastAt, when) {
+  const last = lastAt ? ` (${when(lastAt)})` : "";
+  const H = {
+    never: ["No pull yet", "Nothing has been fetched from Jira or Confluence."],
+    fetch_failed: ["Fetch failed", "Nothing new was read. Each source says why below; nothing was applied."],
+    fetch_partial: ["Fetch incomplete", "One source was not read in full. What was read waits for your review; nothing was applied."],
+    fetched: ["Waiting for your review", `${waitingN} fetched ${waitingN === 1 ? "change is" : "changes are"} not applied yet. Nothing is written to your knowledge until you approve a preview or say apply in chat.`],
+    in_progress: ["Pull open in chat", "Nothing is written to cards or registers until you say apply."],
+    fetching: ["Fetching and previewing", "Reading Jira and Confluence and drafting the preview. Nothing is written to your knowledge."],
+    preview_ready: ["Preview ready", "Approve the cards you want applied. Nothing is written before you press Apply."],
+    applied: ["Applied", `The last pull${last} was applied and nothing fetched is waiting.`],
+  };
+  if (phase === "attention") return waitingN
+    ? { title: "Waiting for your review", text: `The last pull${last} was applied. ${waitingN} fetched ${waitingN === 1 ? "change is" : "changes are"} waiting for your review and not applied yet.`, tone: "attn", step: 1 }
+    : { title: "Applied", text: `The last pull${last} was applied. Some items need a decision; they are listed below.`, tone: "attn", step: 4 };
+  const h = H[phase] || H.never;
+  const step = { never: 0, fetching: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, preview_ready: 2, in_progress: 2, applied: 4 }[phase] || 0;
+  return { title: h[0], text: h[1], tone: phase.startsWith("fetch_") ? "bad" : phase === "in_progress" || phase === "fetched" ? "attn" : "", step };
+}
+
+/* The safety net's latest run, in words, or null when it passed or has never run (Health says those). */
+function statusGuardFailure(g, when) {
+  if (!g || g.error || !(g.failed || []).length) return null;
+  const n = g.failed.length, names = g.failed.join(", ");
+  return { title: "The safety net's latest check failed", text: `${when(g.ran_at)}: ${n === 1 ? "one check failed" : n + " checks failed"} (${names}). These checks test Mantis's code and pages, not your knowledge.` };
+}
+
+/* Backups and checks on System health: one row each, with what it does not prove. need = the row counts as a thing to do. */
+function statusProtect(P, now, when) {
+  if (!P) return ["Safety net", "Newest backup", "Vault coverage", "Weekly deep check", "Last restore drill"].map((label) => ({ label, text: "Not reported by the site server. Restart it to read this.", limit: "", need: false, tone: "attn" }));
+  const hours = (iso) => (now - new Date(iso)) / 36e5, ago = (iso) => { const h = hours(iso); return h < 1 ? "under an hour ago" : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`; };
+  const unread = (x) => x && x.error ? { text: "Could not be read: " + x.error, need: true, tone: "bad" } : null;
+  const rows = [];
+  const g = P.guard;
+  rows.push({ label: "Safety net", ...(unread(g) || (!g ? { text: "Has not run yet.", need: true, tone: "attn" }
+    : (g.failed || []).length ? { text: `Latest run ${when(g.ran_at)}: ${g.failed.length} of ${g.checks} checks failed (${g.failed.join(", ")}).`, need: true, tone: "bad", detail: g.detail }
+    : hours(g.ran_at) > (g.stale_hours || 36) ? { text: `No run since ${when(g.ran_at)} (${ago(g.ran_at)}). It runs only while the site is up.`, need: true, tone: "attn" }
+    : { text: `Latest run ${when(g.ran_at)} passed all ${g.checks} checks${(g.skipped || []).length ? `; ${g.skipped.length} skipped, so not checked` : ""}.`, need: false, tone: "" })),
+    limit: "It tests Mantis's code and pages after edits and once a day, while the site is up. It does not check your knowledge." });
+  const b = P.backup;
+  rows.push({ label: "Newest backup", ...(unread(b) || (!b ? { text: "There is no backup yet.", need: true, tone: "bad" }
+    : { text: `${when(b.at)} (${ago(b.at)})${b.copies > 1 ? `, one of ${b.copies} daily copies` : ""}.`, need: hours(b.at) > (b.stale_hours || 36), tone: hours(b.at) > (b.stale_hours || 36) ? "attn" : "" })),
+    limit: "This line shows that the newest copy exists and how old it is, not that it opens. A restore drill tests that." });
+  const v = P.vault;
+  rows.push({ label: "Vault coverage", ...(unread(v) || (!v ? { text: "Not checked.", need: true, tone: "attn" }
+    : v.missing === 0 ? { text: "Every source file has a copy in the vault.", need: false, tone: "" }
+    : { text: v.missing ? `${v.missing} source ${v.missing === 1 ? "file has" : "files have"} no copy in the vault.` : "Some source files may have no copy in the vault.", need: true, tone: "attn", detail: v.problem })),
+    limit: "A quick check: it compares each file's path and size with the vault's list. An edit that keeps the size is found only by the weekly deep check." });
+  const d = P.deep;
+  rows.push({ label: "Weekly deep check", ...(unread(d) || (!d ? { text: "Has not run yet, so no vault copy has been rehashed.", need: true, tone: "attn" }
+    : d.status === "passed" && !d.problem ? { text: `Passed ${when(d.finished)}.`, need: false, tone: "" }
+    : d.status === "running" && !d.problem ? { text: `Running since ${when(d.started)}.`, need: false, tone: "" }
+    : { text: d.status === "passed" ? `Last passed ${when(d.finished)}, more than ${d.every_days || 7} days ago.` : `${d.status === "failed" ? "Failed" : d.status === "incomplete" ? "Did not finish" : "Not passed"} ${when(d.finished || d.started)}.`, need: true, tone: d.status === "failed" ? "bad" : "attn", detail: d.problem })),
+    limit: "It rehashes every vault copy and source file once a week. It says nothing about changes made since it ran." });
+  const r = P.drill;
+  rows.push({ label: "Last restore drill", ...(unread(r) || (!r ? { text: "No drill has been run.", need: false, tone: "" }
+    : r.passed ? { text: `Passed ${when(r.when)}, on the backup of ${r.backup_day ? when(r.backup_day + "T00:00").replace(/, 00:00$/, "") : "an unknown day"}: ${r.digests} digests pointed at a source the vault holds.`, need: false, tone: "" }
+    : { text: `Failed ${when(r.when)}: ${r.unresolved} digests pointed at no vault copy, ${r.differs} live files differed from it.`, need: true, tone: "bad" })),
+    limit: "A drill unpacks the newest backup into a temporary folder and checks only that digests point at sources the vault holds and that the main folders are there. It restores nothing and opens no card." });
+  const k = P.history;
+  if (k) {
+    const f = k.failure, open = f && (!k.last || new Date(k.last) < new Date(f.time));
+    rows.push({ label: "Knowledge history", ...(unread(k) || (open ? { text: `The last write to the history failed ${when(f.time)}${f.count > 1 ? ` (${f.count} failures in all)` : ""}, and none has worked since. Changes made since then are not recorded.`, need: true, tone: "bad" }
+      : f ? { text: `${k.total} entries. A write failed ${when(f.time)}; later writes worked, so changes made around that time may be missing.`, need: false, tone: "attn" }
+      : { text: k.total ? `${k.total} entries, the newest ${when(k.last)}.` : "No entries yet.", need: false, tone: "" })),
+      limit: "It records changes made through Mantis's own routes (site, commands, unattended jobs). A direct file edit is not recorded, and entries before it started are not filled in." });
+  }
+  return rows;
+}
+
+/* Today's "Needs your decision": at most three lines, decisions first. Each row says where the rest of its kind lives. */
+function statusDecide(decisions, act, needs, max) {
+  const rows = [
+    ...(decisions || []).map((d) => ({ text: d.question, sub: d.recommend ? "Recommended: " + d.recommend : "", go: "#sources", where: "pull" })),
+    ...(act || []).filter((r) => r.level === "warn").map((r) => ({ text: r.text, sub: "", go: "#health", where: "health" })),
+    ...(needs || []).map((n) => ({ text: n, sub: "", go: "#sources", where: "pull" })),
+    ...(act || []).filter((r) => r.level !== "warn").map((r) => ({ text: r.text, sub: "", go: "#health", where: "health" })),
+  ];
+  const shown = rows.slice(0, max || 3), rest = rows.slice(shown.length);
+  return { shown, total: rows.length, restPull: rest.filter((r) => r.where === "pull").length, restHealth: rest.filter((r) => r.where === "health").length };
+}
+/* status:end */
 var LV = {};
 /* The data build is a function so a save can re-read part of the server's data and run it again (Live.refresh in platform.js). */
 window.rebuildLive = function () {
@@ -101,48 +218,54 @@ window.rebuildLive = function () {
   mut(RECENT, (S0.recent || []).map((r) => ({ title: r.title, kind: r.kind, feat: r.feat, date: r.date })));
   const pb = (L.brief || {}).pending || {};
   LV.inboxN = pb.files || 0;
-  LV.pullLine = brief ? `A pull reads the searches switched on below. Last pull found <b class="u-c-ink">${LV.counts.jn + LV.counts.cn} new</b>, ${LV.counts.jc + LV.counts.cc} changed. ${LV.inboxN ? `<button class="link" data-inbox>${plural(LV.inboxN, "file is", "files are")} waiting in the inbox.</button>` : "Nothing waiting in the inbox."}` : "No pull yet.";
-  // ---- the pull: one status for Today and Sources (api/pull-status), one button. While "pull" is in paused_jobs the button copies the chat command;
-  // it never claims to run a pull. Phases: never, fetch_failed, fetch_partial, fetched, in_progress (awaiting approval in chat), attention, applied.
+  LV.pullLine = brief ? `A pull reads the searches switched on below. The last complete fetch found <b class="u-c-ink">${LV.counts.jn + LV.counts.cn} new</b>, ${LV.counts.jc + LV.counts.cc} changed. ${LV.inboxN ? `<button class="link" data-inbox>${plural(LV.inboxN, "file is", "files are")} waiting in the inbox.</button>` : "Nothing waiting in the inbox."}` : "No pull yet.";
+  // ---- the pull: one status for Today and Sources (api/pull-status), one button. The counts are defined in COUNTS at the top of this file.
+  // Phases: never, fetching, preview_ready, fetch_failed, fetch_partial, fetched, in_progress (a pull open in chat), attention, applied (pullkit/brief.status).
   const PS = L.pullstatus || null, paused = ((L.jobs || {}).paused || []).includes("pull");
-  const PHASE = { never: ["No pull yet", "Say the chat command to start the first one."], fetch_failed: ["Fetch failed", "Nothing was read from Jira or Confluence. Check the connection, then pull again."],
-    fetch_partial: ["Fetch partial", "One source was read and the other failed. What was read is waiting; nothing is applied."], fetched: ["Fetched, awaiting preview", "New material is waiting. The next step is the preview in chat: no knowledge is written before you say apply."],
-    in_progress: ["Awaiting your approval", "A pull is open in chat. Nothing is written to cards or registers until you say apply."], attention: ["Applied, with items needing attention", "The last pull is applied. Some items need you; they are not a failed fetch."],
-    applied: ["Applied", "The last pull is applied and nothing is left waiting."],
-    fetching: ["Fetching and previewing", "Reading Jira and Confluence and drafting the preview. Nothing is written to your knowledge."],
-    preview_ready: ["Preview ready", "Approve the cards you want applied. No knowledge is written before you press Apply."] };
   const phase = PS ? PS.phase : (brief ? "applied" : "never");
+  const SRC = (PS || {}).sources || null, REC = PS ? PS.reconcile : null;
+  const waitingN = SRC ? (SRC.jira || {}).waiting + (SRC.confluence || {}).waiting || 0 : (PS ? (PS.fetched.jira || 0) + (PS.fetched.confluence || 0) : 0);
+  const HL = statusHeadline(phase, waitingN, brief ? brief.at : "", when);
   LV.pullPhase = phase; LV.pullPaused = paused; LV.pullBusy = phase === "in_progress" || phase === "fetching";
   LV.pullBtn = `<button class="btn" data-pull${LV.pullBusy ? ' aria-disabled="true"' : ""} title="Reads Jira and Confluence and drafts a preview. It updates the local mirror, the pull state and the preview; knowledge is written only when you apply. The full pull runs in chat.">${phase === "in_progress" ? "Pull open in chat" : phase === "fetching" ? "Fetching…" : "Fetch and preview"}</button>`;
-  const stepAt = { never: 0, fetching: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, preview_ready: 2, in_progress: 2, attention: 4, applied: 4 }[phase];   // the step now under way; 4 = all done
-  const steps = ["Pull", "Preview", "Apply", "Updated"].map((n, k) => `<li data-s="${k < stepAt ? "done" : k === stepAt ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === stepAt ? ' aria-current="step"' : ""}>${n}</li>`).join("");
+  const steps = ["Pull", "Preview", "Apply", "Updated"].map((n, k) => `<li data-s="${k < HL.step ? "done" : k === HL.step ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === HL.step ? ' aria-current="step"' : ""}>${n}</li>`).join("");
   const lastTxt = brief ? `${esc(LV.pullAt)}${(brief.since) ? ", covering changes since " + esc(when(brief.since)) : ""}` : "";
-  const fe = PS ? PS.errors || {} : {};
   const inbox = PS ? PS.inbox || { to_read: [], deferred: [] } : { to_read: [], deferred: [] };
-  const fetchedN = PS ? (PS.fetched.jira || 0) + (PS.fetched.confluence || 0) : 0;
-  /* Tickets no card owns: this page has no control to map them (the full pull in chat suggests a card for each), so it says so and offers the chat command instead of pointing at a control that is not here. */
+  LV.pullSources = SRC ? ["jira", "confluence"].map((t) => statusSource(t, SRC[t], REC, when)) : [];
+  const srcRow = (x) => `<li${x.tone ? ` class="attn"` : ""}><span class="t"><b>${esc(x.name)}</b> · ${esc(x.head)}<small>${x.parts.map(esc).join(" · ")}</small></span></li>`;
+  /* Tickets no card owns are counted on each Jira line and listed by "Tickets no card owns" below, so the pull's own line about them is not repeated. */
   const loose = (n) => /belong to no card|no card owns/i.test(n);
-  const attnOf = (arr) => arr.length ? `<ul class="rows">${arr.map((n) => loose(n) ? `<li class="attn"><span class="t">${esc(n.replace(/:?\s*map them to a card or skip them on Sources\.?$/i, "."))}<small>Not digested. Mapping them to a card is done in the full pull in chat, not on this page.</small></span><button class="link" data-act="pull-copy-chat">Copy chat command</button></li>` : `<li class="${/so say if you want|behind their cards/i.test(n) ? "note" : "attn"}"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "";
+  const needsP = ((PS ? PS.needs : (brief || {}).needs) || []).filter((n) => !loose(n));
+  const decisions = (brief || {}).decisions || [];
+  LV.pullDecisions = decisions; LV.pullNeeds = needsP;
+  const decRow = (d) => `<li class="attn"><span class="t">${esc(d.question)}<small>${d.recommend ? "Recommended: " + esc(d.recommend) : ""}${d.unsure ? `${d.recommend ? " · " : ""}Not sure: ${esc(d.unsure)}` : ""}</small></span><button class="link" data-act="pull-copy-chat">Decide in chat</button></li>`;
   LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2></div>`
     + `<ol class="pstep" aria-label="Pull steps">${steps}</ol>`
-    + `<p class="pstate ${phase.startsWith("fetch_") ? "bad" : phase === "attention" || phase === "in_progress" ? "attn" : ""}" role="status"><b>${PHASE[phase][0]}</b><span class="muted">${PHASE[phase][1]}</span></p>`
+    + `<p class="pstate ${HL.tone}" role="status"><b>${esc(HL.title)}</b><span class="muted">${esc(HL.text)}</span></p>`
+    + (LV.pullSources.length ? `<ul class="rows" aria-label="Each source">${LV.pullSources.map(srcRow).join("")}</ul>` : `<p class="muted">The status of each source could not be read.</p>`)
+    + '<p class="muted u-mt12">A complete fetch means each search was read to its last page from the previous checkpoint; it does not prove nothing was missed before. The weekly full comparison checks the whole mirror against Jira and Confluence.</p>'
+    + (decisions.length ? `<h3 class="muted u-mt12 u-mb6">Decisions from the pull of ${esc(LV.pullAt)}</h3><ul class="rows">${decisions.map(decRow).join("")}</ul>` : "")
+    + (needsP.length ? `<h3 class="muted u-mt12 u-mb6">The pull also asks you</h3><ul class="rows">${needsP.map((n) => `<li class="${/so say if you want|behind their cards/i.test(n) ? "note" : "attn"}"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "")
+    + `<ul class="rows u-mt12">${brief ? `<li><span class="t">Last applied pull<small>${lastTxt}</small></span></li>` : ""}</ul>`
     + '<details class="hdet u-mb10"><summary>How this works</summary><p class="muted"><b>Fetch and preview</b> (the button above) reads Jira and Confluence and drafts only digest sections, card paragraphs and source copies. It updates the local mirror, the pull state and the preview, but writes no knowledge until you apply an approved preview. A backup is taken first and each applied card can be undone. The full pull, with questions, status changes and headlines, runs in Claude Code chat.</p></details>'
-    + '<p class="muted u-mb10">The full pull runs in chat: <button class="link" data-act="pull-copy-chat">Copy chat command</button></p>'
-    + `<ul class="rows">${brief ? `<li><span class="t">Last applied pull<small>${lastTxt}</small></span></li>` : ""}`
-    + `<li><span class="t">Fetched in the latest pull<small>${PS ? (fetchedN ? `${PS.fetched.jira} Jira · ${PS.fetched.confluence} Confluence waiting to be read` : "Nothing waiting to be read") + (PS.fetched.at ? " · last fetch " + esc(when(PS.fetched.at)) : "") : "Not available"}</small></span></li>`
-    + Object.entries(fe).map(([t, e]) => `<li class="attn"><span class="t">${esc(t === "jira" ? "Jira" : "Confluence")} fetch failed<small>${esc(when(e.at))}: ${esc(e.message)}</small></span></li>`).join("")
-    + `</ul>`   // unmapped tickets are listed once, under "Needs you" below
-    + ((PS ? PS.needs : (brief || {}).needs || []).length ? `<h3 class="muted u-mt12 u-mb6">Needs you (${(PS ? PS.needs : brief.needs).length})</h3>${attnOf(PS ? PS.needs : brief.needs)}` : "");
+    + '<p class="muted u-mb10">The full pull runs in chat: <button class="link" data-act="pull-copy-chat">Copy chat command</button></p>';
   LV.pullInboxHtml = `<ul class="rows"><li><span class="t">${inbox.to_read.length ? `${plural(inbox.to_read.length, "file")} to read on the next pull` : "Nothing to read on the next pull"}<small>${inbox.to_read.map(esc).join(" · ")}</small></span></li>`
     + (inbox.deferred.length ? `<li><span class="t">${plural(inbox.deferred.length, "file")} deferred by you<small>${inbox.deferred.map(esc).join(" · ")}. A pull does not read ${inbox.deferred.length === 1 ? "it" : "them"} until you lift the setting.</small></span></li>` : "") + `</ul>`;
   LV.pullSig = PS ? [PS.phase, (PS.last || {}).at, (PS.fetched || {}).at, PS.run_open].join("|") : "";
-  LV.pullStrip = `<p class="pstrip"><a href="#sources">Pull: <b>${PHASE[phase][0]}</b>${brief ? " · last " + esc(LV.pullAt) : ""}</a></p>`;
-  const health = S0.health || [];
-  const HG = { needs: "Needs you", quality: "Data quality", system: "System maintenance" }, groupsH = S0.health_groups || [], nHealth = groupsH.length ? groupsH.reduce((n, g) => n + g.items.length, 0) : health.length;
-  LV.nHealth = nHealth;
-  LV.healthHtml = nHealth ? `<div class="hist rise" style="--i:3"><button class="gh hh" data-hh><span class="pulse"></span><span class="nm">${plural(nHealth, "thing needs", "things need")} a look</span>${CHEV}</button><div class="acc"><div class="in">`
-    + (groupsH.length ? groupsH.map((g) => `<h3 class="muted u-mt12 u-mb6">${HG[g.group]} (${g.items.length})</h3><ul class="rows">${g.items.map((h) => `<li${h.state ? ` class="h-${esc(h.state)}"` : ""}><span class="t">${esc(h.text)}<details class="hdet"><summary>Details</summary><p class="muted">${esc(h.detail)}${h.link ? ` <a href="${esc(h.link)}">Open</a>` : ""}</p></details></span></li>`).join("")}</ul>`).join("") : `<ul class="rows">${health.map((h) => `<li><span class="t">${esc(h)}</span></li>`).join("")}</ul>`)
-    + `</div></div></div>` : "";
+  /* The Today strip: the same per-source facts as Sources > Updates, one short line each. */
+  const stripLine = (x) => `${x.name}: ${x.tone === "bad" ? "last run incomplete" : x.head.replace(/^Last complete fetch /, "fetched ")}${x.parts.length ? ", " + x.parts.filter((p) => !/^Weekly/.test(p)).map((p) => p.replace(/ waiting for your review$/, " to review").replace(/^Nothing to review$|^Nothing waiting for your review$/, "nothing to review")).join(", ") : ""}`;
+  LV.pullStrip = `<p class="pstrip"><a href="#sources" data-act="sources-updates">Pull: <b>${esc(HL.title)}</b></a>${LV.pullSources.map((x) => ` · ${esc(stripLine(x))}`).join("")}</p>`;
+
+  // ---- System health: what the owner can do first, backups and checks live, engine upkeep apart (site_app.health_view; counts in COUNTS above)
+  const HV = S0.health && !Array.isArray(S0.health) ? S0.health : { act: [], later: [], engine: [] };
+  LV.healthView = HV;
+  LV.protect = statusProtect((PS || {}).protection, new Date(), when);
+  LV.protectNeeds = LV.protect.filter((r) => r.need).length;
+  LV.healthNeeds = HV.act.length + LV.protectNeeds;
+  LV.guardFail = statusGuardFailure(((PS || {}).protection || {}).guard, when);
+  LV.decide = statusDecide(decisions, HV.act, needsP, 3);
+  LV.healthLink = `<a href="#health">${LV.healthNeeds ? `System health: ${plural(LV.healthNeeds, "thing", "things")} to do` : "System health"}</a>`;
+
 
   // ---- growth ----
   const gf = (L.growth || {}).framework || { areas: [] }, aname = {}; (gf.areas || []).forEach((a) => (aname[a.key] = a.name));
@@ -163,18 +286,5 @@ window.rebuildLive = function () {
   LV.moreWaitingHtml = moreW ? `<a class="more" href="#questions">${plural(moreW, "more person", "more people")}</a>` : "";
   const think = S0.thinking || [];   // "How Mantis thinks": five answers, each line with the file it came from (tools/thinking.py, read-only)
   LV.thinkingHtml = think.length ? `<div class="hist rise"><button class="gh hh" data-hh><span class="nm">How Mantis thinks</span>${CHEV}</button><div class="acc"><div class="in">${think.map((s) => `<h3 class="muted u-mb6">${esc(s.question)}</h3><ul class="rows">${s.lines.map((l) => `<li><span class="t">${esc(l.text)}${l.source ? `<details class="hdet"><summary>Details</summary><p class="muted">Evidence: ${esc(l.source)}</p></details>` : ""}</span></li>`).join("")}</ul>`).join("")}</div></div></div>` : "";
-  LV.healthNeeds = ((groupsH.find((g) => g.group === "needs") || {}).items || []).length;   // only what the owner can act on marks the settings button
-  LV.healthLink = nHealth ? `<a href="#health">${plural(nHealth, "item needs", "items need")} a look in System health</a>` : "";
 };
 window.rebuildLive();
-
-/* ---- screens that need live content: Changes, Sources, a feature page ---- */
-function changesInner() {
-  const c = LV.counts;
-  return `<div class="card-h"><h2>What changed</h2><span class="hint mono">${LV.pullAt ? "From the pull of " + LV.pullAt : "No pull yet"}</span></div>` +
-    (LV.pullAt ? `<div class="mini"><span>Jira <b>${c.jn}</b> new · <b>${c.jc}</b> changed</span><span>Confluence <b>${c.cn}</b> new · <b>${c.cc}</b> changed</span></div>` : "") +
-    (TOPICS.length ? TOPICS.slice(0, 3).map((x, i) => topicRow(x, i)).join("") + `<div class="acc more-acc"><div class="in">${TOPICS.slice(3).map((x, i) => topicRow(x, i + 3)).join("")}</div></div>` + (TOPICS.length > 3 ? `<button class="more" data-more>${TOPICS.length - 3} more topics</button>` : "") : `<p class="zero">${LV.pullAt ? "Nothing new since the pull before." : "No pull yet. Press Start a pull."}</p>`);
-}
-function topicRow(x) {
-  return `<div class="tp"><button class="tph hh" data-tp>${x.hot ? '<span class="pulse" title="Ties to an overdue task"></span>' : '<span class="sp"></span>'}<span class="t"><b>${esc(x.t)}</b><small>${esc(x.s)}</small></span><span class="tag">${esc(x.tag)}</span>${CHEV}</button><div class="acc"><div class="in"><p class="tpb">${x.more ? esc(x.more) + " " : ""}<span class="srcl">Source: pull of ${esc(LV.pullAt)}</span><a href="${UI.cardUrl(x.slug)}">Open card</a></p></div></div></div>`;
-}

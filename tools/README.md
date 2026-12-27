@@ -162,6 +162,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `noconsole.py` | No console windows from background work (Windows). | standard library |
 | `peopleview.py` | The people command line: list everyone, or show one person with their follow-ups (the part of tools/people.py that needs tools/followups.py). | standard library |
 | `pilot.py` | Test runner for the Ask pilot (IMP-122 step 1): does a cheaper model answer as well as the current one? | standard library |
+| `protect_status.py` | What protects the owner's data and catches engine breakage, as facts for Today and System health (read only). | standard library |
 | `pulldraft.py` | Draft a pull pass by code, so the AI proofreads instead of retyping (IMP-114 items 1 and 2). | standard library |
 | `queryterms.py` | The words of a question, and what they expand to: shared by ask.py and search.py so neither imports the other. | standard library |
 | `reconcile_weekly.py` | The weekly reconcile, as Windows Task Scheduler runs it: `atl.py reconcile --fetch`, once, with a lock and bounded retries. | standard library |

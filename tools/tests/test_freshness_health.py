@@ -156,21 +156,20 @@ class SessionLineTests(unittest.TestCase):
 
 
 class GroupRowTests(unittest.TestCase):
-    def test_item_with_link_shows_in_needs_group(self):
+    def test_item_with_link_shows_in_things_to_do(self):
         import json, tempfile
         import site_app
         items, _ = run_health(fake({"findings": [finding()], "gaps": ["g"]}))
         with tempfile.TemporaryDirectory() as d:
-            m = Path(d)
-            (m / "knowledge" / "map").mkdir(parents=True)
-            (m / "knowledge" / "map" / "health.json").write_text(json.dumps({"items": items}), encoding="utf-8")
-            with mock.patch.object(site_app, "M", m):
-                groups = site_app.health_groups_json()
-        self.assertEqual([g["group"] for g in groups], ["needs", "quality"])   # the gap note is readable too, but not urgent
-        row = groups[0]["items"][0]
-        self.assertEqual(row["link"], "card.html?c=alpha")
-        self.assertTrue(row["text"].startswith("Alpha card depends on Source 0"))
+            p = Path(d) / "health.json"
+            p.write_text(json.dumps({"items": items}), encoding="utf-8")
+            view = site_app.health_view(p)
+        self.assertEqual(len(view["act"]), 1)
+        row = view["act"][0]
+        self.assertEqual(row["items"][0]["link"], "card.html?c=alpha")
+        self.assertTrue(row["items"][0]["text"].startswith("Alpha card"))
         self.assertIn("freshness.py review", row["detail"])
+        self.assertTrue(any("gap" in r["text"] for r in view["engine"]))   # the gap note is readable too, but kept with engine upkeep
 
 
 if __name__ == "__main__":

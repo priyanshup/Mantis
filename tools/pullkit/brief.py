@@ -34,16 +34,41 @@ def pending_counts():
             "last_fetch": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", ""))}
 
 
+def per_source(s, loose_keys, reconcile=None):
+    """One line's facts per source for Sources > Updates and the Today strip. Pure: s is the pull state (mirror/state.json), loose_keys the
+    Jira keys no card owns, reconcile the weekly reconcile's site_status() or None. What waiting and unmapped count is written once, in COUNTS
+    at the top of tools/site_assets/app/live-data.js; this is where they are computed.
+      last_ok   when the last complete fetch of this source started: the checkpoint the next fetch reads from.
+      run       the last fetch run: at, complete (True only when every search was read to its last page), reason, found (items it fetched).
+      verified  when the weekly reconcile last compared the whole mirror completely, or "" when it never did.
+    Nothing here calls coverage complete: a complete run says only that the window from its checkpoint was read in full."""
+    loose = set(loose_keys or ())
+    rec_ok = (reconcile or {}).get("last_ok", "")
+    out = {}
+    for t in ("jira", "confluence"):
+        st = s.get(t) or {}
+        queued = set((s.get("pending") or {}).get(t) or {})
+        lone = len(queued & loose) if t == "jira" else 0
+        run = st.get("status") or None
+        out[t] = {"last_ok": st.get("last_fetch", ""), "waiting": len(queued) - lone, "unmapped": lone,
+                  "run": None if not run else {"at": run.get("at", ""), "complete": bool(run.get("complete")), "reason": run.get("reason", ""), "found": run.get("found", 0)},
+                  "error": st.get("last_error") or None, "verified": rec_ok}
+    return out
+
+
 def status():
     """The one pull status the site shows on Today and Sources. Read only: it writes nothing and calls nothing outside this machine.
 
     phase: never (no pull yet) | fetch_failed | fetch_partial | in_progress (a pull is open in chat: nothing is written until the owner says apply) |
            fetched (waiting items, no pull open: preview next) | attention (the last pull is applied; items need the owner) | applied (applied, nothing left).
-    An unmapped-ticket count is attention, never a failed fetch: only a recorded fetch error makes a fetch failed."""
+    An unmapped-ticket count is attention, never a failed fetch: only a recorded fetch error makes a fetch failed.
+    sources: per_source() for each of Jira and Confluence; reconcile: the weekly reconcile's last run; protection: protect_status.status()."""
     s, b = state(), load_brief()
     last = b.get("last") or {}
     errs = {t: s[t].get("last_error") for t in ("jira", "confluence") if s.get(t, {}).get("last_error")}
-    loose = sum(len(e["keys"]) for e in unmapped())
+    loose_keys = [k for e in unmapped() for k in e["keys"]]
+    loose = len(loose_keys)
+    rec = _reconcile()
     pend = {"jira": len(s["pending"]["jira"]) - loose, "confluence": len(s["pending"]["confluence"])}
     run = s.get("run") or {}
     from pullkit import appview as app_route   # the limited in-app route (fetch, preview, apply): its run is marked via=app and is not "a pull open in chat"
@@ -75,8 +100,24 @@ def status():
         phase = "applied"
     return {"phase": phase, "last": {"at": last.get("at", ""), "since": last.get("since", ""), "waiting": last.get("waiting", 0), "cards": len(last.get("cards", []))},
             "errors": errs, "fetched": {"at": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", "")), "jira": pend["jira"], "confluence": pend["confluence"]},
-            "unmapped": loose, "needs": needs, "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress,
+            "unmapped": loose, "needs": needs, "sources": per_source(s, loose_keys, rec), "reconcile": rec, "protection": _protection(), "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress,
             "app": {"fetch": fe, "cards": len(app.get("cards", [])), "ready": sum(1 for c in app.get("cards", []) if c["can_apply"]), "applied": sum(1 for c in app.get("cards", []) if c["state"] == "applied")}}
+
+
+def _reconcile():
+    try:
+        import reconcile_weekly
+        return reconcile_weekly.site_status()
+    except Exception as e:   # the page then says the weekly check could not be read
+        return {"state": "unreadable", "last_ok": "", "last_end": "", "summary": str(e)[:200]}
+
+
+def _protection():
+    try:
+        import protect_status
+        return protect_status.status()
+    except Exception as e:   # the page says it could not be read; the pull status itself still answers
+        return {"error": str(e)[:200]}
 
 
 def when(stamp):

@@ -1,0 +1,8 @@
+/* status.css: rules for the status screens that app.css and work.css do not cover (widgets-today.js: System health's engine section).
+   Colours, sizes and spacing come from tokens (theme.json). */
+.eng > summary { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; cursor: pointer; font-size: 16px; font-weight: 600; color: var(--ink); }
+.eng[open] > summary { margin-bottom: var(--sp-2); }
+/* Map and Skip on Sources: full-size touch targets (DESIGN.md rule 10) */
+.maprows .acts .btn2, .maprows .acts .link, [data-mp-result] .acts .link { min-height:44px; }
+/* Sources > History: the routes it records and the ones it does not */
+.khcov { margin:4px 0 10px 20px; padding:0; list-style:disc; color:var(--ink-2); } .khcov li { margin:3px 0; }

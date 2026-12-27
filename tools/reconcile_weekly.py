@@ -172,6 +172,15 @@ def problem():
     return ""
 
 
+def site_status():
+    """The last run for the site's pull status, read only: None before the first run. last_ok is the last run that compared both Jira and
+    Confluence completely; state is the latest run's result (ok, failed, or running/skipped while one runs)."""
+    s = status()
+    if not s:
+        return None
+    return {"state": s.get("state", ""), "last_ok": s.get("last_ok", ""), "last_end": s.get("last_end", ""), "summary": str(s.get("summary", ""))[:300]}
+
+
 def describe():
     s = status()
     if not s:

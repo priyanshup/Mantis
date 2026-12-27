@@ -70,6 +70,7 @@
    "stagger_start": 1,
    "cols": [
     [
+     "today.decide",
      "today.work",
      "today.review"
     ],
@@ -111,6 +112,7 @@
    "cols": [
     [
      "sources.status",
+     "sources.unmapped",
      "sources.preview"
     ]
    ],
@@ -132,6 +134,7 @@
    "flat": true,
    "cols": [
     [
+     "sources.khistory",
      "sources.recent"
     ]
    ],
@@ -142,9 +145,11 @@
    "flat": true,
    "cols": [
     [
-     "health.checks",
+     "health.actions",
+     "health.protect",
      "health.thinking",
-     "health.trial"
+     "health.trial",
+     "health.engine"
     ]
    ],
    "hidden": []
@@ -194,6 +199,9 @@
   }
  },
  "widgets": {
+  "today.decide": {
+   "dom_id": "decide"
+  },
   "today.work": {
    "dom_id": "workprev"
   },
@@ -221,15 +229,15 @@
   },
   "sources.pull": {},
   "sources.rules": {},
-  "health.checks": {
-   "raw": true
-  },
+  "health.actions": {},
+  "health.protect": {},
   "health.thinking": {
    "raw": true
   },
   "health.trial": {
    "variant": "shadow"
   },
+  "health.engine": {},
   "growth.proposals": {},
   "growth.evidence": {},
   "meetings.filter": {

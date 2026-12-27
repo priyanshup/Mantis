@@ -93,6 +93,10 @@ const flows = {
     click(w, d.querySelector("[data-act=inbox-choose]")); check(!!d.querySelector("#cfile"), "Sources: Choose a file has a file input to open");
     type(w, d.querySelector("#ctext"), "notes"); click(w, d.querySelector("[data-add]")); await sleep(400);
     check(posted(posts, "api/inbox", (b) => b.text === "notes"), "Sources: Add to inbox sends the text");
+    check(!d.querySelector("[data-pull]") && !!d.querySelector("[data-act=pull-copy-chat]"), "Sources inbox: no button starts a pull; it offers the chat command instead");
+    click(w, d.querySelector("[data-act=pull-copy-chat]")); await sleep(300);
+    check(/Copied|Could not copy/.test((d.querySelector("#toast") || {}).textContent || "") && !posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Sources inbox: Copy chat command copies (or says it could not) and starts nothing");
+    w.eval('ST.sview = "Updates"; show("sources")'); await sleep(300);
     click(w, d.querySelector("[data-pull]")); await sleep(500);
     check(posted(posts, "api/pull-fetch") && !posted(posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");
 
@@ -243,13 +247,13 @@ const flows = {
     const open = [0, 1, 2, 3, 4, 5, 6].map((i) => fxTask(i, { day: i % 2 ? iso(0) : "" }));
     const t = await load("today", { tasks: open });
     const wt = t.d.body.textContent;
-    check(/Showing 5 of 7 open/.test(wt) && !!t.d.querySelector('a[href="#tasks"]'), "Today: the work preview says how many it shows and links to all tasks", (wt.match(/Showing \d+ of \d+ open|No open tasks/) || [""])[0]);
+    check(t.d.querySelectorAll("#workprev .trow").length === 5 && /2 more tasks/.test(wt) && !!t.d.querySelector('a[href="#tasks"]'), "Today: the work preview shows five and links to the rest on Tasks", (wt.match(/\d+ more tasks?|No open tasks/) || [""])[0]);
     check(!t.d.querySelector("#ring, .ringwrap"), "Today: no decorative planned-task dial");
     // (b) every unfinished task is planned for a later day and some are done today: Today has nothing open, yet the tasks still exist (unfinished is not planned for today)
     const later = [0, 1, 2].map((i) => fxTask(10 + i, { day: iso(i + 1) })), doneToday = [0, 1].map((i) => fxTask(20 + i, { status: "done", day: iso(0), done_at: iso(0) }));
     const f = await load("today", { tasks: [...later, ...doneToday] });
     const wf = f.d.body.textContent;
-    check(/No open tasks/.test(wf) && !/Showing \d+ of \d+ open/.test(wf) && !!f.d.querySelector('a[href="#tasks"]'), "Today: when every unfinished task is planned for a later day, Today says there are no open tasks", (wf.match(/Showing \d+ of \d+ open|No open tasks/) || [""])[0]);
+    check(/No open tasks/.test(wf) && !/\d+ more tasks?/.test(wf) && !!f.d.querySelector('a[href="#tasks"]'), "Today: when every unfinished task is planned for a later day, Today says there are no open tasks", (wf.match(/\d+ more tasks?|No open tasks/) || [""])[0]);
     check(f.w.eval("LV.base.tasks.filter((x) => x.status !== 'done').length") === 3 && f.w.eval("LV.laterN") === 3 && f.w.eval("LV.base.tasks.length") === 5, "Today: those tasks still exist, counted as planned for a later day", "laterN " + f.w.eval("LV.laterN"));
     const s = await load("sources"); s.w.eval('ST.sview = "Updates"; show("sources")'); await sleep(300);
     click(s.w, s.d.querySelector("[data-pull]")); await sleep(500); check(posted(s.posts, "api/pull-fetch") && !posted(s.posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");

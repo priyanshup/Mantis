@@ -11,8 +11,12 @@ UI.widget("sources.inbox", () => UI.cardHead("In the inbox", { hint: "decide wha
 const SVIEWS = [["Inbox", "Inbox"], ["Updates", "Updates"], ["Connections", "Connections"], ["History", "History"]];
 const sviewOf = () => (SVIEWS.some(([v]) => v === ST.sview) ? ST.sview : (LV.inboxN ? "Inbox" : "Updates"));
 UI.action("sources-view", (el) => { ST.sview = el.dataset.v; show("sources"); });
+/* Links from Today and System health open the Sources view they talk about (the pull's status, or the inbox), not whichever view was last open. */
+const sourcesAt = (v) => { ST.sview = v; if (location.hash === "#sources") show("sources"); else location.hash = "sources"; };
+UI.action("sources-updates", () => sourcesAt("Updates"));
+UI.action("sources-inbox", () => sourcesAt("Inbox"));
 document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#b-inbox")) ST.sview = "Inbox"; });
-const sviewHint = { Inbox: "Notes and files you captured, waiting for the next pull. Nothing is published.", Updates: "One operation at a time. Fetching refreshes the local Jira and Confluence mirror, the pull state and the preview. Cards, digests and source copies are written only when you press Apply: a backup comes first and each card can be undone.", Connections: "What a pull reads from Jira and Confluence. Read-only.", History: "What was read earlier, and what it fed." };
+const sviewHint = { Inbox: "Notes and files you captured, waiting for the next pull. Nothing is published.", Updates: "One operation at a time. Fetching refreshes the local Jira and Confluence mirror, the pull state and the preview. Cards, digests and source copies are written only when you press Apply: a backup comes first and each card can be undone.", Connections: "What a pull reads from Jira and Confluence. Read-only.", History: "Changes made through Mantis, and what was read earlier." };
 S.sources = () => {
   const v = sviewOf(), screen = v === "Inbox" ? "sources" : "sources." + v.toLowerCase();
   return `<div class="screen">${UI.head("Sources", { sub: sviewHint[v], action: v === "Updates" ? LV.pullBtn : "" })}

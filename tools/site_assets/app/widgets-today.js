@@ -11,10 +11,11 @@ const workOpen = () => planData().gs.flatMap((g) => g.items).filter((x) => !ST.d
 const workRow = (x) => `<li class="trow" data-k="${x.k}" data-over="${x.due && x.due < REAL.today ? 1 : 0}">${rowBody(x, { chip: true })}</li>`;
 function workInner() {
   const P = planData(), all = workOpen(), shown = all.slice(0, WORK_SHOWN), over = P.over;
-  return UI.cardHead("Your work", { hint: all.length ? `Showing ${shown.length} of ${all.length} open` : "" })
+  const rest = all.length - shown.length;   // the budget is five (DESIGN.md rule 8); the rest are on Tasks, in the same order
+  return UI.cardHead("Your work")
     + (LV.saveError ? saveBanner() : "")
     + (shown.length ? `<ul class="rows">${shown.map(workRow).join("")}</ul>` : UI.empty("No open tasks. Add one with Capture."))
-    + `<p class="viewall">${over ? `<a class="link" href="#tasks" data-act="tasks-overdue">Review ${over} overdue ${over === 1 ? "task" : "tasks"}</a>` : ""}<a class="link" href="#tasks">View all tasks</a></p>`;
+    + `<p class="viewall">${over ? `<a class="link" href="#tasks" data-act="tasks-overdue">Review ${over} overdue ${over === 1 ? "task" : "tasks"}</a>` : ""}<a class="link" href="#tasks">${rest ? `${rest} more ${rest === 1 ? "task" : "tasks"}` : "View all tasks"}</a></p>`;
 }
 function refreshWork() { const el = $("#workprev"); if (el) el.innerHTML = workInner(); }
 UI.widget("today.work", () => workInner());
@@ -27,7 +28,7 @@ UI.widget("today.review", () => {
   const row = ([q, i]) => `<li><button class="qrow" data-act="yours-open" data-i="${i}"><span class="dot ${q.pri === "High" ? "hi" : ""}" aria-hidden="true"></span><span class="t clamp">${esc(q.q)}<small>${[stateOf(q), q.pri === "High" ? "High priority" : "", fassoc(q), nm && q.meet === nm ? "On the agenda of " + nm : ""].filter(Boolean).map(esc).join(" · ")}</small></span></button></li>`;
   const crow = (x) => `<li><a class="t" href="${UI.cardUrl(x.slug)}">${esc(x.t)}<small>Recorded change · ${esc(x.s)}</small></a></li>`;
   const empty = !shown.length && !ch.length;
-  return UI.cardHead("Worth reviewing", { hint: all.length || TOPICS.length ? `${shown.length} of ${all.length} questions · ${ch.length} of ${TOPICS.length} changes` : "" })
+  return UI.cardHead("Worth reviewing")
     + (empty ? UI.empty("Nothing assigned to you, and no recorded changes since the last pull.") : `<ul class="rows">${shown.map(row).join("")}${ch.map(crow).join("")}</ul>`)
     + `<p class="viewall"><a class="link" href="#questions" data-act="yours-open">${all.length ? `All ${all.length} questions not waiting on others` : "Questions"}</a>${TOPICS.length ? `<a class="link" href="changes.html">All recorded changes</a>` : ""}</p>`;
 });
@@ -72,9 +73,22 @@ UI.widget("tasks.blocked", () => {
     + `<p class="muted u-mt12">Only tickets Jira marks Blocked, or that wait on one. A ticket is not called blocked because it has been quiet. ${B.dependencies ? `${B.dependencies} more carry a link to an open ticket: dependencies, not listed. ` : ""}This is Jira's status; your own task statuses are separate.</p></details>`;
 });
 
+/* Needs your decision (review B3): at most three lines, the last pull's decisions first, then what System health asks of you (statusDecide in
+   live-data.js). Hidden when there is nothing. The rest is counted by where it lives, one link each. */
+UI.widget("today.decide", () => {
+  const D = LV.decide;
+  if (!D || !D.shown.length) return "";
+  const go = (r) => r.go === "#sources" ? 'href="#sources" data-act="sources-updates"' : `href="${r.go}"`;
+  const row = (r) => `<li><a class="t" ${go(r)}>${esc(r.text)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</a></li>`;
+  return UI.cardHead("Needs your decision")
+    + `<ul class="rows">${D.shown.map(row).join("")}</ul>`
+    + (D.restPull || D.restHealth ? `<p class="viewall">${D.restPull ? `<a class="link" href="#sources" data-act="sources-updates">${D.restPull} more from the pull</a>` : ""}${D.restHealth ? `<a class="link" href="#health">${D.restHealth} more in System health</a>` : ""}</p>` : "");
+});
+
 S.today = () => {
-  const P = planData(), PH = LV.pullPhase, failed = PH === "fetch_failed" || PH === "fetch_partial";
-  const alert = failed ? `<p class="pstate bad" role="alert"><b>${PH === "fetch_failed" ? "The last fetch failed." : "The last fetch was partial."}</b><span class="muted">Nothing was applied.</span><a class="link" href="#sources">Open Sources</a></p>` : "";
+  const P = planData(), PH = LV.pullPhase, failed = PH === "fetch_failed" || PH === "fetch_partial", gf = LV.guardFail;
+  const alert = (failed ? `<p class="pstate bad" role="alert"><b>${PH === "fetch_failed" ? "The last fetch failed." : "The last fetch was incomplete."}</b><span class="muted">Nothing was applied.</span><a class="link" href="#sources" data-act="sources-updates">Open Sources</a></p>` : "")
+    + (gf ? `<p class="pstate bad" role="alert"><b>${esc(gf.title)}</b><span class="muted">${esc(gf.text)}</span><a class="link" href="#health">Open System health</a></p>` : "");
   const sentence = ST.mode === "empty" ? "No tasks for today. Next meeting tomorrow at 09:30." : LV.nextLine;
   return `<div class="screen">${UI.head("Today", { rise: true, sub: LV.dateLong, headline: `<p class="headline">${sentence}</p>` })}${alert}
   ${UI.place("today", P)}
@@ -88,9 +102,39 @@ S.tasks = () => {
   ${UI.place("tasks", P)}</div>`;
 };
 
-/* System health: everything about the engine, apart from the daily work. */
-UI.widget("health.checks", () => LV.healthHtml || UI.card(UI.cardHead("Knowledge and engine checks") + UI.empty("Nothing needs a look."), { plain: true }));
+/* System health (review B3, B9): what you can do first, then backups and checks with what each does not prove, then engine upkeep, closed.
+   Rows come from site_app.health_view (built) and statusProtect (live); repo paths, IDs and commands stay inside Details. */
+const HEALTH_SHOWN = 5;
+const hRow = (r) => {
+  const items = (r.items || []).length ? `<ul class="rows">${r.items.map((i) => `<li><span class="t">${i.link ? `<a href="${esc(i.link)}">${esc(i.text)}</a>` : esc(i.text)}</span></li>`).join("")}</ul>` : "";
+  const tech = r.detail ? (items ? `<details class="hdet"><summary>Technical detail</summary><p class="muted">${esc(r.detail)}</p></details>` : `<p class="muted">${esc(r.detail)}</p>`) : "";
+  const go = r.go === "#sources" ? `<a class="link" href="#sources" data-act="sources-inbox">Open the inbox</a>` : "";
+  return `<li${r.level === "warn" ? ' class="attn"' : ""}><span class="t">${esc(r.text)}${items || tech ? `<details class="hdet"><summary>Details</summary>${items}${tech}</details>` : ""}</span>${go}</li>`;
+};
+UI.widget("health.actions", () => {
+  const HV = LV.healthView || { act: [], later: [] }, act = HV.act || [], later = HV.later || [];
+  const shown = act.slice(0, HEALTH_SHOWN), rest = act.slice(HEALTH_SHOWN);
+  return UI.cardHead("Things to do", { hint: HV.date ? (() => { const d = new Date(HV.date + "T12:00:00"); return `health report of ${d.getDate()} ${MONTHS[d.getMonth()]}`; })() : "" })
+    + (HV.error ? `<p class="pstate bad" role="alert"><b>${esc(HV.error)}</b><span class="muted">Rebuild the site to write it again.</span></p>` : "")
+    + (shown.length ? `<ul class="rows">${shown.map(hRow).join("")}</ul>` : HV.error ? "" : UI.empty("Nothing in the health report needs you."))
+    + (rest.length ? `<details class="hdet"><summary>${rest.length} more ${rest.length === 1 ? "thing" : "things"} to do</summary><ul class="rows">${rest.map(hRow).join("")}</ul></details>` : "")
+    + (later.length ? `<details class="hdet u-mt12"><summary>Worth a look when you have time: ${later.length}</summary><ul class="rows">${later.map(hRow).join("")}</ul></details>` : "");
+});
+UI.widget("health.protect", () => UI.cardHead("Backups and checks", { hint: "read live" })
+  + `<ul class="rows">${(LV.protect || []).map((r) => `<li class="${r.tone === "bad" ? "h-failed" : r.need ? "attn" : ""}"><span class="t">${esc(r.label)}: ${esc(r.text)}<small>${esc(r.limit)}</small>${r.detail ? `<details class="hdet"><summary>Details</summary><p class="muted">${esc(r.detail)}</p></details>` : ""}</span></li>`).join("")}</ul>`);
+UI.widget("health.engine", () => {
+  const eng = (LV.healthView || {}).engine || [];
+  return `<details class="eng"><summary>Engine maintenance</summary><p class="muted u-mb6">Mantis's own upkeep: core documents, code checks and budgets. Nothing here changes your knowledge.</p>`
+    + (eng.length ? `<ul class="rows">${eng.map(hRow).join("")}</ul>` : UI.empty("Nothing to look after.")) + `</details>`;
+});
 UI.widget("health.thinking", () => LV.thinkingHtml);
 UI.widget("health.trial", () => focusRankInner());
-S.health = () => `<div class="screen">${UI.head("System health", { rise: true, sub: "What happened, what it affects, and what to do. Engine upkeep is kept apart from the quality of your knowledge." })}
+S.health = () => {
+  const n = LV.healthNeeds || 0, a = ((LV.healthView || {}).act || []).length, b = LV.protectNeeds || 0;
+  const sub = n ? `${n} ${n === 1 ? "thing needs" : "things need"} you: ${a} to do and ${b} in backups and checks. Engine upkeep is kept apart, at the end.` : "Nothing needs you. Engine upkeep is kept apart, at the end.";
+  return `<div class="screen">${UI.head("System health", { rise: true, sub })}
   ${UI.place("health", null)}</div>`;
+};
+
+/* The skip link (site_app.page_app) moves focus to the screen without changing the address, so the router does not read "#main" as a screen. */
+UI.action("skip-main", () => { const m = $("#main"); if (m) m.focus(); });

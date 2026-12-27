@@ -10,10 +10,17 @@ const PV_STATE = { applied: "Applied", already_applied: "Already applied", refus
 
 function previewInner() {
   const P = pvData(), f = P.fetch || {}, cards = P.cards || [], pr = P.proposal;
-  const head = UI.cardHead("Preview and apply", { hint: pr ? `made ${pvWhen(pr.created)}${pr.expired ? " · expired" : ""}` : "limited route, no model" });
+  const head = UI.cardHead("Preview and apply", { hint: pr && !pr.expired ? `made ${pvWhen(pr.created)}` : "limited route, no model" });
   if (f.state === "running") { pvEnsurePoll(); return head + `<p role="status" class="pstate"><b>Fetching and previewing…</b><span class="muted">Reading Jira and Confluence. Nothing is written to your knowledge.</span></p>`; }
   const fail = f.state === "failed" ? `<p class="pstate bad" role="alert"><b>The fetch failed</b><span class="muted">${esc(f.error || "")}</span></p>` : "";
   if (!pr) return head + fail + `<p class="muted">No preview yet. Press Fetch and preview.</p>`;
+  /* An expired preview (older than a day) cannot be applied, so its cards are not shown as if they could be. Only cards this preview already
+     wrote stay listed, so their Undo is still reachable. */
+  if (pr.expired) {
+    const kept = cards.filter((c) => c.state === "applied" || c.state === "written_not_marked");
+    return head + fail + `<p class="pstate old" role="status"><b>The last preview expired</b><span class="muted">It was made ${esc(pvWhen(pr.created))} and a preview lasts a day. Nothing in it can be applied now. Press Fetch and preview for a current one.</span></p>`
+      + (kept.length ? `<h3 class="muted u-mt12 u-mb6">Applied from it earlier</h3><ul class="rows">${kept.map((c) => `<li class="pvrow"><span class="t"><b>${esc(c.title)}</b> <span class="chip">${esc(PV_STATE[c.state] || c.state)}</span></span><button class="link" data-act="pull-undo" data-slug="${esc(c.slug)}"${PV_BUSY ? " disabled" : ""}>Undo</button></li>`).join("")}</ul>` : "");
+  }
   const ok = cards.filter((c) => c.can_apply), pick = (c) => PV_SEL.has(c.slug);
   [...PV_SEL].forEach((s) => { if (!ok.some((c) => c.slug === s)) PV_SEL.delete(s); });
   const row = (c) => {
@@ -28,9 +35,9 @@ function previewInner() {
   };
   const last = PV_LAST ? `<h3 class="muted u-mt12 u-mb6">Last apply</h3><ul class="rows">${Object.entries(PV_LAST).map(([s, r]) => `<li class="${/refused|failed|not_marked|partial/.test(r.state) ? "attn" : ""}"><span class="t">${esc((cards.find((c) => c.slug === s) || {}).title || s)}: ${esc(PV_STATE[r.state] || r.state)}<small>${esc(r.detail)}</small></span></li>`).join("")}</ul>` : "";
   const bar = ok.length ? `<div class="acts u-mt12"><button class="link" data-act="pull-select-all"${PV_BUSY ? " disabled" : ""}>${ok.every(pick) ? "Deselect all" : "Select all eligible"}</button><button class="btn2" data-act="pull-apply"${PV_BUSY || !PV_SEL.size ? " disabled" : ""}>${PV_BUSY ? "Applying…" : `Apply selected (${PV_SEL.size})`}</button></div>` : "";
-  return head + fail + (pr.expired ? `<p class="pstate old" role="status"><b>This preview has expired</b><span class="muted">It is older than a day. Fetch and preview again.</span></p>` : "")
+  return head + fail
     + `<p class="muted u-mb10">Only digest sections, card paragraphs, source copies and the digested mark are written, and only what you see here. A backup is taken first.</p>`
-    + (cards.length ? `<ul class="rows">${cards.map(row).join("")}</ul>` : pr.expired ? `<p class="pstate" role="status"><b>Nothing to apply</b><span class="muted">This expired preview held no card changes. Fetch and preview for a current one.</span></p>` : `<p class="pstate" role="status"><b>The preview is empty</b><span class="muted">The fetch left nothing to apply to a card. Nothing is waiting.</span></p>`) + bar + last;
+    + (cards.length ? `<ul class="rows">${cards.map(row).join("")}</ul>` : `<p class="pstate" role="status"><b>The preview is empty</b><span class="muted">The fetch left nothing to apply to a card. Nothing is waiting.</span></p>`) + bar + last;
 }
 UI.widget("sources.preview", () => previewInner());
 

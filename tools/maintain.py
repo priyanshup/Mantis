@@ -121,6 +121,12 @@ def prune_asset_files():
 FRESH_AREA = "Needs review: a dependency changed"
 
 
+def _evidence(text):
+    """A change's evidence as the reader sees it. A file dependency has no line counts, and "(None lines before, None now)" is noise."""
+    t = str(text or "")
+    return "" if not t or "None lines" in t else t
+
+
 def freshness_health(add, skipped, root=None):
     """Items whose dependency changed (tools/freshness.py). The check is imported late and may be missing or fail: then the
     area is reported as not verified, so an earlier finding stays visible and is never counted as resolved. Nothing here clears
@@ -135,11 +141,13 @@ def freshness_health(add, skipped, root=None):
     findings = [f for f in findings if f.get("kind") != "core"]   # core documents already have their own Health line (corefresh)
     for f in findings:
         ch = f.get("changed") or []
-        what = "; ".join(f"{c.get('label') or c.get('dep', '')}" + (f" ({c['evidence']})" if c.get("evidence") else "") for c in ch) or "a dependency"
+        what = "; ".join(f"{c.get('label') or c.get('dep', '')}" + (f" ({_evidence(c.get('evidence'))})" if _evidence(c.get("evidence")) else "") for c in ch) or "a dependency"
         label = f.get("label") or f.get("item", "")
-        msg = (f"{label} depends on {what}, which changed since it was last reviewed. {f.get('reason', '')} "
+        reason = f.get("reason", "") if not str(f.get("reason", "")).startswith(label) else ""   # the reason often repeats the sentence before it
+        msg = (f"{label} depends on {what}, which changed since it was last reviewed. {reason} "
                f"Open {f.get('link', '')} and check it. When done: `python tools/freshness.py review {f.get('item', '')} no_change|updated`.")
-        add("todo", FRESH_AREA, " ".join(msg.split()), key=f["key"], link=f.get("link", ""), state="pending")
+        add("todo", FRESH_AREA, " ".join(msg.split()), key=f["key"], link=f.get("link", ""), state="pending",
+            kind=f.get("kind", ""), label=label, deps=[c.get("label") or c.get("dep", "") for c in ch])   # for the site's grouped line (site_app.health_view)
     if unassessed:
         add("info", FRESH_AREA, f"Freshness not assessed for {unassessed} tracked item(s): a baseline was recorded, so their present content is not confirmed current. "
                                 "`python tools/freshness.py review <item> no_change|updated` marks one reviewed.", key="freshness:baseline", state="unverified")

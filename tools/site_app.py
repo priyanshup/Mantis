@@ -111,44 +111,145 @@ def recent_json(features, n=6):
     return rows
 
 
-def health_json():
-    p = M / "knowledge" / "map" / "health.md"
-    if not p.exists():
-        return []
-    return [_plain(re.sub(r"^- \*\*Fix\*\* \([^)]*\):\s*", "", l), 140) for l in p.read_text(encoding="utf-8").splitlines() if l.startswith("- **Fix**")]
+# System health, organised around what the owner can do (site_app.health_view). Each warning of the health report (maintain.py) goes to one
+# section: "act" = something only the owner can decide or do; "later" = worth a look, not urgent; "engine" = upkeep of Mantis itself, kept
+# collapsed. The safety net and backups are not listed here: the page shows them live in "Backups and checks" (protect_status.py).
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+HEALTH_ENGINE = {"Core files", "Commits", "Evaluation", "Skills", "Temp", "Tripwire", "Build", "Reconcile", "Classifier", "Digests", "Archive", "Reviews"}
+HEALTH_LATER = {"Jira mapping", "Deferred", "Diagrams", "Duplicates"}
+HEALTH_LIVE = {"Safety net", "Backup"}
+FRESH = "Needs review: a dependency changed"
 
 
-# Where each health area goes on Sources: what only the owner can settle, the quality of what was read, and the upkeep of Mantis itself.
-HEALTH_GROUP = {"Inbox": "needs", "Jira mapping": "needs", "Questions": "needs",
-                "Safety net": "system", "Commits": "system", "Evaluation": "system", "Skills": "system", "Backup": "system", "Temp": "system", "Tripwire": "system", "Settings": "system"}
+def _say(msg, n=150):
+    """The first plain sentence of a health message: no commands, repo paths, Mantis IDs or code. The full message stays in Details."""
+    t = re.sub(r"`[^`]*`", "", _plain(msg, 2000))
+    t = re.sub(r"\((?:see )?(?:file:)?(?:mantis|tools|docs|map)/[^)]*\)", "", t)   # "(see map/cards.md)" goes whole
+    t = re.sub(r"\b(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}:\d{2})(?::\d{2})?)?\b", lambda m: f"{int(m.group(3))} {MONTHS[int(m.group(2)) - 1]}" + (f" {m.group(4)}" if m.group(4) else ""), t)
+    t = re.sub(r"\bMANTIS-[A-Z]+-\d+\b:? ?", "", t)
+    t = re.sub(r"\(?\b(?:file:|files:)?(?:mantis|tools|docs|map)/[\w./<>#?=&%-]*\)?", "", t)
+    parts = [x for x in re.split(r"(?<=[.!?])\s+|;\s+", t) if x.strip() and not re.search(r"\bpython\b|\.py\b|\brun it\b", x, re.I)]
+    head = re.sub(r"\s+([,.:;])", r"\1", re.sub(r"\s{2,}", " ", (parts[0] if parts else t))).strip(" .:;,")
+    return (_plain(head, n).rstrip(".") + ".") if head else ""
 
 
-def health_groups_json():
-    """The warnings of the health report in three groups. `text` is a readable summary; `detail` is the full line with its commands and paths, shown behind Details."""
-    p = M / "knowledge" / "map" / "health.json"
+def _lead(msg, n=150):
+    """The part of a message before its list (": a, b, c"), as a sentence. "25 digests are over the budget: X (21 KB), Y" says only the count."""
+    head = msg.split(": ", 1)[0]
+    if head.count("(") > head.count(")"):   # the colon sat inside brackets: "(most: 'promotions', 28)"
+        head = head.rsplit(" (", 1)[0]
+    return _say(head, n)
+
+
+SAY = {   # areas whose message carries a list of names, slugs or IDs: say what to do and how many; the list stays in Details
+    "Counterevidence": lambda m: _num(m, "{n} card claims are qualified or disputed by another source: reread them and decide what the card says."),
+    "Claims": lambda m: _num(m, "{n} card claims are not supported by their own cited source: the card keeps them until you decide.") if "not supported" in m else _num(m, "{n} card claims are only partly supported or too thin to judge: worth a reread."),
+    "Repeats": lambda m: _num(m, "{n} pages, epics or stories say something twice."),
+    "Duplicates": lambda m: "Some digests read almost alike; the same card covers them.",
+    "Digests": _lead, "Wording": _lead, "Answers": _lead, "Reviews": _lead, "Citations": _lead, "Registers": _lead,
+    "Jira mapping": lambda m: "A Jira Feature is shared by two or more cards, so its tickets stay unmapped until each is listed under its card.",
+    "Cards": lambda m: _num(m, "{n} documents are linked to no card.") if "linked to no card" in m else _say(m),
+}
+
+
+def _num(msg, text):
+    m = re.match(r"\D*?(\d+)", msg)
+    return text.format(n=m.group(1) if m else "Some")
+
+
+def _readable(label, empty="An item"):
+    """A page's or card's label as words: "user-stories/promotions/06-block-overlapping.md" becomes "Block overlapping"; IDs and "file:" go."""
+    t = re.sub(r"\bMANTIS-[A-Z]+-\d+\b\s*|^files?:", "", str(label or "")).strip()
+    if "/" in t or t.endswith(".md"):
+        t = _cap(re.sub(r"^\d+[-_ ]*", "", t.rsplit("/", 1)[-1].rsplit(".", 1)[0]).replace("-", " ").replace("_", " "))
+    return t or empty
+
+
+def _cap(t):
+    """Sentence case for a name made from a file name or slug ("block-overlapping" reads "Block overlapping")."""
+    return t[:1].upper() + t[1:] if t else t
+
+
+def _plural(n, one, many=None):
+    return f"{n} {one if n == 1 else (many or one + 's')}"
+
+
+def health_view(p=None):
+    """{"act", "later", "engine": [rows], "date", "unverified"} from health.json. A row: {"area", "text" (one plain sentence), "n" (how many findings
+    it stands for), "level", "detail" (the full messages, commands and all, for Details), "items" ([{"text", "link"}], optional), "go" (a screen, optional)}.
+    One row per kind of action: 32 "X depends on Y" findings are one row that says how many, with each of them listed under Details."""
+    p = p or (M / "knowledge" / "map" / "health.json")
     try:
-        items = json.loads(p.read_text(encoding="utf-8")).get("items", [])
+        d = json.loads(p.read_text(encoding="utf-8"))
+        items = d.get("items", [])
     except (OSError, ValueError, AttributeError):
-        return []
-    out = {"needs": [], "quality": [], "system": []}
-    uncited = []   # "<card> lists <docs> as a source but never cites it": one line for all the cards, each kept in Details
+        return {"act": [], "later": [], "engine": [], "date": "", "unverified": 0, "error": "The health report could not be read."}
+    out = {"act": [], "later": [], "engine": []}
+    rank = {"warn": 0, "todo": 1, "info": 2}
+    bucket = {}
+
+    def put(group, key, it, text, **extra):
+        row = bucket.get(key)
+        if row is None:
+            row = bucket[key] = {"area": it.get("area", ""), "text": text, "n": 0, "level": it.get("level", "info"), "detail": [], "group": group, **extra}
+            out[group].append(row)
+        row["n"] += 1
+        row["detail"].append(_plain(it.get("msg", ""), 1200))
+        if rank.get(it.get("level"), 2) < rank.get(row["level"], 2):
+            row["level"] = it.get("level")
+        return row
+
     for it in items:
-        review = it.get("area") == "Needs review: a dependency changed" and it.get("level") == "todo"   # tools/freshness.py findings: owner action, with a link
-        note = it.get("area") == "Needs review: a dependency changed" and it.get("level") == "info"   # baseline and coverage notes: readable, not urgent
-        if it.get("level") != "warn" and not review and not note:
+        area, lvl = it.get("area", ""), it.get("level", "info")
+        if area in HEALTH_LIVE:
             continue
-        full = _plain(it.get("msg", ""), 1200)
-        if re.search(r" lists .+ as a source but never cites it", full):
-            uncited.append(full)
-            continue
-        head = re.split(r"(?<=[.!?])\s|;\s| Run | python | Check the card", full)[0].strip(" .")
-        row = {"area": it.get("area", ""), "text": _plain(head, 150) + ".", "detail": full, "state": it.get("state", "")}
-        if review and re.match(r"[\w./#?=&%-]+$", str(it.get("link", ""))):
-            row["link"] = it["link"]   # site-relative only
-        out["needs" if review else HEALTH_GROUP.get(it.get("area", ""), "quality")].append(row)
-    if uncited:
-        out["quality"].append({"area": "Cards", "text": f"{len(uncited)} cards list sources they never cite.", "detail": " | ".join(uncited), "state": "info"})
-    return [{"group": g, "items": out[g]} for g in ("needs", "quality", "system") if out[g]]
+        fkind = it.get("kind") or (str(it.get("key", "")).split(":") + ["", ""])[1]   # older reports carry the kind only in the key
+        if area == FRESH and fkind == "backlog":
+            put("engine", "fresh-backlog", it, "")
+        elif area == FRESH and lvl == "todo":
+            r = put("act", "fresh", it, "")
+            link = it.get("link", "") if re.match(r"[\w./#?=&%-]+$", str(it.get("link", ""))) else ""   # site-relative only
+            msg = it.get("msg", "")
+            label = it.get("label") or msg.split(" depends on ")[0]
+            deps = it.get("deps") or [re.sub(r"\s*\((?:content changed|the source|file:|files:).*$", "", x) for x in re.split(r";\s*", (re.search(r" depends on (.*?), which changed", msg) or re.search("()", "")).group(1)) if x]
+            names = list(dict.fromkeys(_readable(x, "a source document") for x in deps))
+            r.setdefault("items", []).append({"text": _readable(label) + (f" (depends on {', '.join(names)})" if names else ""), "link": link})
+        elif area == FRESH:
+            put("engine", "fresh-note:" + str(it.get("key", "")), it, _say(it.get("msg", "")))
+        elif area == "Core files":
+            r = put("engine", "core", it, "")
+            r.setdefault("items", []).append({"text": it.get("msg", "").split(" needs review")[0].strip(), "link": ""})
+        elif area == "Inbox":
+            put("act", "inbox", it, "", go="#sources")
+        elif area == "Cards" and str(it.get("key", "")).startswith("split:"):
+            r = put("act", "split", it, "")
+            r.setdefault("items", []).append({"text": _cap(it["key"][6:].replace("-", " ")), "link": ""})
+        elif re.search(r" lists .+ as a source but never cites it", it.get("msg", "")):
+            put("act", "uncited", it, "")
+        else:
+            group = "engine" if area in HEALTH_ENGINE else ("later" if area in HEALTH_LATER or lvl == "info" else "act")
+            put(group, f"{area}:{len(bucket)}", it, (SAY.get(area) or _say)(it.get("msg", "")))
+
+    texts = {   # the grouped rows say what to do and how many, in words
+        "fresh": lambda r: f"Recheck {_plural(r['n'], 'card or page', 'cards and pages')}: something {'it depends' if r['n'] == 1 else 'they depend'} on changed since {'it was' if r['n'] == 1 else 'they were'} last reviewed.",
+        "fresh-backlog": lambda r: f"{_plural(r['n'], 'engine plan entry', 'engine plan entries')} depend on code that changed since they were reviewed.",
+        "core": lambda r: f"{_plural(r['n'], 'core document is', 'core documents are')} flagged for review: something {'it' if r['n'] == 1 else 'they'} rely on changed.",
+        "inbox": lambda r: f"{_plural(r['n'], 'file waits', 'files wait')} in the inbox for the next pull.",
+        "split": lambda r: f"{_plural(r['n'], 'card is', 'cards are')} too large to read cheaply: consider splitting {'it' if r['n'] == 1 else 'them'}.",
+        "uncited": lambda r: f"{_plural(r['n'], 'card lists', 'cards list')} sources {'it never cites' if r['n'] == 1 else 'they never cite'}.",
+    }
+    for key, row in bucket.items():
+        if key in texts:
+            row["text"] = texts[key](row)
+        row["detail"] = " | ".join(row["detail"])
+        row.pop("group", None)
+    for g in out.values():
+        g.sort(key=lambda r: rank.get(r["level"], 2))
+    unv = len(d.get("unverified") or [])
+    if unv:
+        out["engine"].append({"area": "Unverified", "text": f"{_plural(unv, 'earlier finding was', 'earlier findings were')} not re-checked in the last report, so {'it is' if unv == 1 else 'they are'} not known to be fixed.",
+                              "n": unv, "level": "info", "detail": " | ".join(_plain(f"({r.get('area', '')}) {r.get('msg', '')} Last seen {r.get('last_seen', '')}.", 600) for r in d["unverified"])})
+    return {**out, "date": d.get("date", ""), "unverified": unv}
 
 
 def blocked_json():
@@ -175,11 +276,11 @@ def thinking_json():
 def static_json(features, built):
     docs = len(list((M / "02_digests").glob("MANTIS-DOC-*.md")))
     return json.dumps({"built": built, "docs": docs, "features": features_json(features), "topics": len([t for t in TOPICS if not archived(t["slug"])]), "topicsList": topics_json(),
-                       "questions": questions_json(features), "recent": recent_json(features), "health": health_json(), "health_groups": health_groups_json(), "blocked": blocked_json(), "thinking": thinking_json()}, ensure_ascii=False)
+                       "questions": questions_json(features), "recent": recent_json(features), "health": health_view(), "blocked": blocked_json(), "thinking": thinking_json()}, ensure_ascii=False)
 
 
 # Load order matters: a later file may extend or wrap an earlier one. Define each function once (tools/stylelint.py checks).
-SCRIPTS = ["ui.js", "platform.js", "screens-base.js", "screens-questions-growth.js", "tasks-add-edit-inbox.js", "task-status.js", "controls-kit.js", "agenda-calendar.js", "week-view.js", "today-features-layout.js", "snooze-history.js", "groups-refill.js", "group-ranking.js", "widgets-today.js", "widgets-sources.js", "widgets-growth.js", "widgets-meetings-questions.js", "widgets-features.js", "feature-meetings.js", "feature-filters.js", "feature-inbox.js", "feature-inbox-items.js", "feature-capture.js", "feature-growth.js", "feature-focusrank.js", "feature-pullpreview.js", "live-data.js", "feature-reader.js", "behaviour-core.js", "behaviour-questions-growth.js", "behaviour-tasks-palette.js", "behaviour-controls.js", "behaviour-agenda.js", "motion-delight.js", "motion-indicators-peek.js", "behaviour-plan-settle.js", "behaviour-group-reorder.js", "board-drag.js", "save-live.js", "start.js", "tooltips.js"]
+SCRIPTS = ["ui.js", "platform.js", "screens-base.js", "screens-questions-growth.js", "tasks-add-edit-inbox.js", "task-status.js", "controls-kit.js", "agenda-calendar.js", "week-view.js", "today-features-layout.js", "snooze-history.js", "groups-refill.js", "group-ranking.js", "widgets-today.js", "widgets-sources.js", "widgets-history.js", "feature-mapping.js", "widgets-growth.js", "widgets-meetings-questions.js", "widgets-features.js", "feature-meetings.js", "feature-filters.js", "feature-inbox.js", "feature-inbox-items.js", "feature-capture.js", "feature-growth.js", "feature-focusrank.js", "feature-pullpreview.js", "live-data.js", "feature-reader.js", "behaviour-core.js", "behaviour-questions-growth.js", "behaviour-tasks-palette.js", "behaviour-controls.js", "behaviour-agenda.js", "motion-delight.js", "motion-indicators-peek.js", "behaviour-plan-settle.js", "behaviour-group-reorder.js", "board-drag.js", "save-live.js", "start.js", "tooltips.js"]
 
 
 def _layout():
@@ -194,10 +295,11 @@ def page_app(built):
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 {site_chrome.head_links('', fonts=site_chrome.FONTS[:2])}
 <title>Mantis</title>
-{site_chrome.stylesheets('', 'assets/app/app.css')}<link rel="stylesheet" href="assets/app/work.css"></head>
+{site_chrome.stylesheets('', 'assets/app/app.css')}<link rel="stylesheet" href="assets/app/work.css"><link rel="stylesheet" href="assets/app/status.css"></head>
 <body>
+<a class="skip-link" href="#main" data-act="skip-main">Skip to content</a>
 {site_chrome.sidebar('', '', app=True)}{site_chrome.topbar('', '', app=True, find_id="b-find", theme_attrs='id="b-theme" aria-label="Switch to dark theme"')}
-<main id="main" aria-busy="true"><div class="boot" role="status"><span class="skel sk-h"></span><span class="skel sk-sub"></span><div class="sk-cols"><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div></div><span class="sr">Loading Mantis</span></div></main>
+<main id="main" tabindex="-1" aria-busy="true"><div class="boot" role="status"><span class="skel sk-h"></span><span class="skel sk-sub"></span><div class="sk-cols"><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div><div class="sk-card"><span class="skel sk-t"></span><span class="skel sk-row"></span><span class="skel sk-row"></span></div></div><span class="sr">Loading Mantis</span></div></main>
 <div id="layer"></div>
 <div class="lab" hidden><button data-mode="normal" aria-pressed="true">Normal</button></div>
 <script>window.APP_LAYOUT={_layout()};window.APP_SCRIPTS={json.dumps(SCRIPTS)};</script>
