@@ -14,8 +14,10 @@ at first, and make sure only one thing answers.
 1. **One focal point per block.** One primary action per screen; a second one becomes a text link.
    Drop decoration that carries no information: captions for their own sake, counters nobody needs
    ("3 of 11"), repeated labels.
-2. **The accent means "look here".** Orange only for the main button, the current tab and a high-priority
-   item. A selected state is an underline, never a filled block.
+2. **The accent means "look here".** The accent is green (`--accent` and `--accent-text` in `theme.json`, one value
+   per theme), used only for the main button, the current tab, a high-priority item and the focus ring. A selected tab is
+   an underline, never a filled block; a selected chip is a light wash with a heavier weight and an edge (rule 21), never
+   colour alone.
 3. **Bold is for the result.** At most one bold phrase per paragraph, and it is the outcome.
 4. **Each fact once per screen.** One count from one query everywhere (the Questions badge, the tab and
    Today agree). A card's sources, questions and people live in their tab or the side column, not again
@@ -32,7 +34,9 @@ at first, and make sure only one thing answers.
 9. **Themes.** Follow the system until the owner clicks the switch; remember only the click. Two states.
    Both themes get equal care.
 10. **Accessibility floor.** Nothing under 12px; AA contrast in both themes; real buttons and links, 44px
-    targets for primary actions, a visible focus ring; reduced motion turns motion off.
+    targets for primary actions, a visible focus ring; reduced motion turns motion off. Every page starts with a
+    skip link to its main content (`.skip-link` in `chrome.css`), shown when it has focus. `tools/guard_browser.py`
+    checks small text, contrast, sideways scroll and touch targets on every page, System health included.
 11. **Show only what changes what the owner does.** A row carries who to ask, a deadline, a blocker and a
     high-priority dot; time, notes and history open with it. Hide empty blocks; say an explanation only
     when a list is empty. Never show Mantis IDs or repo paths.
@@ -40,7 +44,7 @@ at first, and make sure only one thing answers.
     not restyled. Each open question sits on one meeting agenda; a pull line that says nothing changed
     is left out.
 13. **Waiting has a shape.** Content on its way shows skeleton rows in the shape of what is coming, and the
-    header's bottom edge carries an orange sweep while anything loads or runs. No spinners.
+    header's bottom edge carries an accent-coloured sweep while anything loads or runs. No spinners.
 14. **Menus and panels close the way people expect.** A click outside or Esc closes any menu or side panel.
 15. **Hover changes colour, never size.** No font, size, weight, case or padding in a hover rule; a control looks
     the same before and under the pointer, only its fill or edge changes.

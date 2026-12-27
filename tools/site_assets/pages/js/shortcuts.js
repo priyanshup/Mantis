@@ -7,7 +7,7 @@ Mantis.define("shortcuts", ["core", "scroll-lock", "ui-env"], (m_core, m_scrollL
   // ---- The shortcuts sheet (?), "/" for search, and G then a letter to go to a page ----
   const kbd = (k) => `<kbd>${k}</kbd>`;
   const KEYS = [
-    ["Go anywhere", [["Search or ask", [["Ctrl", "K"]]], ["Same, from anywhere", [["/"]]], ["Today, Meetings, Features", [["G", "T"], ["G", "M"], ["G", "F"]]], ["Questions, Sources, Growth", [["G", "Q"], ["G", "S"], ["G", "R"]]]]],
+    ["Go anywhere", [["Search or ask", [["Ctrl", "K"]]], ["Ask Mantis from the search box (a paid call; Enter alone never asks)", [["Ctrl", "Enter"]]], ["Same, from anywhere", [["/"]]], ["Today, Meetings, Features", [["G", "T"], ["G", "M"], ["G", "F"]]], ["Questions, Sources, Growth", [["G", "Q"], ["G", "S"], ["G", "R"]]]]],
     ["Tasks on Today", [["Move a task or a group up or down", [["Alt", "↑"], ["Alt", "↓"]]], ["Mark done", [["Space"]], "on its checkbox"]]],
     ["Menus and panels", [["Close", [["Esc"]]]]],
     ["This sheet", [["Show or hide the shortcuts", [["?"]]]]]];

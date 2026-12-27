@@ -1,5 +1,6 @@
 """The library page, the single-document page and the search index."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
+import base64
 import hashlib
 import re
 from pagebuild.decisions import page_decisions
@@ -12,8 +13,9 @@ from pagebuild.registry import ASSETS, CHANGES, GRAPH, OPEN, TOPICS, on_roadmap
 from pagebuild.text import ID, esc, n_
 
 
-KIND_LABEL = {"Epic": "Epic", "Story": "Story", "Confluence page": "Confluence page", "Knowledge doc": "Mantis documentation"}
-DELIVERABLE = ("Epic", "Story", "Confluence page")   # reusable, written for the company; the rest is Mantis's own documentation
+KIND_LABEL = {"Epic": "Epic", "Story": "Story", "Confluence page": "Confluence page", "Knowledge doc": "Notes and prep", "Mantis doc": "About Mantis"}
+DELIVERABLE = ("Epic", "Story", "Confluence page")   # reusable, written for the company
+CATEGORY = {"Knowledge doc": "internal", "Mantis doc": "engine"}   # the owner's own notes and prep; documents about Mantis itself (loaders.is_engine_doc)
 
 
 def fresh(it, behind):
@@ -21,7 +23,7 @@ def fresh(it, behind):
     and no flag does not prove it is current."""
     if it.get("file") in behind:
         return "review", behind[it["file"]]["why"] + ". A flag is not proof the content is wrong; nothing was changed for you."
-    if it["kind"] != "Knowledge doc" and it.get("where") and it.get("file"):
+    if it["kind"] in DELIVERABLE and it.get("where") and it.get("file"):
         return "none", "The card has not changed since this was last updated, as far as the last check could tell. That does not prove it is current."
     return "none", "Not checked: no card is linked to this."
 
@@ -30,7 +32,7 @@ def doc_row(it, behind):
     it["fresh"], why = fresh(it, behind)
     flagged = it["fresh"] == "review"
     kind, ctx = KIND_LABEL[it["kind"]], it.get("where") or ""
-    cat = "deliverable" if it["kind"] in DELIVERABLE else "internal"
+    cat = "deliverable" if it["kind"] in DELIVERABLE else CATEGORY.get(it["kind"], "internal")
     pub = work_pill(it["status"]) if it["status"] else ""
     q = f'{it["title"]} {kind} {ctx}'.lower()
     return (f'<details class="lib-row" data-view="documents" data-cat="{cat}" data-type="{esc(kind)}" data-feat="{esc(ctx)}" data-pub="{esc(it["status"] or "")}" data-rev="{it["fresh"]}" data-q="{esc(q)}">'
@@ -52,14 +54,16 @@ def chip_group(key, label, values, view, labels=None):
 def page_library(items, built):
     behind = {b["file"]: b for b in CHANGES.get("behind", [])}
     deliver = [it for it in items if it["kind"] in DELIVERABLE]
-    internal = [it for it in items if it["kind"] not in DELIVERABLE]
+    engine = [it for it in items if it["kind"] == "Mantis doc"]
+    internal = [it for it in items if it["kind"] not in DELIVERABLE and it not in engine]
 
     def grp(cat, head, hint, rows):
         return (f'<section class="lib-grp" data-cat="{cat}"><h2 class="lib-h">{head} <span class="lib-n">{len(rows)}</span></h2><p class="muted small">{hint}</p>'
                 f'<div class="lib-rows">{"".join(doc_row(it, behind) for it in rows)}</div></section>') if rows else ""
     docs = (grp("deliverable", "Company deliverables", "Pages, epics and stories written to be reused in Confluence and Jira.", deliver)
-            + grp("internal", "Mantis documentation", "Internal notes kept in Mantis; not company deliverables.", internal)) or '<p class="empty">Nothing written yet.</p>'
-    kinds = [k for k in ("Confluence page", "Epic", "Story", "Knowledge doc") if any(it["kind"] == k for it in items)]
+            + grp("internal", "Notes and prep", "Your meeting notes, prep and prompts kept in Mantis; not company deliverables.", internal)
+            + grp("engine", "About Mantis", "How Mantis itself works and the plans for it; nothing here is about your work.", engine)) or '<p class="empty">Nothing written yet.</p>'
+    kinds = [k for k in ("Confluence page", "Epic", "Story", "Knowledge doc", "Mantis doc") if any(it["kind"] == k for it in items)]
     types = [KIND_LABEL[k] for k in kinds]
     pubs = [s for s in WORK if any(it["status"] == s for it in items)]
     feats = sorted({it["where"] for it in items if it.get("where")}, key=str.lower)
@@ -72,7 +76,7 @@ def page_library(items, built):
             + chip_group("type", "Type", dia_types, "diagrams", {t: t.replace("-", " ").capitalize() for t in dia_types}))
     views = (("documents", "Documents"), ("diagrams", "Diagrams"), ("decisions", "Decisions"))
     switch = "".join(f'<button type="button" data-v="{v}" aria-pressed="{"true" if v == "documents" else "false"}"{" class=\"on\"" if v == "documents" else ""}>{n}</button>' for v, n in views)
-    body = f"""<div class="page-h"><div><h1>Library</h1><p class="lead">Pages, epics and stories to reuse, diagrams from the sources, and the decisions made along the way.</p></div></div>
+    body = f"""<div class="page-h"><div><h1>Library</h1><p class="lead">Pages, epics and stories to reuse, your notes, diagrams from the sources, and the decisions made along the way. Source summaries are not listed here; the search box (Ctrl K) lists them.</p></div></div>
 <div class="toolbar lib-bar"><div class="chips" id="f-lib" role="group" aria-label="Library view">{switch}</div>
 <input type="search" id="lib-q" placeholder="Search the library…" aria-label="Search the library">
 <details class="lib-filter" id="lib-filter"><summary class="mini">Filter<span class="lib-fn" hidden></span></summary><div class="lib-fbody">{filt}</div></details>
@@ -84,9 +88,34 @@ def page_library(items, built):
     return shell("Library", body, active="library", built=built, kind="library")
 
 
+IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml"}
+IMAGE_MAX = 2 * 1024 * 1024   # bytes per picture; a larger one stays a link that will not load, rather than a huge page
+
+
+def inline_images(html_, rel):
+    """A document's own pictures (Markdown beside it, "![x](name-images/d1.png)") inside the page as data addresses. The page is written to
+    pages/<name>.html in the site folder, where a path relative to the Markdown file does not exist, and the build copies only registered diagrams.
+    Only files under the document's own folder in mantis/outputs are read; a web address, a site path or a missing file is left as it is."""
+    if not rel:
+        return html_
+    here = (M / rel).parent
+    root = (M / "outputs").resolve()
+
+    def swap(m):
+        src = m.group(2)
+        if re.match(r"(?i)^(?:[a-z][a-z0-9+.-]*:|/|#)", src):
+            return m.group(0)
+        f = (here / src).resolve()
+        kind = IMAGE_TYPES.get(f.suffix.lower())
+        if not kind or not f.is_relative_to(root) or not f.is_file() or f.stat().st_size > IMAGE_MAX:
+            return m.group(0)
+        return f'{m.group(1)}data:{kind};base64,{base64.b64encode(f.read_bytes()).decode("ascii")}{m.group(3)}'
+    return re.sub(r'(<img\b[^>]*?\ssrc=")([^"]+)(")', swap, html_)
+
+
 def page_single(it, built):
     body = f"""<div class="crumbs"><a href="../library.html">Library</a><span>›</span><span>{esc(it["title"])}</span></div>
-<div class="tab-panel">{copy_bar("Copy page", it.get("file"))}<article class="doc">{render(it["md"])}</article></div>"""
+<div class="tab-panel">{copy_bar("Copy page", it.get("file"))}<article class="doc">{inline_images(render(it["md"]), it.get("file"))}</article></div>"""
     return shell(it["title"], body, base="../", active="library", built=built, kind="document")
 
 

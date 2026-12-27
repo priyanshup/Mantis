@@ -37,7 +37,7 @@ function updTop(){ const b=$("#totop"); if(!b) return; const max=document.docume
 addEventListener("resize",updTop); new MutationObserver(()=>requestAnimationFrame(updTop)).observe(main,{childList:true}); updTop();
 
 /* 9. the shortcuts sheet, and G then a letter to go somewhere */
-const KEYS=[["Go anywhere",[["Search and commands",["Ctrl","K"]],["Same, from anywhere",["/"]],["Today, Meetings, Features",["G","T"],["G","M"],["G","F"]],["Questions, Sources, Growth",["G","Q"],["G","S"],["G","R"]]]],
+const KEYS=[["Go anywhere",[["Search and commands",["Ctrl","K"]],["Ask Mantis: hand the question to the Library search box (nothing runs until you press Ask there)",["Ctrl","Enter"]],["Same, from anywhere",["/"]],["Today, Meetings, Features",["G","T"],["G","M"],["G","F"]],["Questions, Sources, Growth",["G","Q"],["G","S"],["G","R"]]]],
   ["Tasks",[["Add a task",["N"]],["Quick capture from any page: task, follow-up or note",["C"]],["Edit a task",["Enter"],"on its title"],["Rank a task up or down",["Alt","↑"],["Alt","↓"],"on its checkbox"],["Rank a group up or down",["Alt","↑"],["Alt","↓"],"on its header"],["Mark done",["Space"],"on its checkbox"],["Drag a task to another group",["Drag"]]]],
   ["Menus and fields",[["Move through a list",["↑"],["↓"]],["Choose",["Enter"]],["Close anything",["Esc"]]]],
   ["This sheet",[["Show or hide the shortcuts",["?"]]]]];

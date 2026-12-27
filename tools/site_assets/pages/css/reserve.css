@@ -33,7 +33,7 @@
 /*@432*/ .act.road.on { background: var(--build-bg); color: var(--build); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--build) 45%, transparent); }
 /*@433*/ .act.arc { margin-left: auto; background: transparent; box-shadow: none; color: var(--muted); font-weight: 500; }
 /*@434*/ .act.arc:hover { color: var(--ink); background: var(--fill); }
-/*@442*/ .doc img.asset-img { max-width: 100%; height: auto; background: var(--white); border-radius: 8px; }
+/*@442*/ .doc img { max-width: 100%; height: auto; background: var(--white); border-radius: 8px; }   /* registered diagrams and a document's own pictures: fit the column, on white in both themes */
 /*@451*/ .ev-dia { --c: var(--none); --ei: var(--ev-dia); }
 /*@467*/ .rf { margin-bottom: 22px; }
 /*@484*/ .sync.jira.changed-j { background: color-mix(in srgb, var(--carry-bg) 60%, transparent); box-shadow: inset 3px 0 0 var(--carry-edge), inset 0 0 0 .5px var(--g-edge); }
@@ -63,7 +63,7 @@
 /*@762*/ .f-sum { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /*@775*/ .meta-line a.warn-text { color: var(--ink-2); }
 /*@797*/ .answer .verdict { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; background: none; padding: 0; }
-/*@798*/ .answer .verdict button { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px 12px; font-family: var(--font-display); font-weight: 750; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); box-shadow: none; }
+/*@798*/ .answer .verdict button { border: 1px solid var(--line); border-radius: 8px; background: var(--bg); padding: 8px 12px; font-family: var(--font-display); font-weight: 750; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink); box-shadow: none; }
 /*@799*/ .answer .verdict button.on { background: var(--accent); border-color: var(--edge); box-shadow: 0 2px 0 var(--edge); color: var(--accent-ink); }
 /*@808*/ .fold { border-top: 1px solid var(--line); }
 /*@809*/ .fold > summary { display: flex; justify-content: space-between; align-items: center; padding: 16px 4px; }

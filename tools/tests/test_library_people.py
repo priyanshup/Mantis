@@ -33,7 +33,7 @@ class Library(unittest.TestCase):
     def test_internal_documentation_is_kept_apart_from_deliverables(self):
         row = doc_row(item(kind="Knowledge doc", file="outputs/x.md", where=""), {})
         self.assertIn('data-cat="internal"', row)
-        self.assertIn("Mantis documentation", row)
+        self.assertIn("Notes and prep", row)   # the owner's own notes; documents about Mantis itself are a third group (test_pages_b7)
         self.assertIn('data-cat="deliverable"', doc_row(item(), {}))
 
     def test_the_page_has_one_view_switch_and_independent_filters(self):

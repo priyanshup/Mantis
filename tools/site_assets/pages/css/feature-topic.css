@@ -2,7 +2,7 @@
    Every rule starts with /*@n*/, its place in the cascade. The build merges a page type's modules by n, so rules keep the order they had in one file.
    A new rule needs no number: it takes the place after the rule above it. */
 /*@72*/ .tabs { margin-bottom: 14px; }
-/*@73*/ .tabs .pill { padding: 1px 8px; font-size: 11px; }
+/*@73*/ .tabs .pill { padding: 1px 8px; font-size: 12px; }
 /*@589*/ .wtag { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; line-height: 18px; padding: 1px 9px 1px 7px;
   border-radius: 999px; white-space: nowrap; vertical-align: 1px; }
 /*@590*/ .wtag::before, .wh::before, .sw { content: ""; width: 7px; height: 7px; flex: none; display: inline-block; }
@@ -25,10 +25,10 @@
 /*@700*/ .rail-blk h2 { margin: 0 0 12px; }
 /*@707*/ .faces { display: inline-flex; }
 /*@708*/ .face { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--bg); background: var(--surface-2); margin-left: -6px; display: grid; place-items: center; padding: 0;
-  font-family: var(--font-mono); font-size: 10px; font-weight: 500; color: var(--ink); }
+  font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--ink); }
 /*@709*/ .face:first-child { margin-left: 0; }
 /*@710*/ .face:hover { background: var(--ink); color: var(--bg); }
-/*@746*/ .tabs-u button, .tabs a { background: none; border: 0; padding: 0 0 12px; border-radius: 0; font-family: var(--font-display); font-weight: 750; font-size: 11px; letter-spacing: .12em;
+/*@746*/ .tabs-u button, .tabs a { background: none; border: 0; padding: 0 0 12px; border-radius: 0; font-family: var(--font-display); font-weight: 750; font-size: 12px; letter-spacing: .12em;
   text-transform: uppercase; color: var(--muted); box-shadow: none; }
 /*@747*/ .tabs-u button:hover, .tabs a:hover { color: var(--ink); text-decoration: none; }
 /*@748*/ .tabs-u button.on, .tabs a.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); background: none; }
@@ -49,3 +49,16 @@
 /*@839*/ @media (max-width: 700px) { .pb-s, .fr-s { display: none; } }
 /*@843*/ @media (max-width: 700px) { .tabs-u, .tabs { gap: 18px; overflow-x: auto; } }
 /*@1094*/ .blk-h h2, .rail-blk h2 { font-size: 17px; font-weight: 600; letter-spacing: -.01em; text-transform: none; }
+/* the Evidence (Sources) table: Added, Type, Title, In short. It fits its column at any width: long file names in a title or summary break
+   instead of widening the table, and a two-part work-type tag may stack. On a phone each source is a short block: date and type, the title, then In short. */
+.tbl-src td:nth-child(3), .tbl-src td:nth-child(4) { overflow-wrap: anywhere; }
+.tbl-src td:nth-child(1) { width: 7em; }   /* room for a date on one line; "(new)" goes under it */
+.tbl-src .wtag-both { flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .tbl-src table, .tbl-src tbody, .tbl-src tr { display: block; }
+  .tbl-src thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tbl-src tr { padding: 12px 0; border-bottom: 1px solid var(--table-line); }
+  .tbl-src td { display: block; border: 0; padding: 2px 0; }
+  .tbl-src td:nth-child(1), .tbl-src td:nth-child(2) { display: inline-block; width: auto; margin-right: 10px; color: var(--muted); }
+  .tbl-src td:nth-child(3) { font-weight: 600; }
+}

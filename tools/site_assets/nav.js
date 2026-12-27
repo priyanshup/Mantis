@@ -1,7 +1,8 @@
 /* nav.js: shared by the app and the content pages.
    1. The navigation can collapse to an icon rail. The choice is remembered in this browser (localStorage "mantis-nav"; assets read it before first paint, from the page head).
       Collapsed, every destination keeps its accessible name (its label stays in the page, only hidden from view) and gets a tooltip.
-   2. The theme button's accessible name and tooltip follow the theme ("Switch to dark theme" / "Switch to light theme"). The saved preference itself is handled where it always was. */
+   2. The theme button's accessible name and tooltip follow the theme ("Switch to dark theme" / "Switch to light theme"). The saved preference itself is handled where it always was.
+   Also the skip link (focus the main content, address unchanged) and the inbox badge on the content pages. */
 (() => {
   const root = document.documentElement;
   const store = { get: (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* private mode: the choice lasts for this visit */ } } };
@@ -21,6 +22,16 @@
   /* System health lives in the settings menu, not the navigation: mark it as the current page while it is shown (app screen "#health"). */
   const health = document.getElementById("u-health");
   if (health && !root.dataset.kind) { const markHealth = () => { if (location.hash === "#health") health.setAttribute("aria-current", "page"); else health.removeAttribute("aria-current"); }; addEventListener("hashchange", markHealth); markHealth(); }
+
+  /* The skip link (first on every page) moves focus to the main content without changing the address: the app and a feature page's tabs
+     read the hash, so "#main" in the address would switch the screen. The link's href stays for a browser without this script. */
+  document.querySelectorAll("a.skip-link").forEach((a) => a.addEventListener("click", (e) => {
+    const to = document.getElementById((a.getAttribute("href") || "").slice(1));
+    if (!to) return;
+    e.preventDefault();
+    if (!to.hasAttribute("tabindex")) to.setAttribute("tabindex", "-1");
+    to.focus();
+  }));
 
   const sys = matchMedia("(prefers-color-scheme: dark)");
   const isDark = () => (root.dataset.theme || (sys.matches ? "dark" : "light")) === "dark";

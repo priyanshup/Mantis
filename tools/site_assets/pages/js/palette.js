@@ -53,7 +53,7 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
         const found = kinds.map((k) => `<p class="gr-h">${esc(k === "Person" ? "People" : k === "Idea" ? "Ideas" : k + "s")}</p>` + top.filter((r) => r.k === k).map(row).join("")).join("");
         gr.innerHTML = (found ? ask + found : `<p class="gr-more">Nothing found for "${esc(q)}".</p>` + ask) +
           (hits.length > 12 && !showAll ? `<button type="button" class="gr gr-showall" data-showall><span class="gr-t">Show all ${hits.length} results</span><span class="gr-w">${hits.length - 12} more</span></button>` : "") +
-          `<p class="gr-more">Searches the people, features and documents built into this site; Enter opens the highlighted result. Questions, tasks and meetings are searched in the app (Ctrl K there). Only the Ask row runs a model, when you click it or press Ctrl+Enter.</p>`;
+          `<p class="gr-more">Searches the people, features, documents and source summaries built into this site; Enter opens the highlighted result. Questions, tasks and meetings are searched in the app (Ctrl K there finds documents too). Only the Ask row runs a model, when you click it or press Ctrl+Enter.</p>`;
         pick(0);   // the first match, if any; with no match nothing is selected, so Enter does nothing
       });
     }
@@ -91,5 +91,11 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
     });
   }
 
+  // A question handed over from the app's Ctrl K ("Ask Mantis" there): open with it typed, the Ask row shown and nothing started (the call still needs a click or Ctrl+Enter)
+  if (gs && pal) {
+    let draft = "";
+    try { draft = sessionStorage.getItem("mantis-ask-draft") || ""; sessionStorage.removeItem("mantis-ask-draft"); } catch (e) {}
+    if (draft) { openPalette(); gs.value = draft; gs.dispatchEvent(new Event("input")); }
+  }
   bus.on("palette:close", () => closePalette());
 });

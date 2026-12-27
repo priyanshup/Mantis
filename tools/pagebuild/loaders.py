@@ -60,6 +60,15 @@ def load_topics():
     return topics
 
 
+ENGINE_OUTPUTS = ("focus-shadow",)   # written by Mantis's own tools about Mantis (tools/focus_rank.py), not about the owner's work
+
+
+def is_engine_doc(stem, fm):
+    """A document about Mantis itself (its plans, specs, reviews, trials), kept apart from the owner's notes in Library: front matter
+    "feature: mantis", a file name that starts with "mantis", or an output a Mantis tool writes about itself."""
+    return fm.get("feature", "").strip().lower() == "mantis" or stem.lower().startswith("mantis") or stem in ENGINE_OUTPUTS
+
+
 def library_items(features, work):
     items = []
     pages = {f["page"]: f for f in features if f["page"]}
@@ -71,7 +80,7 @@ def library_items(features, work):
         if rel.startswith(("outputs/epics/", "outputs/user-stories/")):
             continue
         fm, body = front_matter(p.read_text(encoding="utf-8"))
-        kind = "Confluence page" if "/confluence/" in rel else "Knowledge doc"
+        kind = "Confluence page" if "/confluence/" in rel else ("Mantis doc" if is_engine_doc(p.stem, fm) else "Knowledge doc")
         h = re.search(r"(?m)^#\s+(.+)$", body)
         title = fm.get("title") or (h.group(1).strip() if h else p.stem.replace("-", " ").capitalize())
         f = pages.get(rel)

@@ -24,8 +24,9 @@ def shell(kind, title, body, base="", active="", built=""):
 <title>{esc(title)} · Mantis</title>
 {site_chrome.stylesheets(base, f'assets/pages/{kind}.css')}</head>
 <body>
+<a class="skip-link" href="#main">Skip to content</a>
 {header(base, active)}
-<main class="wrap">{body}</main>
+<main class="wrap" id="main" tabindex="-1">{body}</main>
 <footer class="wrap foot"><span>Mantis</span><span>Built {esc(built)}</span></footer>
 <div id="palette" class="palette" role="dialog" aria-modal="true" aria-label="Search or ask" hidden><div class="pal">
 <div class="pal-in"><input id="gsearch" type="search" placeholder="Find a person, feature or document, or ask a question" aria-label="Search or ask" autocomplete="off" data-base="{base}"><kbd>Esc</kbd></div>

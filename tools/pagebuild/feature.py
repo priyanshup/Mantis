@@ -3,7 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pagebuild.day import qkey, scope_of, topic_text, yours
 from pagebuild.frame import _sections, copy_bar, empty, job_btn, shell
-from pagebuild.glance import evidence, glance, summary
+from pagebuild.glance import counts_line, evidence, glance, scopes, summary
 from pagebuild.labels import STATUS, WORK, work_pill
 from pagebuild.loaders import jira_site, review_tag, story_list
 from pagebuild.markup import plain, render
@@ -43,7 +43,7 @@ def wk(c):
 def nq(c):
     own, shared = split_questions(c["slug"], c.get("open_gaps", []))
     n = len(own)
-    return (f'<span class="t-meta f-q" title="{len(shared)} more through shared sources">{n_(n, "question")}</span>' if n else '<span class="t-meta f-q"></span>')
+    return (f'<span class="t-meta f-q" title="{n} linked to this card; {len(shared)} more only through shared sources">{n_(n, "question")}</span>' if n else '<span class="t-meta f-q"></span>')
 
 
 def tile(c, feat):
@@ -126,7 +126,10 @@ def overview(md, slug, extra=()):
 def sources_tab(md):
     """The card's generated Sources table, on its own tab."""
     m = re.search(r"(?ms)^## Sources \(auto\)\s*\n(.*?)(?=^## |\Z)", md.split(MARK, 1)[1] if MARK in md else "")
-    return f'<article class="doc">{render(m.group(1), sections=False)}</article>' if m else '<p class="empty">No sources linked yet.</p>'
+    if not m:
+        return '<p class="empty">No sources linked yet.</p>'
+    table = render(m.group(1), sections=False).replace('<div class="tbl">', '<div class="tbl tbl-src">')   # its own class: fits the column, stacks on a phone
+    return f'<article class="doc">{table}</article>'
 
 
 def card_tasks(slug):
@@ -137,7 +140,7 @@ def card_tasks(slug):
 _CONF = {}
 
 
-def confluence_pages(docs, title, n=5):
+def confluence_pages(docs, title, n=5, tab="Sources"):
     """The card's sources that are Confluence pages, each linking to the page itself: pages that already exist
     there (a scoping page, a design decision) were otherwise only a row among the sources. The pages named most
     like the feature come first (its own scoping page before a page that mentions it), then the newest."""
@@ -155,7 +158,7 @@ def confluence_pages(docs, title, n=5):
         return ""
     rows = "".join(f'<a class="ri" href="{site}/wiki/pages/viewpage.action?pageId={esc(pid)}" target="_blank" rel="noopener"><span class="ri-v">{esc(t)}</span>'
                    f'<span class="ri-s">Open in Confluence ↗</span></a>' for t, pid, _ in pages[:n])
-    more = f'<a class="ri" href="#sources"><span class="ri-s">{len(pages) - n} more on the Sources tab</span></a>' if len(pages) > n else ""
+    more = f'<a class="ri" href="#sources"><span class="ri-s">{len(pages) - n} more on the {esc(tab)} tab</span></a>' if len(pages) > n else ""
     return f'<section class="rail-blk"><h2>In Confluence</h2>{rows}{more}</section>'
 
 
@@ -185,10 +188,11 @@ def page_feature(f, features, epics_by_id, built):
     t = f["title"]
     epics = f["epics"]
     qs = feature_questions(f["slug"]); q_own, q_shared = split_questions(f["slug"], f["open_gaps"])
+    q_title = counts_line(*(len(x) for x in scopes(f["slug"], qs, f["open_gaps"]))) or "None linked to this card"   # the badge is the first number here
     tickets = jira_tickets(f["slug"])
     has_drafts = bool(f["page_md"] or epics or f["stories"])
     tabs = (f'<a href="#overview" data-match="overview">Overview</a>'
-            f'<a href="#questions" data-match="questions"{f" title=\"{len(q_own)} linked to this card, {len(q_shared)} more only through shared sources\"" if qs else ""}>Questions{f" <span class=\"n\">{len(q_own)}</span>" if q_own else ""}</a>'
+            f'<a href="#questions" data-match="questions"{f" title=\"{esc(q_title)}\"" if qs else ""}>Questions{f" <span class=\"n\">{len(q_own)}</span>" if q_own else ""}</a>'
             f'<a href="#jira" data-match="jira page epic- story-">Delivery &amp; documents</a>'
             f'<a href="#sources" data-match="sources">Evidence <span class="n">{ndocs}</span></a>')
     # Delivery & documents: live Jira (the mirror), then the local drafts (the Confluence page, the epics, the stories), one at a time, each with one switcher above it.
@@ -227,14 +231,16 @@ def page_feature(f, features, epics_by_id, built):
 <button type="button" class="btn copy-ov">Copy one-pager</button></div></div>
 <div class="feat">
 <div class="feat-main"><nav class="tabs" aria-label="This feature">{tabs}</nav>{ph}</div>
-<aside class="side rail">{card_tasks(f["slug"])}{confluence_pages(f["docs"], f["title"])}{side_people(f["slug"])}{drafts}</aside>
+<aside class="side rail">{card_tasks(f["slug"])}{confluence_pages(f["docs"], f["title"], tab="Evidence")}{side_people(f["slug"])}{drafts}</aside>
 </div>"""
     return shell(t, body, base="../", active="features", built=built, kind="feature")
 
 
 def split_questions(slug, own):
-    """(the card's own questions, those linked only through a shared source): own = the card lists it, or it touches no other feature."""
-    qs = feature_questions(slug); mine = [o for o in qs if o["id"] in own or o.get("features") == [slug]]
+    """(linked to this card, linked only through a shared source), by the one rule in glance.scopes: linked = the card lists it, or only this card uses its source."""
+    qs = feature_questions(slug)
+    listed, sole, _ = scopes(slug, qs, own)
+    mine = [o for o in qs if o in listed or o in sole]
     return mine, [o for o in qs if o not in mine]
 
 
@@ -252,11 +258,12 @@ def questions_html(qs, base, slug=None, own=None):
                         '<span class="t-meta flag-info">Likely answer</span>' if o["status"] not in ("Open", "Unconfirmed") else "")
                      + "</a>")
     if own is not None:
-        mine = [o for o in qs if o["id"] in own or o.get("features") == [slug]]; shared = [o for o in qs if o not in mine]
-        if mine and shared:
-            return (summary(len(qs), len([o for o in mine if o["id"] in own]), len(mine), len(shared))
-                    + questions_html(mine, base)
-                    + f'<details class="shared-q"><summary>Also linked through a shared source ({len(shared)})</summary>'
+        listed, sole, shared = scopes(slug, qs, own)
+        mine = [o for o in qs if o in listed or o in sole]
+        if shared:   # the shared ones are a different category: folded apart, even when the card has none of its own
+            return (summary(len(listed), len(sole), len(shared))
+                    + (questions_html(mine, base) if mine else '<p class="empty">None linked to this card itself.</p>')
+                    + f'<details class="shared-q"><summary>Only through shared sources ({len(shared)})</summary>'
                     + '<p class="muted">These came from a document this card shares with other features, so they may belong to another card. Nothing is hidden or removed.</p>'
                     + questions_html(shared, base) + "</details>")
     you = [o for o in qs if scope_of(o) == "you"]

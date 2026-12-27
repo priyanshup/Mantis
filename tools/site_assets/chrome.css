@@ -83,6 +83,12 @@ main.enter .rows > li:nth-child(5) { animation-delay: 100ms; } main.enter .rows 
 .pick:focus-visible, .chipf:focus-visible, .chip:focus-visible, .btnl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-sm); }
 .field:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 2px var(--accent); }
 a:focus-visible, summary:focus-visible, .frow:focus-visible, .mrow:focus-visible, .pr-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none; }
+/* the skip link: the first stop on every page, out of sight until it has keyboard focus, then a raised label at the top left (both themes, the usual ring).
+   Its target (main, tabindex=-1) takes focus without a ring of its own: the reader is in the content, not on a control. */
+.skip-link { position: fixed; z-index: 100000; top: 8px; left: 8px; padding: 10px 16px; border-radius: var(--r-sm); background: var(--raised); color: var(--ink); font-weight: 600; font-size: 15px;
+  box-shadow: var(--clay-pop); transform: translateY(calc(-100% - 16px)); }
+.skip-link:focus, .skip-link:focus-visible { transform: none; outline: 2px solid var(--accent); outline-offset: 2px; text-decoration: none; }
+main[tabindex="-1"]:focus { outline: 0; }
 a { color: var(--accent-text); }
 
 /* tabs: an underline, bold, and a green indicator */
@@ -190,6 +196,10 @@ summary:hover b { color: var(--accent-text); }
 /* canonical feature page: a readable lead, and a side column that wraps instead of clipping */
 .feat { gap: clamp(24px, 4vw, 48px); grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
 .feat .rail, .feat .rail * { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+/* a label in the side column (In Jira, May need review, not written) stays whole: the row wraps and the labels move under the title, never letter by letter */
+.feat .rail .story { flex-wrap: wrap; row-gap: 4px; }
+.feat .rail .story > span:first-child { flex: 1 1 150px; }
+.feat .rail .pill, .feat .rail .t-meta { flex: none; white-space: nowrap; overflow-wrap: normal; }
 #p-overview .doc .sec:first-child p { font-size: 16px; line-height: 1.6; }
 #p-overview .doc p, #p-overview .doc li { font-size: 15px; line-height: 1.6; }
 .glance { margin-bottom: 20px; }

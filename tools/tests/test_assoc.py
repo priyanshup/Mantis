@@ -69,12 +69,12 @@ class Summary(unittest.TestCase):
         html = glance(self.card(PROMO, ["TEST-GAP-2"]), "In build", [LISTED, MIG])
         self.assertNotIn("First listed question", html)   # the first listed question is never promoted to a "next decision"
         self.assertNotIn("Which promotions rules ship first?", html)
-        self.assertIn("1 the card itself lists", html)   # a count with a way in
+        self.assertIn('<a href="#questions">1 linked to this card</a>, all listed by the card itself', html)   # the Questions tab's number, with a way in
         self.assertNotIn("Atlas v2", html)
 
     def test_no_questions_at_all_says_none_recorded(self):
         from pagebuild.glance import glance
-        self.assertIn("None the card lists", glance(self.card(PROMO, []), "In build", []))
+        self.assertIn("None linked to this card", glance(self.card(PROMO, []), "In build", []))
 
     def test_source_wording_zero_new_does_not_claim_the_summary_is_complete(self):
         from pagebuild.frame import fresh
@@ -101,9 +101,8 @@ class Tiers(unittest.TestCase):
     def test_the_evidence_tab_names_the_scopes_the_questions_tab_counts(self):
         from pagebuild.glance import evidence
         html = evidence({"slug": PROMO, "open_gaps": ["TEST-GAP-2"], "docs": [], "new_docs": [], "status_note": ""}, self.QS)
-        self.assertIn("1 listed by the card", html)
-        self.assertIn("1 more through its own sources", html)
-        self.assertIn("1 only through shared sources", html)
+        self.assertIn("2 linked to this card (1 listed by the card, 1 through its own sources)", html)   # the Questions tab's number first
+        self.assertIn("1 more only through shared sources", html)   # a different category, named apart and never added in
         self.assertIn("none is assigned to you by this link", html)   # a link between a question and a card, not assigned work
         listed, sole, shared = assoc.tiers(PROMO, self.QS, {"TEST-GAP-2"})
         self.assertEqual((len(listed), len(sole), len(shared)), (1, 1, 1))   # the tab shows listed + sole as "linked to this card" and the shared ones apart
