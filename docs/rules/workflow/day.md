@@ -28,11 +28,11 @@ The owner's tasks live in `mantis/tasks/` and are edited on the site's Today pag
 ## People, follow-ups and next steps
 
 - **People** live in `knowledge/people.md` (`tools/people.py`): role, team, aliases, channel,
-  briefing style, the owner's notes. When a source names someone new with a role, add their
-  section, the role cited, as well as the entity register row. Briefing styles and notes are the
+  briefing style, the owner's notes. When a source names someone new with a role (`people.py show` finds no one), propose their
+  section, the role cited, and the entity register row with the task's other writes. Briefing styles and notes are the
   owner's; write a proposed one only when asked, marked `*proposed:*`.
 - **Follow-ups** (`tools/followups.py`): when the owner says "follow up with X on Y", or a task
-  can't close because someone hasn't replied, add one (`--kind wait` for things owed to the
+  can't close because someone hasn't replied, add one unless `followups.py list X` already has it (`--kind wait` for things owed to the
   owner, with `--chase` when a date is known). When meeting notes are ingested, every action for
   someone else becomes a follow-up for that person (`--source` naming the meeting); the owner's
   own actions become tasks (`tools/tasks.py add`). A follow-up stays open until marked done.

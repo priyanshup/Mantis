@@ -44,7 +44,7 @@ function qSorted(list){ const mo=meetOrder(); return list.map((x,k)=>[x,k]).sort
 function qGroupOrder(entries){ if(ST.qGroup!=="Meeting") return entries.sort((a,b)=>b[1].length-a[1].length); const mo=meetOrder(); return entries.sort((a,b)=>mo(a[0])-mo(b[0])); }
 function qRowsHtml(list,qr,key){ if(list.length<=QSHOWN) return `<ul class="rows">${list.map(qr).join("")}</ul>`;
   const rest=list.length-QSHOWN, open=(ST.qMore||new Set()).has(key)||list.slice(QSHOWN).some(([,i])=>ST.qx.has(i));
-  return `<ul class="rows">${list.slice(0,QSHOWN).map(qr).join("")}</ul><div class="acc more-acc${open?" open":""}"><div class="in"><ul class="rows">${list.slice(QSHOWN).map(qr).join("")}</ul></div></div><button type="button" class="more" data-more data-qmore="${esc(key)}" data-t="${rest} more">${open?"Show fewer":rest+" more"}</button>`; }
+  return `<ul class="rows">${list.slice(0,QSHOWN).map(qr).join("")}</ul><div class="acc more-acc${open?" open":""}"><div class="in"><ul class="rows">${list.slice(QSHOWN).map(qr).join("")}</ul></div></div><button type="button" class="more" data-more data-qmore="${esc(key)}" data-t="Show all ${list.length}">${open?"Show fewer":"Show all "+list.length}</button>`; }
 const ansCount=()=>Object.keys(ST.ans).length;
 
 /* growth */

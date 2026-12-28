@@ -14,13 +14,13 @@ sys.dont_write_bytecode = True
 T = Path(__file__).resolve().parent
 OUT = T / "README.md"
 GROUPS = [
-    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "export", "away", "schedule", "deadlines", "people", "steps", "jobs", "inbox_outcomes", "skill_suggest"]),
-    ("Ingest and answers", ["extract", "mishear", "classify", "entry", "entities", "answers", "contradictions", "support", "estimates", "assets", "apply_edits"]),
+    ("Everyday", ["pull", "build_map", "serve", "tasks", "followups", "brief", "briefcode", "export", "away", "schedule", "deadlines", "people", "steps", "jobs", "inbox_outcomes", "skill_suggest"]),
+    ("Ingest and answers", ["extract", "mishear", "classify", "entry", "entities", "answers", "contradictions", "support", "estimates", "assets", "apply_edits", "cardpass"]),
     ("Look up", ["ask", "search", "peek", "graph", "readiness", "decisions"]),
-    ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "folderguide", "readme_html", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report"]),
+    ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "folderguide", "readme_html", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report", "algomeasure"]),
     ("Jira and Confluence (read-only)", ["atl", "tasksplit", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
     ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "site_chrome", "pagecheck", "sitecache", "csskit", "site_app", "site_v3", "cards", "changes", "index_gen", "kgraph", "tasks_store", "edit_common", "frontmatter",
-                                        "buildlock", "textcache", "extra", "local_config"]),
+                                        "buildlock", "textcache", "extra", "local_config", "onecall", "cardpass_check"]),
 ]
 PACKAGES = {"pypdf": "pypdf", "PIL": "pillow", "markdown": "markdown", "openpyxl": "openpyxl", "markdownify": "markdownify", "docx": "python-docx", "pptx": "python-pptx"}
 HEAD = """# tools

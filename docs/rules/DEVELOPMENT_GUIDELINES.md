@@ -92,7 +92,7 @@ Find code by the code map and the file names, not by opening files.
 
 ### Responsive and overlays
 - Scroll lock behind a panel applies only on small screens; a wide screen keeps scrolling.
-- A phone layout is checked at 375 px wide: no horizontal page scroll, controls at least 40 px.
+- A phone layout is checked at 375 px wide: no horizontal page scroll, controls at least 40 px (44 px for primary actions, `DESIGN.md`).
 - No layout shift after load: do not move content that has already drawn. Reserve space, do not play an entrance animation on a
   screen whose data arrives late (`data-still`), and never call `scrollIntoView` from a mutation observer. Scroll a container only
   because the owner asked, once.
@@ -132,7 +132,7 @@ Find code by the code map and the file names, not by opening files.
 
 | Check | Command | What it catches |
 |---|---|---|
-| Self-test | `python tools/selftest.py` (every commit) | syntax, theme, layout, page types, wiring, lint, unused CSS |
+| Self-test | `python tools/selftest.py` (`--quick`, with the rule tests, in the pre-commit hook) | syntax, theme, layout, page types, wiring, lint, unused CSS |
 | Wiring | `python tools/wiring.py` | a button with no hook; a `data-*` nothing reads |
 | Style lint | `python tools/stylelint.py` | raw colours, inline styles, repeated selectors, undefined tokens |
 | Flows | `node tools/uitest/flows-check.js` | the owner's flows end to end, writes stubbed |
@@ -160,7 +160,8 @@ verification) are in `ENGINEERING_PLAYBOOK.md`. Read its section before starting
 5. Remove what is now dead. Update the backlog entry and, if a rule here was wrong or missing, this file.
 6. Report what was checked and what was not.
 
-Commit per finished task, in logical groups (code, docs, the owner's own edits apart), never a day's work in one commit. The Health page warns when 25 or
+Commit only when the owner asks; then commit per finished task, in logical groups (code, docs, the owner's own edits apart), never a day's work in one commit.
+The repository is public: before a commit, read every staged file, new ones included, for company detail and secrets (`leakcheck.py` catches listed names and patterns only). The Health page warns when 25 or
 more files, or any change older than a day, are uncommitted. Push only when the owner says so.
 
 ## 6. Definition of done
@@ -199,8 +200,8 @@ more files, or any change older than a day, are uncommitted. Push only when the 
 - The browser baseline (`tools/uitest/browser-baseline.json`) is 0 for text contrast and 0 for touch targets (2026-11-13): a new finding fails at once.
   A button that looks like plain text inside a sentence, an element that is not clickable yet, and a control with an invisible 40 px hit area (a pseudo-element) are not counted.
 - The safety net runs only while the site server is up; a machine that is off runs nothing.
-- The app's older scripts (`screens-*.js`, `behaviour-*.js`) still hold mock-era code: 143 repeated CSS selectors and
-  global handlers. New work goes in `feature-*.js` and `widgets-*.js`; move old code there when you next change it.
+- The app's older scripts (`screens-*.js`, `behaviour-*.js`) still hold mock-era code and global handlers (the style lint's
+  repeated-selector count is 0, `site_config/stylelint-baseline.json`). New work goes in `feature-*.js` and `widgets-*.js`; move old code there when you next change it.
 
 ## Rules you stated
 

@@ -27,6 +27,27 @@ def knowledge_history(path):
     return knowledge_log.read(max(1, min(HISTORY_MAX, n)))
 
 
+def duplicates(path):
+    """GET /api/dupcheck?kind=task|followup|card&q=TEXT[&group=&contact=&due=&person=&tags=a,b]: possible duplicates before creating
+    (tools/dupcheck.py). Read only. A check that cannot run answers checked: false with the reason, never an empty list."""
+    import dupcheck
+    from urllib.parse import parse_qs, urlsplit
+    q = {k: v[0][:300] for k, v in parse_qs(urlsplit(path).query).items()}
+    kind, text = q.get("kind", "task"), q.get("q", "").strip()
+    try:
+        if not text:
+            return dupcheck.unchecked(kind, "there is nothing to compare yet")
+        if kind == "task":
+            return dupcheck.tasks(text, q.get("group", ""), q.get("contact", ""), q.get("due", ""))
+        if kind == "followup":
+            return dupcheck.followups(q.get("person", ""), text)
+        if kind == "card":
+            return dupcheck.cards(text, [t for t in q.get("tags", "").split(",") if t])
+        return dupcheck.unchecked(kind, f"no duplicate check for {kind!r} here")
+    except Exception as e:   # the check is advice: a failure is said, never shown as "no duplicates"
+        return dupcheck.unchecked(kind, str(e)[:200])
+
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -119,6 +140,8 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
                 return self.reply(500, {"error": str(e)})
         if self.path.split("?")[0] == "/api/knowledge-history":   # Sources > History: the newest logged knowledge changes, paths and short lines only (read only)
             return self.reply(200, knowledge_history(self.path))
+        if self.path.split("?")[0] == "/api/dupcheck":   # possible duplicates before a task, follow-up or card is created (read only)
+            return self.reply(200, duplicates(self.path))
         if self.path.split("?")[0] == "/api/pull-brief":
             return self.reply(200, {**pull.load_brief(), "pending": pull.pending_counts()})
         if self.path.startswith("/api/brief?id="):

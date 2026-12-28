@@ -6,12 +6,15 @@ How Mantis works. Three groups, by the question each answers.
 
 | File | Read it when |
 |---|---|
+| `MANTIS_CORE.md` | First, in every session: the rules, the triggers, the reading order and what code enforces. |
 | `PROJECT_VISION.md` | Always: the purpose and the rules that never change. |
 | `WORKFLOW.md` | Index of the workflow: which file in `workflow/` to read for each task, and the rules for every task. |
 | `workflow/` | One file per task (pull, ingest, inbox, answers, edits, day, questions, growth, drafting, ramp-up, learn). `WORKFLOW.md` names which. |
 | `WORKFLOW_RULES.md` | A checklist step points to a rule (confidence, conflicts, assumptions). Open only the section named. |
 | `OUTPUTS_GUIDE.md` | Writing anything for a reader: feature pages, epics, stories, answers. |
 | `WRITING_STYLE.md` | Checking tone and wording before handing text over. |
+| `DESIGN.md` | Changing how a screen looks or reads. |
+| `DEVELOPMENT_GUIDELINES.md`, `ENGINEERING_PLAYBOOK.md` | Changing the site or the tools: the code rules, then the method for each kind of work. |
 
 ## system/ — how Mantis is built
 

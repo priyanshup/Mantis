@@ -34,7 +34,8 @@
     "tabs",
     "card-tasks",
     "editor",
-    "sync"
+    "sync",
+    "card-banner"
    ],
    "css": [
     "base",

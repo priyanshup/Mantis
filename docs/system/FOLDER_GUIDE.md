@@ -50,6 +50,7 @@ Where to put an input: `mantis/00_inbox/`. Where an answer appears: on the site 
 | `mantis/mirror/attachments` | rebuildable | Attachments downloaded with Jira and Confluence items. | tools (atl.py) | private (git-ignored) | Yes: the next fetch refills it. |
 | `mantis/mirror/.cache` | rebuildable | Fetch cache used by the compare step. | tools (atl.py) | private (git-ignored) | Yes. |
 | `mantis/mirror/packets` | working | One packet per card: the changes a pull reads. A copy goes to 01_sources when digested. | tools (pull) | private (git-ignored) | Yes, but a pull in progress reads them. |
+| `mantis/mirror/journal` | working | Crash safety for the mirror: while a fetch writes its files and index, the whole set is first saved here and removed once in place, so an interrupted run is finished or undone. Usually empty. | tools (atl_store.py) | private (git-ignored) | Only when no fetch is running: a file here is an unfinished write the next fetch completes. |
 | `mantis/mirror/diffs` | working | What changed between two fetches. | tools (atl.py) | private (git-ignored) | Yes. |
 | `mantis/mirror/reports` | working | Comparison reports between the mirror and what Mantis holds. | tools (atl.py compare) | private (git-ignored) | Yes. |
 | `mantis/jobs` | working | A record of each background job the site's buttons started (the newest 60 are kept). | jobs | private (git-ignored) | Yes, but you lose the job history. |
@@ -81,6 +82,7 @@ Where to put an input: `mantis/00_inbox/`. Where an answer appears: on the site 
 | `docs/images` | docs | The one README screenshot, made from invented example data. | you | committed | No: the README shows it. |
 | `.claude` | code | Claude Code settings (including the session-start hook) and the project's skills. Only settings.json and skills/ are committed. | committed with the code | partly committed | No. |
 | `.claude/skills` | code | The project's skills: written instructions for drafting tasks. | committed with the code | committed | No. |
+| `.claude/worktrees` | rebuildable | Temporary copies of the repository that Claude Code makes for agents working in isolation. Their changes are reviewed and brought into the main folder by the lead session; the copies are then removed. | Claude | private (git-ignored) | Yes, once no agent is running and any change in a copy is in the main folder. |
 | `.git` | code | Git history of the engine. | git | not in the repo folder | No. |
 | `.vscode` | code | A VS Code task to start the site. | committed with the code | partly committed | Yes. |
 | `.pytest_cache` | rebuildable | The test runner's cache. | a tool | private (git-ignored) | Yes. |

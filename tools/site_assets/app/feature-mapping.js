@@ -26,11 +26,11 @@ function mpResult() {
 function mappingInner() {
   if (!MP && !MP_ERR) mpLoad();
   const items = (MP || {}).items || [];
-  if (MP_ERR && !MP) return UI.cardHead("Tickets no card owns") + `<p class="pstate bad" role="alert"><b>The list could not be read</b><span class="muted">${esc(MP_ERR)}</span></p>`;
+  if (MP_ERR && !MP) return UI.cardHead("Unmapped tickets") + `<p class="pstate bad" role="alert"><b>The list could not be read</b><span class="muted">${esc(MP_ERR)}</span></p>`;
   if (!MP) return "";   // still loading: the card appears when there is something to show
   if (!items.length && !MP_LAST) return "";   // nothing waits for a card: no empty block
   const total = items.reduce((n, e) => n + e.keys.length, 0);
-  const head = UI.cardHead("Tickets no card owns", { hint: items.length ? `${mpTickets(total)} under ${mpN(items.length, "Jira item")}` : "" });
+  const head = UI.cardHead("Unmapped tickets", { hint: items.length ? `${mpTickets(total)} under ${mpN(items.length, "Jira item")}` : "" });
   const shown = MP_ALL ? items : items.slice(0, MP_TOP);
   const row = (e) => {
     const what = `<b>${esc(e.root)}</b> ${esc(e.summary || "(no summary)")}`;
@@ -42,7 +42,7 @@ function mappingInner() {
       + `<span class="acts"><button class="btn2" type="button" data-act="map-pick" data-root="${esc(e.root)}" aria-label="Map ${esc(e.root)} to a card"${MP_BUSY ? " disabled" : ""}>Map to a card…</button>`
       + `<button class="link" type="button" data-act="map-skip" data-root="${esc(e.root)}" aria-label="Skip ${esc(e.root)}"${MP_BUSY ? " disabled" : ""}>Skip</button></span></span></li>`;
   };
-  const more = items.length > MP_TOP ? `<button class="link" type="button" data-act="map-more" aria-expanded="${MP_ALL}">${MP_ALL ? `Show the first ${MP_TOP} only` : `${items.length - MP_TOP} more`}</button>` : "";
+  const more = items.length > MP_TOP ? `<p class="viewall"><button class="link" type="button" data-act="map-more" aria-expanded="${MP_ALL}">${MP_ALL ? "Show fewer" : `Show all ${items.length} Jira items`}</button></p>` : "";
   return head + (items.length ? `<p class="muted u-mb10">They are not digested until you map each one to a card or skip it. Nothing here is decided for you.</p><ul class="rows maprows">${shown.map(row).join("")}</ul>${more}` : "")
     + mpResult();
 }

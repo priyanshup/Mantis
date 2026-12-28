@@ -18,6 +18,7 @@ The files are used unmodified; the stroke width, size and colour are set in `too
 | People | `users.svg` |
 | Growth | `trending-up.svg` |
 | Sources | `database.svg` |
+| System health | `shield-check.svg` |
 | Theme button | `sun.svg`, `moon.svg` |
 | Collapse and expand the navigation | `panel-left-close.svg`, `panel-left-open.svg` |
 

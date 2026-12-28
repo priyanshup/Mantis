@@ -18,9 +18,44 @@ const groupNames=()=>{ const pd=planData(); return [...new Set(["Other tasks",..
 
 /* quick add */
 const PLUS='<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>';
-function addOptsHtml(){ const f=ST.addf, a=f.auto||{};
+function addOptsHtml(){ const f=ST.addf, a=f.auto||{}; dupCheck();
   return `<button class="pick ${a.p||f.man.p?"set":""}" data-ao="p">Priority · ${PN[f.p]}</button><button class="pick ${a.due||f.man.due?"set":""}" data-ao="due">Due · ${f.due?rel(f.due):"No date"}</button><button class="pick ${a.g||f.man.g?"set":""}" data-ao="g">Group · ${esc(f.g)}</button>${f.ask?`<span class="chip hot">Ask ${esc(f.ask)}</span>`:""}`; }
-const addHtml=()=>`<div class="addwrap" id="addwrap"><div class="addt"><span class="plus">${PLUS}</span><input id="addin" autocomplete="off" aria-label="Add a task" placeholder="Add a task. Try: Ask Sam about the release fix tomorrow"><kbd class="kn">N</kbd></div><div class="addopts" id="addopts">${addOptsHtml()}</div></div>`;
+const addHtml=()=>`<div class="addwrap" id="addwrap"><div class="addt"><span class="plus">${PLUS}</span><input id="addin" autocomplete="off" aria-label="Add a task" placeholder="Add a task. Try: Ask Sam about the release fix tomorrow"><kbd class="kn">N</kbd></div><div class="addopts" id="addopts">${addOptsHtml()}</div><div class="adddup" id="adddup" role="status" aria-live="polite">${dupHtml()}</div></div>`;
+
+/* possible duplicates while a task is typed: GET /api/dupcheck (tools/dupcheck.py, code only). Before saving, never a silent block: Enter on
+   a likely match holds the task (ST.dup.hold) and the panel offers Add anyway (a second Enter does the same); a possible match is shown and
+   Enter adds; a check that could not run says so and the task is added. It sees saved tasks only, by wording, not meaning.
+   addOptsHtml (redrawn on every keystroke by syncAdd) asks for the check; a match on today's plan opens through data-edit, like a task row. */
+ST.dup={q:"",res:null,seq:0,want:"",hold:""};
+const DUPC={likely:"Likely the same",possible:"Possibly related"};
+const addVal=()=>(($("#addin")||{}).value||"").trim();
+function dupHtml(){ const d=ST.dup, r=d.res; if(!r||!d.q||d.q!==addVal()) return "";
+  if(!r.checked) return `<p class="hint">${esc(r.reason)}. You can still add it.</p>`;
+  if(!r.matches.length) return "";
+  const name=m=>{ const k=(LV.ids||[]).indexOf(m.id); return k<0?`<span class="clamp">${esc(m.title)}</span>`:`<button type="button" class="link clamp" data-edit="${k}" aria-label="Open the existing task: ${esc(m.title)}">${esc(m.title)}</button>`; };
+  const held=d.hold&&d.hold===d.q;
+  return (held?`<p class="hint"><strong>Not added yet:</strong> this looks like a task already on your list. Open it to check, or <button type="button" class="link" data-dupadd>Add anyway</button> (or press Enter again).</p>`
+    :`<p class="hint">Already on your list? Open one to check. ${r.matches.some(m=>m.confidence==="likely")?"Enter asks once before adding.":"Enter adds this one."}</p>`)+`<ul class="rows">${r.matches.map(m=>`<li><span class="chip${m.confidence==="likely"?" hot":""}">${DUPC[m.confidence]||esc(m.confidence)}</span><span class="t">${name(m)}<small class="clamp">${esc(m.reasons.join(" · "))}${(LV.ids||[]).includes(m.id)?"":" · not on today's plan: see All tasks"}</small></span></li>`).join("")}</ul>`; }
+const dupPaint=()=>{ const el=$("#adddup"); if(el) el.innerHTML=dupHtml(); };
+let dupTimer=0;
+function dupCheck(){ const q=addVal(), d=ST.dup, key=q+"|"+(ST.addf.g||""); if(key===d.want) return; d.want=key; clearTimeout(dupTimer); const n=++d.seq;
+  if(q.split(/\s+/).length<2){ d.q=""; d.res=null; setTimeout(dupPaint,0); return; }
+  dupTimer=setTimeout(async()=>{ let res;
+    try{ res=await Api.get(`/api/dupcheck?kind=task&q=${encodeURIComponent(q)}&group=${encodeURIComponent(ST.addf.g||"")}`); }
+    catch(e){ res={checked:false,reason:"Could not check for duplicates: "+((e&&e.message)||e),matches:[]}; }
+    if(n!==d.seq||q!==addVal()) return; d.q=q; d.res=res; dupPaint(); },250); }
+
+/* the check for exactly q, now: the result already shown when it is for q, otherwise a fresh request (at most 2 s). Never throws. */
+async function dupNow(q){ const d=ST.dup; if(d.res&&d.q===q) return d.res; clearTimeout(dupTimer); const n=++d.seq;
+  let res; try{ res=await Promise.race([Api.get(`/api/dupcheck?kind=task&q=${encodeURIComponent(q)}&group=${encodeURIComponent(ST.addf.g||"")}`),
+    new Promise((_,no)=>setTimeout(()=>no(new Error("no answer within 2 seconds")),2000))]); }
+  catch(e){ res={checked:false,reason:"Could not check for duplicates: "+((e&&e.message)||e),matches:[]}; }
+  if(n===d.seq){ d.q=q; d.res=res; d.want=q+"|"+(ST.addf.g||""); } return res; }
+/* Enter in the add field: hold a likely duplicate once, add otherwise (see above). */
+async function addChecked(){ const v=addVal(), d=ST.dup; if(!v||v.split(/\s+/).length<2||d.hold===v){ d.hold=""; addTask(); return; }
+  const res=await dupNow(v); if(addVal()!==v) return;   /* typed on meanwhile: the next Enter decides */
+  if(res.checked&&(res.matches||[]).some(m=>m.confidence==="likely")){ d.hold=v; dupPaint(); return; }
+  d.hold=""; addTask(); if(!res.checked) setTimeout(()=>toast("Added. "+res.reason+"."),0); }
 
 /* task editor */
 const ESTS=[["15","15m"],["30","30m"],["60","1h"],["120","2h"],["240","½ day"],["480","1 day"],["0","None"]];

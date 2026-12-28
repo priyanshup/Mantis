@@ -73,12 +73,19 @@ def _write_ids(path, entries):
     os.replace(tmp, path)
 
 
-def _backup():
+def _backup(target=None):
+    """A copy before the write. Refused when the copy left out target because another program held it (BACKUP-SKIPPED.txt in the zip)."""
     import backup
     try:
-        backup.make()
+        made = backup.make()   # (zip path, file count)
+        left_out = set(backup.skipped_in(made[0])) if made else set()
     except Exception as e:
         sys.exit(f"The backup could not be made ({e}). Nothing was written.")
+    if target is not None:
+        from pathlib import Path
+        rel = Path(target).resolve().relative_to(backup.ROOT.resolve()).as_posix()
+        if rel in left_out:
+            sys.exit(f"The backup left out {rel}: another program held it. Nothing was written. Close it (or wait for OneDrive) and try again.")
 
 
 def mark(slug, doc, reason=""):
@@ -95,7 +102,7 @@ def mark(slug, doc, reason=""):
     print(f"{doc}: {cards.first_sentence(summ.get(doc, '')) or '(no summary)'}")
     entries = cards.reviewed_map(c["fm"])
     entries[doc] = cards.doc_fingerprint(doc)
-    _backup()
+    _backup(c["path"])
     _write_ids(c["path"], entries)
     print(f"Marked {doc} reviewed on {c['slug']} (no change needed)" + (f": {reason.strip()}" if reason.strip() else "") + ". It stops counting as new until its content changes.")
     return c["path"]
@@ -108,7 +115,7 @@ def unmark(slug, doc):
     if doc not in entries:
         sys.exit(f"{doc} is not marked reviewed on {c['slug']}. Nothing was written.")
     del entries[doc]
-    _backup()
+    _backup(c["path"])
     _write_ids(c["path"], entries)
     print(f"Unmarked {doc} on {c['slug']}: it counts as new again.")
     return c["path"]

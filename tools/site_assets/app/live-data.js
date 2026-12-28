@@ -11,6 +11,10 @@
        Today's footer link and System health's heading all show this number.
    - decisions (LV.decide): what "Needs your decision" on Today draws from, in this order: the last pull's open decisions, then things to do on
        System health (warnings first), then the last pull's other requests. Today shows at most three; the rest are counted by where they live.
+   - status row (LV.statusRow, statusRow below): Today's and System health's one quiet line. Problems first (a source fetch failed = red, incomplete or never
+       fetched = amber; a backup or check row that failed = red, one that needs a look = amber), then plain counts: waiting, unmapped and upkeep
+       (= the "Things to do" rows of System health). The decision count is said once, in Today's summary line, never in the row. While any source is
+       not read in full, the waiting count says "so far"; the row never calls incomplete coverage complete.
    - a finding (the n of a Health row): one line of the health report (maintain.py). A row says how many it groups; that is not a "thing to do" count.
    Pure functions: tools/uitest/status-check.js runs them without a server. `when` formats an ISO time; `now` is a Date. */
 const statusName = { jira: "Jira", confluence: "Confluence" };
@@ -105,16 +109,44 @@ function statusProtect(P, now, when) {
   return rows;
 }
 
-/* Today's "Needs your decision": at most three lines, decisions first. Each row says where the rest of its kind lives. */
-function statusDecide(decisions, act, needs, max) {
+/* The status row: problems first (red failed, amber incomplete), then plain counts; a zero stays, muted. src = pull status sources (per_source), protect =
+   statusProtect rows, when formats an ISO time. "Fetches complete" only when both sources finished their last run in full. */
+function statusRow(src, protect, waitingN, unmappedN, upkeepN, when) {
+  const day = (iso) => String(when(iso) || "").replace(/, \d\d:\d\d$/, ""), probs = [], names = { jira: "Jira", confluence: "Confluence" };
+  let partial = !src, known = 0;
+  if (!src) probs.push({ tone: "attn", word: "unknown", text: "Fetch status could not be read", short: "Fetch status unknown", rest: "", go: "sources" });
+  Object.keys(names).forEach((t) => {
+    const x = (src || {})[t]; if (!x) return; known++;
+    const rest = x.last_ok ? `last complete ${day(x.last_ok)}` : "no complete fetch yet";
+    if (x.error) { partial = true; probs.push({ tone: "bad", word: "failed", text: `${names[t]} fetch failed`, short: `${names[t]} failed`, rest, go: "sources" }); }
+    else if (x.run && !x.run.complete) { partial = true; probs.push({ tone: "attn", word: "incomplete", text: `${names[t]} fetch incomplete`, short: `${names[t]} incomplete`, rest, go: "sources" }); }
+    else if (!x.run && !x.last_ok) { partial = true; probs.push({ tone: "attn", word: "not fetched", text: `${names[t]} not fetched yet`, short: `${names[t]} not fetched`, rest: "", go: "sources" }); }
+  });
+  (protect || []).filter((r) => r.need && (r.tone === "bad" || r.tone === "attn")).forEach((r) => {
+    const w = r.tone === "bad" ? "failed" : "needs a look";
+    probs.push({ tone: r.tone, word: w, text: `${r.label} ${w}`, short: (() => { const l = r.label.replace(/^(Last|Newest) /, ""); return `${l[0].toUpperCase() + l.slice(1)} ${w}`; })(), rest: "", go: "health", label: r.label, detail: r.text });
+  });
+  probs.sort((a, b) => (a.tone === "bad" ? 0 : 1) - (b.tone === "bad" ? 0 : 1));
+  const so = partial ? " so far" : "", known2 = known === 2 && !!src;
+  const counts = [
+    { key: "waiting", n: waitingN, text: `${waitingN} waiting ${waitingN === 1 ? "change" : "changes"}${so}`, go: "sources", title: partial ? "At least one source was not read in full, so more may be waiting." : "Fetched into the local mirror and owned by a card; not applied yet." },
+    { key: "unmapped", n: unmappedN, text: `${unmappedN} unmapped`, go: "sources", title: "Fetched Jira tickets no card owns." },
+    { key: "upkeep", n: upkeepN, text: `${upkeepN} upkeep`, go: "health", title: "Things to do on System health. Engine upkeep is counted apart." }];
+  return { problems: probs, counts, partial, complete: known2 && !partial };
+}
+
+/* Today's "Needs your decision", decisions first: urgent rows (a failed fetch or check), the last pull's decisions, then System health's warnings,
+   the pull's other requests and the rest of System health. Today shows `max` and offers "Show all N" in place. */
+function statusDecide(decisions, act, needs, max, urgent) {
   const rows = [
+    ...(urgent || []),
     ...(decisions || []).map((d) => ({ text: d.question, sub: d.recommend ? "Recommended: " + d.recommend : "", go: "#sources", where: "pull" })),
     ...(act || []).filter((r) => r.level === "warn").map((r) => ({ text: r.text, sub: "", go: "#health", where: "health" })),
     ...(needs || []).map((n) => ({ text: n, sub: "", go: "#sources", where: "pull" })),
     ...(act || []).filter((r) => r.level !== "warn").map((r) => ({ text: r.text, sub: "", go: "#health", where: "health" })),
   ];
   const shown = rows.slice(0, max || 3), rest = rows.slice(shown.length);
-  return { shown, total: rows.length, restPull: rest.filter((r) => r.where === "pull").length, restHealth: rest.filter((r) => r.where === "health").length };
+  return { shown, all: rows, total: rows.length, restPull: rest.filter((r) => r.where === "pull").length, restHealth: rest.filter((r) => r.where === "health").length };
 }
 /* status:end */
 var LV = {};
@@ -153,6 +185,13 @@ window.rebuildLive = function () {
   mut(EXTRA.week, weekDates.map((d) => ({ d, due: 0, done: doneOn(d) })));
   EXTRA.carried = mine.filter((t) => t.day && t.day < today).length;
   mut(EXTRA.sugg, ((T.suggestions || {}).items || []).map((s) => ({ id: s.id, t: s.title, why: (s.why || "").slice(0, 150), say: (s.say || "").slice(0, 320), p: s.priority || "", min: s.estimate || 0 })));
+  const SG = T.suggestions || {};   // a brief made by the code-first path (tools/briefcode.py) carries its facts, a note on how it was made and the model's own rating
+  const cardName = {}; (S0.features || []).concat(S0.topicsList || []).forEach((c) => (cardName[c.slug] = c.title || c.slug));
+  // Facts are written for the model with record IDs and card slugs; on the owner's page they read in words: no IDs, status brackets dropped, slugs shown as card titles.
+  const plain = (s) => String(s || "").replace(/\bMANTIS-[A-Z]+-\d+\b\s*/g, "").replace(/\[[A-Za-z ]+\]\s*/g, "").replace(/\b[a-z0-9]+(?:-[a-z0-9]+)+\b/g, (m) => cardName[m] || m).trim();
+  const briefFacts = (Array.isArray(SG.facts) ? SG.facts : []).map((s) => ({ name: (s && s.name) || "", bullets: ((s && s.bullets) || []).map((x) => ({ text: plain(x.text), detail: plain(x.detail), source: plain(x.source) })) }));
+  LV.brief = SG.mode === "code first" && !SG.stale ? { generated: !!SG.summary_generated, note: String(SG.summary_note || ""), facts: briefFacts,
+    dropped: Array.isArray(SG.dropped) ? SG.dropped.length : 0, rating: SG.self_rating || null, n: (SG.items || []).length } : null;
   const doneAll = T.tasks.filter((t) => t.status === "done").sort((a, b) => (b.done_at || "").localeCompare(a.done_at || ""));
   LV.doneRows = doneAll.filter((t) => !(ST.reopened || []).includes(t.id) && !(ST.laterStatus || {})[t.id]).map((t) => ({ id: t.id, t: t.title, d: t.done_at || "", g: (groups[t.group] || {}).name || "" }));   // done before this page was opened: the Done column of the board
   LV.laterN = T.tasks.filter((t) => (openT(t) || (ST.laterStatus || {})[t.id]) && t.day && t.day > today && !(ST.reopened || []).includes(t.id)).length;   // open and planned for a later day: not on the plan, not lost
@@ -228,22 +267,32 @@ window.rebuildLive = function () {
   const HL = statusHeadline(phase, waitingN, brief ? brief.at : "", when);
   LV.pullPhase = phase; LV.pullPaused = paused; LV.pullBusy = phase === "in_progress" || phase === "fetching";
   LV.pullBtn = `<button class="btn" data-pull${LV.pullBusy ? ' aria-disabled="true"' : ""} title="Reads Jira and Confluence and drafts a preview. It updates the local mirror, the pull state and the preview; knowledge is written only when you apply. The full pull runs in chat.">${phase === "in_progress" ? "Pull open in chat" : phase === "fetching" ? "Fetching…" : "Fetch and preview"}</button>`;
-  const steps = ["Pull", "Preview", "Apply", "Updated"].map((n, k) => `<li data-s="${k < HL.step ? "done" : k === HL.step ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === HL.step ? ' aria-current="step"' : ""}>${n}</li>`).join("");
+  const steps = ["Fetch", "Preview", "Apply", "Done"].map((n, k) => `<li data-s="${k < HL.step ? "done" : k === HL.step ? (phase.startsWith("fetch_") ? "bad" : "now") : ""}"${k === HL.step ? ' aria-current="step"' : ""}>${n}</li>`).join("");
   const lastTxt = brief ? `${esc(LV.pullAt)}${(brief.since) ? ", covering changes since " + esc(when(brief.since)) : ""}` : "";
   const inbox = PS ? PS.inbox || { to_read: [], deferred: [] } : { to_read: [], deferred: [] };
   LV.pullSources = SRC ? ["jira", "confluence"].map((t) => statusSource(t, SRC[t], REC, when)) : [];
-  const srcRow = (x) => `<li${x.tone ? ` class="attn"` : ""}><span class="t"><b>${esc(x.name)}</b> · ${esc(x.head)}<small>${x.parts.map(esc).join(" · ")}</small></span></li>`;
+  /* Fetch freshness, one row per source: last complete fetch, last attempt, whether it read everything, and what that does not prove. */
+  const freshRow = (t) => {
+    const x = SRC[t] || {}, run = x.run, name = statusName[t];
+    const res = x.error ? ["bad", "Failed", typeof x.error === "string" ? x.error : (x.error.message || "")] : run && !run.complete ? ["attn", "Incomplete", run.reason || ""] : run || x.last_ok ? ["", "Complete", ""] : ["attn", "Not fetched yet", ""];
+    const wait = `${x.waiting || 0} waiting${t === "jira" ? ` · ${x.unmapped || 0} unmapped` : ""}${res[1] === "Complete" ? "" : " so far"}`;
+    return `<tr><th scope="row">${esc(name)}</th><td class="mono" data-l="Last complete fetch">${x.last_ok ? esc(when(x.last_ok)) : "None yet"}</td><td class="mono" data-l="Last attempt">${run ? esc(when(run.at)) : "None"}</td>`
+      + `<td><span class="stag ${res[0]}">${res[0] ? '<i class="sdot" aria-hidden="true"></i>' : ""}${res[1]}</span>${res[2] ? `<small>${esc(res[2])}</small>` : ""}<small>${esc(wait)}</small></td>`
+      + `<td class="muted">${res[1] === "Complete" ? "Read every search from the last checkpoint. It does not prove nothing was missed before it." : res[1] === "Not fetched yet" ? "Nothing from this source is in the mirror." : "Counts from this source are partial: more may be waiting."}</td></tr>`;
+  };
+  const freshTable = SRC ? `<div class="tbl fresh"><table><caption class="u-sr">Fetch freshness for each source</caption><thead><tr><th scope="col">Source</th><th scope="col">Last complete fetch</th><th scope="col">Last attempt</th><th scope="col">Result</th><th scope="col">What it does not prove</th></tr></thead><tbody>${["jira", "confluence"].map(freshRow).join("")}</tbody></table></div>` : "";
+  const recLine = LV.pullSources.length ? LV.pullSources[0].parts.filter((p) => /^Weekly/.test(p))[0] || "" : "";
   /* Tickets no card owns are counted on each Jira line and listed by "Tickets no card owns" below, so the pull's own line about them is not repeated. */
   const loose = (n) => /belong to no card|no card owns/i.test(n);
   const needsP = ((PS ? PS.needs : (brief || {}).needs) || []).filter((n) => !loose(n));
   const decisions = (brief || {}).decisions || [];
   LV.pullDecisions = decisions; LV.pullNeeds = needsP;
   const decRow = (d) => `<li class="attn"><span class="t">${esc(d.question)}<small>${d.recommend ? "Recommended: " + esc(d.recommend) : ""}${d.unsure ? `${d.recommend ? " · " : ""}Not sure: ${esc(d.unsure)}` : ""}</small></span><button class="link" data-act="pull-copy-chat">Decide in chat</button></li>`;
-  LV.pullStatusHtml = `<div class="card-h"><h2>Pull status</h2></div>`
+  LV.pullStatusHtml = `<div class="card-h"><h2>Fetch, preview, apply</h2></div>`
     + `<ol class="pstep" aria-label="Pull steps">${steps}</ol>`
     + `<p class="pstate ${HL.tone}" role="status"><b>${esc(HL.title)}</b><span class="muted">${esc(HL.text)}</span></p>`
-    + (LV.pullSources.length ? `<ul class="rows" aria-label="Each source">${LV.pullSources.map(srcRow).join("")}</ul>` : `<p class="muted">The status of each source could not be read.</p>`)
-    + '<p class="muted u-mt12">A complete fetch means each search was read to its last page from the previous checkpoint; it does not prove nothing was missed before. The weekly full comparison checks the whole mirror against Jira and Confluence.</p>'
+    + `<h3 class="sub-h">Fetch freshness</h3>` + (freshTable || `<p class="muted">The status of each source could not be read.</p>`)
+    + `<p class="muted u-mt12">${recLine ? esc(recLine) + ". " : ""}That weekly run compares the whole mirror with Jira and Confluence; a single fetch reads only what changed since its checkpoint.</p>`
     + (decisions.length ? `<h3 class="muted u-mt12 u-mb6">Decisions from the pull of ${esc(LV.pullAt)}</h3><ul class="rows">${decisions.map(decRow).join("")}</ul>` : "")
     + (needsP.length ? `<h3 class="muted u-mt12 u-mb6">The pull also asks you</h3><ul class="rows">${needsP.map((n) => `<li class="${/so say if you want|behind their cards/i.test(n) ? "note" : "attn"}"><span class="t">${esc(n)}</span></li>`).join("")}</ul>` : "")
     + `<ul class="rows u-mt12">${brief ? `<li><span class="t">Last applied pull<small>${lastTxt}</small></span></li>` : ""}</ul>`
@@ -252,9 +301,6 @@ window.rebuildLive = function () {
   LV.pullInboxHtml = `<ul class="rows"><li><span class="t">${inbox.to_read.length ? `${plural(inbox.to_read.length, "file")} to read on the next pull` : "Nothing to read on the next pull"}<small>${inbox.to_read.map(esc).join(" · ")}</small></span></li>`
     + (inbox.deferred.length ? `<li><span class="t">${plural(inbox.deferred.length, "file")} deferred by you<small>${inbox.deferred.map(esc).join(" · ")}. A pull does not read ${inbox.deferred.length === 1 ? "it" : "them"} until you lift the setting.</small></span></li>` : "") + `</ul>`;
   LV.pullSig = PS ? [PS.phase, (PS.last || {}).at, (PS.fetched || {}).at, PS.run_open].join("|") : "";
-  /* The Today strip: the same per-source facts as Sources > Updates, one short line each. */
-  const stripLine = (x) => `${x.name}: ${x.tone === "bad" ? "last run incomplete" : x.head.replace(/^Last complete fetch /, "fetched ")}${x.parts.length ? ", " + x.parts.filter((p) => !/^Weekly/.test(p)).map((p) => p.replace(/ waiting for your review$/, " to review").replace(/^Nothing to review$|^Nothing waiting for your review$/, "nothing to review")).join(", ") : ""}`;
-  LV.pullStrip = `<p class="pstrip"><a href="#sources" data-act="sources-updates">Pull: <b>${esc(HL.title)}</b></a>${LV.pullSources.map((x) => ` · ${esc(stripLine(x))}`).join("")}</p>`;
 
   // ---- System health: what the owner can do first, backups and checks live, engine upkeep apart (site_app.health_view; counts in COUNTS above)
   const HV = S0.health && !Array.isArray(S0.health) ? S0.health : { act: [], later: [], engine: [] };
@@ -263,8 +309,14 @@ window.rebuildLive = function () {
   LV.protectNeeds = LV.protect.filter((r) => r.need).length;
   LV.healthNeeds = HV.act.length + LV.protectNeeds;
   LV.guardFail = statusGuardFailure(((PS || {}).protection || {}).guard, when);
-  LV.decide = statusDecide(decisions, HV.act, needsP, 3);
-  LV.healthLink = `<a href="#health">${LV.healthNeeds ? `System health: ${plural(LV.healthNeeds, "thing", "things")} to do` : "System health"}</a>`;
+  const unmappedN = SRC ? (SRC.jira || {}).unmapped || 0 : (PS ? PS.unmapped || 0 : 0);
+  LV.statusRow = statusRow(SRC, LV.protect, waitingN, unmappedN, HV.act.length, when);
+  /* A failed fetch or check is a red status link and also a decision: you choose what to do about it. */
+  const urgent = LV.statusRow.problems.filter((p) => p.tone === "bad").map((p) => p.go === "health"
+    ? { text: /drill/i.test(p.label) ? `${p.label} failed: run it again, or keep the older backup as the verified one` : `${p.label} failed: decide what to do on System health`, sub: p.detail || "", go: "#health", where: "health" }
+    : { text: `${p.text}: fetch again, or check the connection`, sub: p.rest, go: "#sources", where: "pull" });
+  LV.decide = statusDecide(decisions, HV.act, needsP, 3, urgent);
+  TABS.find((t) => t[0] === "health")[2] = LV.healthNeeds || undefined;   // the same "things to do" number System health's heading says
 
 
   // ---- growth ----
@@ -279,11 +331,9 @@ window.rebuildLive = function () {
   LV.todayLater = plan.later;
   LV.nextLine = plan.line;
   const nw = nextM ? (nextM.date === today ? "Today" : nextM.date === plus(today, 1) ? "Tomorrow" : nextM.d) + " " + nextM.t : "";
-  LV.nextAt = nextM ? nextM.at : null; LV.nextWhen = nw;
+  LV.nextAt = nextM ? nextM.at : null; LV.nextWhen = nw; LV.nextWhenText = nextM ? (nextM.date === today ? "today at " : nextM.date === plus(today, 1) ? "tomorrow at " : nextM.d + " at ") + nextM.t : "";
   LV.nextCard = nextM ? `<div class="card-h"><h2>Next meeting</h2><span class="mono muted" id="cd">${esc(nw)}</span></div><h3 class="u-fs-20 u-mb8">${esc(nextM.n)}</h3><p class="u-mb16 muted">${esc((nextM.w || []).slice(0, 3).join(", "))}. ${nextM.ag.length ? `${nextM.ag.length} agenda ${nextM.ag.length === 1 ? "item" : "items"} recorded.` : "No agenda items recorded."}</p>${nextM.ag.length ? `<ul class="rows u-mb12">${nextM.ag.slice(0, 2).map((x) => `<li><span class="t">${esc(x[0])}</span></li>`).join("")}</ul>` : ""}<a class="btn" href="#meetings" data-gomeet="${MEET.indexOf(nextM)}">Prepare${nextM.ag.length > 2 ? ` · all ${nextM.ag.length} agenda items` : ""}</a>`
     : `<div class="card-h"><h2>Next meeting</h2></div><p class="muted">No more meetings this week.</p>`;
-  const moreW = Math.max(0, Object.keys(WANT).length - 3);
-  LV.moreWaitingHtml = moreW ? `<a class="more" href="#questions">${plural(moreW, "more person", "more people")}</a>` : "";
   const think = S0.thinking || [];   // "How Mantis thinks": five answers, each line with the file it came from (tools/thinking.py, read-only)
   LV.thinkingHtml = think.length ? `<div class="hist rise"><button class="gh hh" data-hh><span class="nm">How Mantis thinks</span>${CHEV}</button><div class="acc"><div class="in">${think.map((s) => `<h3 class="muted u-mb6">${esc(s.question)}</h3><ul class="rows">${s.lines.map((l) => `<li><span class="t">${esc(l.text)}${l.source ? `<details class="hdet"><summary>Details</summary><p class="muted">Evidence: ${esc(l.source)}</p></details>` : ""}</span></li>`).join("")}</ul>`).join("")}</div></div></div>` : "";
 };

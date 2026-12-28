@@ -201,10 +201,11 @@ class Restoring(BackupCase):
             backup.restore("tasks.json", "2020-01-01")
 
     def test_a_chosen_date_restores_that_copy_not_the_newest(self):
-        backup.make("2026-11-01")
+        older, newer = (date.today() - timedelta(days=d) for d in (10, 3))   # recent, so pruning (14 daily, 8 weekly) keeps both whatever the day
+        backup.make(older.isoformat())
         (self.root / "mantis/tasks/tasks.json").write_text('{"tasks": ["b"]}', encoding="utf-8")
-        backup.make("2026-11-12")
-        backup.restore("tasks.json", "2026-11-01")
+        backup.make(newer.isoformat())
+        backup.restore("tasks.json", older.isoformat())
         self.assertEqual((self.root / "mantis/tasks/tasks.json").read_text(encoding="utf-8"), '{"tasks": ["a"]}')
 
 

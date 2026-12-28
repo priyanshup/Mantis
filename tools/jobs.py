@@ -35,7 +35,10 @@ edit to an existing digest, anything you are unsure about), do not guess and do 
 leave the item where it is and list it at the end under a line starting "NEEDS YOU:" with one
 plain sentence each. Run `python tools/build_map.py` after changing anything. Finish with a short
 plain summary for the owner (what you did, item by item), at most 8 lines, no Mantis IDs or
-paths, then the NEEDS YOU lines if any.
+paths, then the NEEDS YOU lines if any. Before saving anything a person reads, check it against
+docs/rules/OUTPUTS_GUIDE.md "Quality bar and self-rating" and fix what you can. End with one line
+starting "SELF-RATING:" (a score out of 10, the reason, any important uncertainty or blocker); it
+goes only in this summary, never in the saved text. If the job did not finish, say so first.
 Work in as few steps as you can: every step re-reads everything so far. Read many things with one
 command (`entry.py show` takes several IDs; `answers.py check --all` shows every waiting answer
 with its entry), and write registers in one batch (`entry.py apply FILE`, `entities.py apply FILE`)
@@ -161,11 +164,12 @@ def recent(n=20):
 
 def claude_today():
     """Claude jobs started today that used the model. A job that failed before any model output (for example
-    at the subscription's session limit) cost nothing and does not count against the daily cap."""
+    at the subscription's session limit) cost nothing and does not count against the daily cap, nor does an Ask
+    answered from a saved answer (no model call). _prune never removes today's Claude jobs, so this count is complete."""
     today = date.today().isoformat()
-    spent = lambda j: j.get("state") != "failed" or ((j.get("usage") or {}).get("output", 0) or 0) > 0
-    return sum(1 for j in recent(KEEP) if JOBS.get(j["type"], {}).get("kind") == "claude"
-               and j["created"].startswith(today) and spent(j))
+    spent = lambda j: not j.get("reused") and (j.get("state") != "failed" or ((j.get("usage") or {}).get("output", 0) or 0) > 0)
+    return sum(1 for j in recent(10_000) if JOBS.get(j.get("type"), {}).get("kind") == "claude"
+               and str(j.get("created", "")).startswith(today) and spent(j))
 
 
 def daily_cap():
@@ -176,6 +180,7 @@ def daily_cap():
         return 25
 
 
+
 TRIPWIRE_JOBS = {"daily-brief", "meeting-brief", "status-update", "handover", "ask-deep"}   # they write briefs, never knowledge
 
 
@@ -183,6 +188,12 @@ def tripwire_on():
     """The tripwire is on unless local settings say {"tripwire": false} (improvement plan IMP-120, step 3)."""
     import local_config
     return local_config.load().get("tripwire", True) is not False
+
+
+def _code_first():
+    """The code-first brief path (tools/briefcode.py) is on only when local settings say {"code_first_briefs": true}."""
+    import briefcode
+    return briefcode.enabled()
 
 
 def paused_jobs():
@@ -211,7 +222,17 @@ def status():
         running = [j for j in recent(10) if j["state"] in ("queued", "running")]
     return {"jobs": recent(12), "active": running, "inbox": inbox_counts(),
             "agent": bool(agent_command()), "claude_today": claude_today(), "cap": daily_cap(), "paused": sorted(paused_jobs()),
-            "types": {k: {"label": v["label"], "kind": v["kind"]} for k, v in JOBS.items()}}
+            "types": {k: {"label": v["label"], "kind": v["kind"]} for k, v in JOBS.items()}, "ask_model": ask_model()}
+
+
+def ask_model():
+    """The model the one-step Ask runs, as local settings name it ({"job_models": {"ask": "..."}}), or "" when none is set and the CLI's default runs.
+    The search boxes say it before a paid call starts."""
+    import local_config
+    try:
+        return str((local_config.load().get("job_models") or {}).get("ask") or "")
+    except (AttributeError, OSError, ValueError):
+        return ""
 
 
 def submit(jtype, arg=""):
@@ -232,15 +253,15 @@ def submit(jtype, arg=""):
         arg = re.sub(r"[^\w .,'&()-]", "", str(arg or ""))[:80].strip()
     if spec.get("arg") and not arg:
         raise ValueError("this job needs a " + spec["arg"])
-    if spec["kind"] == "claude":
-        if not agent_command():
-            raise ValueError("Claude Code was not found on this machine (see docs/system/SETUP.md)")
-        if claude_today() >= daily_cap():
-            raise ValueError(f"today's limit of {daily_cap()} Claude jobs is reached (mantis/config/settings.json)")
+    if spec["kind"] == "claude" and not agent_command():
+        raise ValueError("Claude Code was not found on this machine (see docs/system/SETUP.md)")
     with _lock:   # the same job already waiting or running: return it instead of queuing a twin
         for j in recent(10):
             if j["type"] == jtype and j.get("arg", "") == arg and j["state"] in ("queued", "running"):
                 return j
+        # the cap is checked under the same lock as the queuing, so two clicks at once cannot both pass it at one below the limit
+        if spec["kind"] == "claude" and claude_today() >= daily_cap():
+            raise ValueError(f"today's limit of {daily_cap()} Claude jobs is reached (mantis/config/settings.json)")
         label = spec["label"] + (f": {arg}" if arg else "")
         job = {"id": datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4], "type": jtype, "arg": arg,
                "label": label, "kind": spec["kind"], "state": "queued", "created": datetime.now().isoformat(timespec="seconds"),
@@ -294,17 +315,29 @@ def run(job, on_done=None):
             import ask
             r = ask.answer(job.get("arg", ""))
             u = r["usage"] or {}
-            job.update(state="done", summary=r["summary"][:3000], turns=1 if u else 0)
+            job.update(state="failed" if r.get("failed") else "done", summary=r["summary"][:3000], turns=1 if u else 0)
+            if r.get("reused"):
+                job["reused"] = True   # answered from a saved answer: no model call, not counted against the daily cap
             if u:
                 job["usage"] = {"turns": 1, "input": u["input"], "output": u["output"], "cache_read": u["cache_read"],
                                 "cache_write": u["cache_write"], "cost_usd": u["cost_usd"], "seconds": u["wall"], "model": u["model"]}
+        elif job["type"] in ("daily-brief", "meeting-brief") and _code_first():
+            import briefcode   # {"code_first_briefs": true} in local settings: code writes the facts, one call the top points (off by default)
+            r = briefcode.run_job(job["type"], job.get("arg", ""))
+            u = r["usage"] or {}
+            job.update(state="done", summary=r["summary"][:3000], turns=1 if u else 0)
+            if r.get("no_model_call"):
+                job["no_model_call"] = True   # the model was not reached; the summary says the brief has no summary
+            if u:
+                job["usage"] = {"turns": 1, "input": u.get("input", 0), "output": u.get("output", 0), "cache_read": u.get("cache_read", 0),
+                                "cache_write": u.get("cache_write", 0), "cost_usd": u.get("cost_usd", 0), "seconds": u.get("wall", 0), "model": u.get("model", "")}
         else:
             _run_agent(job)
     except PermissionError:
         job.update(state="failed", summary="Could not save the job's status: another program (often OneDrive syncing) held the file. Run it again.")
     except subprocess.TimeoutExpired:
         job.update(state="failed", summary="Stopped after 40 minutes. Nothing half-done is lost: run it again or finish in chat.")
-    except Exception as e:   # never leave a job stuck as running
+    except (Exception, SystemExit) as e:   # never leave a job stuck as running; support.run_model_text stops with SystemExit when the model gives no reply
         job.update(state="failed", summary=f"Failed: {e}"[:400])
     job["ended"] = datetime.now().isoformat(timespec="seconds")
     try:
@@ -349,6 +382,9 @@ def _run_agent(job):
     try:
         out = json.loads(text)
         text, turns, err = out.get("result", "") or "", out.get("num_turns", 0), bool(out.get("is_error"))
+        sub = str(out.get("subtype", ""))
+        if sub.startswith("error"):   # the CLI stopped before the job finished: say so, even when its own reply is empty or sounds finished
+            err, text = True, f"Stopped before finishing ({sub.replace('_', ' ')}). " + text
         u = out.get("usage") or {}
         job["usage"] = {"turns": turns, "input": u.get("input_tokens", 0), "output": u.get("output_tokens", 0),   # MANTIS-IMP-056
                         "cache_read": u.get("cache_read_input_tokens", 0), "cache_write": u.get("cache_creation_input_tokens", 0),
@@ -366,8 +402,17 @@ def _run_agent(job):
 
 
 def _prune():
+    """Keep the newest KEEP records, and every Claude job created today whatever its place, so the daily cap never loses count
+    (more than KEEP free jobs in one day, rebuilds for example, used to push the day's Claude jobs out)."""
+    today = date.today().isoformat()
     files = sorted(DIR.glob("*.json"), key=os.path.getmtime, reverse=True)
     for p in files[KEEP:]:
+        try:
+            j = json.loads(p.read_text(encoding="utf-8"))
+            if JOBS.get(j.get("type"), {}).get("kind") == "claude" and str(j.get("created", "")).startswith(today):
+                continue
+        except (OSError, ValueError, AttributeError):
+            pass
         p.unlink(missing_ok=True)
 
 

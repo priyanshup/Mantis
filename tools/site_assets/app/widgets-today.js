@@ -12,11 +12,14 @@ const workRow = (x) => `<li class="trow" data-k="${x.k}" data-over="${x.due && x
 function workInner() {
   const P = planData(), all = workOpen(), shown = all.slice(0, WORK_SHOWN), over = P.over;
   const rest = all.length - shown.length;   // the budget is five (DESIGN.md rule 8); the rest are on Tasks, in the same order
-  return UI.cardHead("Your work")
+  const list = ST.workAll ? all : shown;
+  return UI.cardHead("Your work", { hint: "in your plan's order" })
     + (LV.saveError ? saveBanner() : "")
-    + (shown.length ? `<ul class="rows">${shown.map(workRow).join("")}</ul>` : UI.empty("No open tasks. Add one with Capture."))
-    + `<p class="viewall">${over ? `<a class="link" href="#tasks" data-act="tasks-overdue">Review ${over} overdue ${over === 1 ? "task" : "tasks"}</a>` : ""}<a class="link" href="#tasks">${rest ? `${rest} more ${rest === 1 ? "task" : "tasks"}` : "View all tasks"}</a></p>`;
+    + (list.length ? `<ul class="rows">${list.map(workRow).join("")}</ul>` : UI.empty("No open tasks. Add one with Capture."))
+    + `<p class="viewall">${rest ? `<button type="button" class="link" data-act="work-all" aria-expanded="${!!ST.workAll}">${ST.workAll ? "Show fewer" : `Show all ${all.length} open tasks here`}</button>` : ""}`
+    + `${over ? `<a class="link" href="#tasks" data-act="tasks-overdue">Review ${over} overdue ${over === 1 ? "task" : "tasks"}</a>` : ""}<a class="link" href="#tasks">${all.length ? `All ${all.length} open ${all.length === 1 ? "task" : "tasks"} in Tasks` : "Tasks"}</a></p>`;
 }
+UI.action("work-all", () => { ST.workAll = !ST.workAll; refreshWork(); const b = $('#workprev [data-act="work-all"]'); if (b) b.focus(); });
 function refreshWork() { const el = $("#workprev"); if (el) el.innerHTML = workInner(); }
 UI.widget("today.work", () => workInner());
 UI.action("tasks-overdue", () => { ST.tFilter = "overdue"; ST.tQuery = ""; go("tasks"); });   // the overdue view of the same records, not the general page
@@ -55,10 +58,33 @@ UI.widget("today.later", () => {
 });
 UI.widget("today.next", () => LV.nextCard);
 
+/* Today's brief, when the code-first path made it (tools/briefcode.py): how it was made, said once. Its points are the suggestions on Tasks. The facts are the evidence,
+   closed by default because Today's other cards already show the meetings, tasks and people they come from. The rating is the model's own, shown to the owner here and
+   never part of a brief's text; a brief whose summary was not generated has no rating and says why. Nothing shows for a brief made the older way. */
+const briefRating = (r) => !r ? "The model gave no self-rating." : `Self-rating ${r.score == null ? "not given" : r.score + "/10"}${r.reason ? `: ${r.reason}` : "."}`
+  + `${r.uncertainty ? ` Uncertain: ${r.uncertainty}` : ""}${r.blocker ? ` Blocker: ${r.blocker}` : ""}`;
+UI.widget("today.brief", () => {
+  const b = LV.brief;
+  if (!b) return "";
+  const nf = b.facts.reduce((n, s) => n + ((s && s.bullets) || []).length, 0);
+  const facts = ST.briefFacts ? b.facts.filter((s) => s && (s.bullets || []).length).map((s) => `<p class="cap muted u-mt12">${esc(s.name)}</p><ul class="rows">${s.bullets.map((x) =>
+    `<li><span class="t">${esc(x.text)}<small>${esc([x.detail, x.source].filter(Boolean).join(" · "))}</small></span></li>`).join("")}</ul>`).join("") : "";
+  return UI.cardHead("Today's brief", { hint: b.generated ? "summary by one model call" : "listed by code" })
+    + `<p>${esc(b.note)}</p>`
+    + (b.dropped ? `<p class="muted">${b.dropped === 1 ? "1 point was" : `${b.dropped} points were`} left out: ${b.dropped === 1 ? "its" : "their"} references or dates did not match the facts.</p>` : "")
+    + (b.generated ? `<p class="muted">${esc(briefRating(b.rating))}</p>` : "")
+    + `<p class="viewall">${b.n ? `<a class="link" href="#tasks">${b.n === 1 ? "1 point" : `${b.n} points`} to decide in Tasks</a>` : ""}`
+    + (nf ? `<button type="button" class="link" data-act="brief-facts" aria-expanded="${!!ST.briefFacts}">${ST.briefFacts ? "Hide the facts" : `The ${nf} facts it used`}</button>` : "") + `</p>${facts}`;
+});
+UI.action("brief-facts", () => { ST.briefFacts = !ST.briefFacts; show("today"); const x = $('[data-act="brief-facts"]'); if (x) x.focus(); });
+
 /* Waiting on others: the person and what is open with them, so the row says what to chase, not only how long. */
+const WAIT_SHOWN = 3;
 UI.widget("today.waiting", () => UI.cardHead("Waiting on others", { hint: "Longest wait first" })
   + (Object.keys(WANT).length ? "" : UI.empty("Nobody is open on your follow-ups."))
-  + `<ul class="rows">${Object.entries(WANT).slice(0, 3).map(([n, w]) => `<li><span class="t"><a class="nmlink" href="people.html#${esc((((window.__LIVE.extra || {}).people || []).find((p) => p.name === n) || {}).slug || "")}">${esc(n)}</a><small>${esc(w.items[0] || "")}${w.items.length > 1 ? ` + ${w.items.length - 1} more` : ""} · ${esc(w.since)}</small></span><button class="link" data-chase="${esc(n)}">Copy chase</button></li>`).join("")}</ul>${LV.moreWaitingHtml}`);
+  + `<ul class="rows">${Object.entries(WANT).slice(0, ST.waitAll ? undefined : WAIT_SHOWN).map(([n, w]) => `<li><span class="t"><a class="nmlink" href="people.html#${esc((((window.__LIVE.extra || {}).people || []).find((p) => p.name === n) || {}).slug || "")}">${esc(n)}</a><small>${esc(w.items[0] || "")}${w.items.length > 1 ? ` + ${w.items.length - 1} more` : ""} · ${esc(w.since)}</small></span><button class="link" data-chase="${esc(n)}">Copy chase</button></li>`).join("")}</ul>`
+  + (Object.keys(WANT).length > WAIT_SHOWN ? `<p class="viewall"><button type="button" class="link" data-act="wait-all" aria-expanded="${!!ST.waitAll}">${ST.waitAll ? "Show fewer" : `Show all ${Object.keys(WANT).length} people`}</button></p>` : ""));
+UI.action("wait-all", () => { ST.waitAll = !ST.waitAll; show("today"); const b = $('[data-act="wait-all"]'); if (b) b.focus(); });
 
 /* Blocked Jira tickets (IMP-116): from the Jira mirror by code, no model. A ticket is listed only on explicit evidence: its Jira status is Blocked, or it waits on a ticket that is itself
    Blocked. The mirror's fetch date is in the heading; "last updated" is a date, never a verdict. It lives on Tasks, not on the daily surface. */
@@ -73,26 +99,53 @@ UI.widget("tasks.blocked", () => {
     + `<p class="muted u-mt12">Only tickets Jira marks Blocked, or that wait on one. A ticket is not called blocked because it has been quiet. ${B.dependencies ? `${B.dependencies} more carry a link to an open ticket: dependencies, not listed. ` : ""}This is Jira's status; your own task statuses are separate.</p></details>`;
 });
 
-/* Needs your decision (review B3): at most three lines, the last pull's decisions first, then what System health asks of you (statusDecide in
-   live-data.js). Hidden when there is nothing. The rest is counted by where it lives, one link each. */
+/* Needs your decision: decisions first, three shown, "Show all N decisions" opens the rest in place (statusDecide in live-data.js). Hidden when there is nothing.
+   A failed fetch or check is listed here too, because you choose what to do about it; the status row shows it as well. */
 UI.widget("today.decide", () => {
   const D = LV.decide;
-  if (!D || !D.shown.length) return "";
+  if (!D || !D.total) return "";
+  const rows = ST.decAll ? D.all : D.shown;
   const go = (r) => r.go === "#sources" ? 'href="#sources" data-act="sources-updates"' : `href="${r.go}"`;
-  const row = (r) => `<li><a class="t" ${go(r)}>${esc(r.text)}${r.sub ? `<small>${esc(r.sub)}</small>` : ""}</a></li>`;
-  return UI.cardHead("Needs your decision")
-    + `<ul class="rows">${D.shown.map(row).join("")}</ul>`
-    + (D.restPull || D.restHealth ? `<p class="viewall">${D.restPull ? `<a class="link" href="#sources" data-act="sources-updates">${D.restPull} more from the pull</a>` : ""}${D.restHealth ? `<a class="link" href="#health">${D.restHealth} more in System health</a>` : ""}</p>` : "");
+  const row = (r) => `<li><a class="t" ${go(r)}><i class="sdot dec" aria-hidden="true"></i>${esc(r.text)}<small>${esc([r.where === "pull" ? "From the pull" : "System health", r.sub].filter(Boolean).join(" · "))}</small></a></li>`;
+  return UI.cardHead("Needs your decision", { hint: "from the last pull and System health" })
+    + `<ul class="rows">${rows.map(row).join("")}</ul>`
+    + (D.total > D.shown.length ? `<p class="viewall"><button type="button" class="link" data-act="decide-all" aria-expanded="${!!ST.decAll}">${ST.decAll ? "Show fewer" : `Show all ${D.total} decisions`}</button></p>` : "");
 });
+UI.action("decide-all", () => { ST.decAll = !ST.decAll; show("today"); const b = $('[data-act="decide-all"]'); if (b) b.focus(); });
+UI.action("decide-jump", () => { const d = $("#decide"); if (d) { d.scrollIntoView({ block: "start" }); const a = d.querySelector("a, button"); if (a) a.focus(); } });
+
+/* The status row (Today and System health): problems first, in colour with a dot and a word, then plain counts, zeros muted; "What these mean" opens the
+   five definitions. On a phone it is one tappable line naming the problems and "N more". keys limits which counts show (System health: freshness and upkeep). */
+const STATUS_DEFS = [
+  ["Decisions needed", "Choices only you can make: the last pull's open decisions, failed checks and what System health asks of you. Counted once, in the summary line. It does not include questions waiting on other people."],
+  ["Waiting changes", "Changes fetched from Jira and Confluence into the local mirror that a card owns, not applied yet. \"So far\" means a source was not read in full, so more may be waiting. It does not say whether a change matters."],
+  ["Unmapped tickets", "Fetched Jira tickets no card owns. Nothing digests them until you map each one to a card or skip it. They are never added to the waiting changes."],
+  ["Fetch freshness", "The last complete fetch of each source and whether the last run read everything. A complete fetch read every search from its checkpoint; it does not prove nothing was missed before it."],
+  ["Upkeep", "The things to do on System health. Engine upkeep (Mantis's own code and budgets) is counted apart and is not here. It does not test that a backup opens; the restore drill does."]];
+function statusRowHtml(R, keys) {
+  if (!R) return "";
+  const goAttr = (g) => g === "sources" ? 'href="#sources" data-act="sources-updates"' : 'href="#health"';
+  const probs = keys ? R.problems.filter((p) => keys.includes(p.go === "sources" ? "fresh" : "protect")) : R.problems;
+  const counts = R.counts.filter((c) => !keys || keys.includes(c.key));
+  const prob = (p) => `<a class="sp ${p.tone}" ${goAttr(p.go)}><i class="sdot" aria-hidden="true"></i><span><b>${esc(p.text)}</b>${p.rest ? `, ${esc(p.rest)}` : ""}</span></a>`;
+  const cnt = (c) => `<a class="sp${c.n ? "" : " zero"}" ${goAttr(c.go)} title="${esc(c.title || "")}">${esc(c.text)}</a>`;
+  const ok = R.complete && (!keys || keys.includes("fresh")) ? `<a class="sp" ${goAttr("sources")}>Fetches complete</a>` : "";
+  const items = probs.map(prob).join("") + ok + counts.map(cnt).join("");
+  const more = probs.length + counts.length + (ok ? 1 : 0) - Math.min(probs.length, 2);
+  const sum = probs.length ? probs.slice(0, 2).map((p) => `<span class="${p.tone}"><i class="sdot" aria-hidden="true"></i>${esc(p.short)}</span>`).join("") : `<span>${R.complete ? "Fetches complete" : "No problems"}</span>`;
+  const defs = `<details class="srow-def"><summary>What these mean</summary><dl>${STATUS_DEFS.filter((d, i) => !keys || [0, 3, 4].includes(i) || (i < 3 && keys.includes(["", "waiting", "unmapped"][i]))).map(([t, d]) => `<div><dt>${t}</dt><dd>${esc(d)}</dd></div>`).join("")}</dl></details>`;
+  return `<div class="srow${ST.srowOpen ? " open" : ""}"><button type="button" class="srow-sum" data-act="srow-toggle" aria-expanded="${!!ST.srowOpen}" aria-controls="srow-all"><span class="srow-l">Status</span>${sum}${more > 0 ? `<span class="m">${more} more</span>` : ""}</button>`
+    + `<div class="srow-all" id="srow-all"><span class="srow-l" aria-hidden="true">Status</span>${items}${defs}</div></div>`;
+}
+UI.action("srow-toggle", (el) => { ST.srowOpen = !ST.srowOpen; const r = el.closest(".srow"); if (r) r.classList.toggle("open", ST.srowOpen); el.setAttribute("aria-expanded", String(ST.srowOpen)); });
 
 S.today = () => {
-  const P = planData(), PH = LV.pullPhase, failed = PH === "fetch_failed" || PH === "fetch_partial", gf = LV.guardFail;
-  const alert = (failed ? `<p class="pstate bad" role="alert"><b>${PH === "fetch_failed" ? "The last fetch failed." : "The last fetch was incomplete."}</b><span class="muted">Nothing was applied.</span><a class="link" href="#sources" data-act="sources-updates">Open Sources</a></p>` : "")
-    + (gf ? `<p class="pstate bad" role="alert"><b>${esc(gf.title)}</b><span class="muted">${esc(gf.text)}</span><a class="link" href="#health">Open System health</a></p>` : "");
-  const sentence = ST.mode === "empty" ? "No tasks for today. Next meeting tomorrow at 09:30." : LV.nextLine;
-  return `<div class="screen">${UI.head("Today", { rise: true, sub: LV.dateLong, headline: `<p class="headline">${sentence}</p>` })}${alert}
+  const P = planData(), D = LV.decide || { total: 0 }, n = D.total;
+  const dec = n ? `<a class="sumlink" href="#decide" data-act="decide-jump">${n} ${n === 1 ? "decision needs" : "decisions need"} you</a>.` : "Nothing needs your decision.";
+  const meet = ST.mode === "empty" ? " Next meeting tomorrow at 09:30." : LV.nextM ? ` Next meeting: <b>${esc(LV.nextM.n)}</b>, ${esc(LV.nextWhenText)}.` : " No more meetings this week.";
+  return `<div class="screen">${UI.head("Today", { rise: true, sub: LV.dateLong, headline: `<p class="headline">${dec}${meet}</p>` })}${statusRowHtml(LV.statusRow)}
   ${UI.place("today", P)}
-  <p class="foot mono">${LV.pullStrip ? LV.pullStrip.replace('class="pstrip"', 'class="pstrip inline"') : ""}${LV.healthLink || ""}</p></div>`;
+  <p class="foot muted">Counts are read live from your records when this page opens. <a href="#health">System health</a></p></div>`;
 };
 
 /* Tasks: one screen for the list, the board, the week and blocked Jira tickets. Search and filters narrow the same plan; nothing here is a second task store. */
@@ -114,14 +167,14 @@ const hRow = (r) => {
 UI.widget("health.actions", () => {
   const HV = LV.healthView || { act: [], later: [] }, act = HV.act || [], later = HV.later || [];
   const shown = act.slice(0, HEALTH_SHOWN), rest = act.slice(HEALTH_SHOWN);
-  return UI.cardHead("Things to do", { hint: HV.date ? (() => { const d = new Date(HV.date + "T12:00:00"); return `health report of ${d.getDate()} ${MONTHS[d.getMonth()]}`; })() : "" })
+  return UI.cardHead("Upkeep that needs you", { hint: HV.date ? (() => { const d = new Date(HV.date + "T12:00:00"); return `health report of ${d.getDate()} ${MONTHS[d.getMonth()]}`; })() : "" })
     + (HV.error ? `<p class="pstate bad" role="alert"><b>${esc(HV.error)}</b><span class="muted">Rebuild the site to write it again.</span></p>` : "")
     + (shown.length ? `<ul class="rows">${shown.map(hRow).join("")}</ul>` : HV.error ? "" : UI.empty("Nothing in the health report needs you."))
-    + (rest.length ? `<details class="hdet"><summary>${rest.length} more ${rest.length === 1 ? "thing" : "things"} to do</summary><ul class="rows">${rest.map(hRow).join("")}</ul></details>` : "")
+    + (rest.length ? `<details class="hdet"><summary>Show all ${act.length} things to do</summary><ul class="rows">${rest.map(hRow).join("")}</ul></details>` : "")
     + (later.length ? `<details class="hdet u-mt12"><summary>Worth a look when you have time: ${later.length}</summary><ul class="rows">${later.map(hRow).join("")}</ul></details>` : "");
 });
-UI.widget("health.protect", () => UI.cardHead("Backups and checks", { hint: "read live" })
-  + `<ul class="rows">${(LV.protect || []).map((r) => `<li class="${r.tone === "bad" ? "h-failed" : r.need ? "attn" : ""}"><span class="t">${esc(r.label)}: ${esc(r.text)}<small>${esc(r.limit)}</small>${r.detail ? `<details class="hdet"><summary>Details</summary><p class="muted">${esc(r.detail)}</p></details>` : ""}</span></li>`).join("")}</ul>`);
+UI.widget("health.protect", () => UI.cardHead("Backups and checks", { hint: "read live; each says what it does not prove" })
+  + `<ul class="rows">${(LV.protect || []).map((r) => `<li class="${r.tone === "bad" ? "h-failed" : r.need ? "attn" : ""}"><span class="t">${r.tone ? `<span class="stag ${r.tone}"><i class="sdot" aria-hidden="true"></i>${r.tone === "bad" ? "Failed" : "Needs a look"}</span> ` : ""}${esc(r.label)}: ${esc(r.text)}<small>${esc(r.limit)}</small>${r.detail ? `<details class="hdet"><summary>Details</summary><p class="muted">${esc(r.detail)}</p></details>` : ""}</span></li>`).join("")}</ul>`);
 UI.widget("health.engine", () => {
   const eng = (LV.healthView || {}).engine || [];
   return `<details class="eng"><summary>Engine maintenance</summary><p class="muted u-mb6">Mantis's own upkeep: core documents, code checks and budgets. Nothing here changes your knowledge.</p>`
@@ -132,7 +185,8 @@ UI.widget("health.trial", () => focusRankInner());
 S.health = () => {
   const n = LV.healthNeeds || 0, a = ((LV.healthView || {}).act || []).length, b = LV.protectNeeds || 0;
   const sub = n ? `${n} ${n === 1 ? "thing needs" : "things need"} you: ${a} to do and ${b} in backups and checks. Engine upkeep is kept apart, at the end.` : "Nothing needs you. Engine upkeep is kept apart, at the end.";
-  return `<div class="screen">${UI.head("System health", { rise: true, sub })}
+  return `<div class="screen">${UI.head("System health", { rise: true, sub })}${statusRowHtml(LV.statusRow, ["fresh", "upkeep"])}
+  <p class="muted u-mb10">Pull decisions are on <a href="#today">Today</a> and in <a href="#sources" data-act="sources-updates">Sources, Updates</a>; this page is about backups, checks and upkeep.</p>
   ${UI.place("health", null)}</div>`;
 };
 

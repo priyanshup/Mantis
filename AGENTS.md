@@ -8,7 +8,7 @@ source of truth; nothing you remember from another session counts. At session st
 |---|---|
 | Session-start hook | Run `python tools/session_start.py` yourself |
 | `.claude/skills/<name>/SKILL.md` | Read the Markdown file a step names |
-| Claude's memory | Not needed: everything durable is in the repo |
+| Claude's memory | Not needed: facts and rules are in the repo; only owner-approved preferences (`docs/rules/workflow/learn.md`) are kept outside it |
 | Site buttons (`tools/jobs.py`) | Set `MANTIS_AGENT_CMD` to your tool's headless command, or work in chat |
 
 Setup and switching provider: `docs/system/SETUP.md`.

@@ -44,6 +44,7 @@ COVERED = [
     ("docdate.py", "adding document dates to digests"), ("entities.py", "changes to the entity register"),
     ("inbox_outcomes.py", "inbox decisions and their undo, on Sources or the command line"),
     ("webserver/routes.py", "Map, Skip and their Undo on Sources"),
+    ("cardpass.py", "applying a card pass proposal, only as the bytes whose sha the owner gave"),
 ]
 NOT_COVERED = [
     (None, "files edited directly, by hand or by an assistant, including the steps of a chat ingest that edit files"),
@@ -53,6 +54,12 @@ NOT_COVERED = [
     ("maintain.py", "automatic housekeeping"), ("webserver/inbox.py", "the site's Undo of an automatic close"),
     ("freshness.py", "freshness review marks"), ("corefresh.py", "core-file review marks"),
     ("atl.py", "settings and mirror writes outside Map and Skip (filters, atl.py issue and page)"),
+    ("webserver/focus.py", "follow, roadmap and archive choices on Features (the focus file)"),
+    ("assets.py", "image ignore decisions and the image register"), ("support.py", "the source-support verdicts and their run log"),
+    ("cards.py", "the generated part of each card, rewritten by every rebuild"), ("index_gen.py", "the generated document index pages"),
+    ("changes.py", "the change log and output sync files the rebuild keeps"), ("diagramdraft.py", "diagram drafts saved under outputs"),
+    ("jobguard.py", "putting back files an unattended job changed, and its restore command"),
+    ("backup.py", "restoring a file from a daily backup"),
 ]
 OUTCOMES = ("ok", "failed", "partial")
 WAIT_S = 10            # for the lock; an append holds it for milliseconds

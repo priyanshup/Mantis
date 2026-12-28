@@ -365,6 +365,10 @@ def write_cards_md(docs, all_cards):
     rows += ["", f"{len(linked_any)} of {len(docs)} documents are linked to at least one card.",
              "", "## Suggested new cards (tags on 3+ documents that no card links)", ""]
     rows += [f"- {t}: {n} documents" for t, n in suggest[:20]] or ["None."]
+    near = cards_mod.near_tags(all_cards, docs)   # a digest a card misses only because its tag differs slightly: listed, never linked automatically
+    rows += ["", "## Near-miss tags (a source's tag is close to a card's match tag but not equal; add the tag or the document id if it belongs)", ""]
+    rows += [f"- {x['slug']}: matches `{x['card_tag']}`, but {len(x['docs'])} document(s) carry `{x['doc_tag']}`: {', '.join(x['docs'][:6])}"
+             + (" ..." if len(x["docs"]) > 6 else "") for x in near] or ["None."]
     # MANTIS-IMP-017: a card past 60 sources or 20 KB of generated text is split into narrower cards
     # (new cards with `parent: <slug>` and more specific match tags).
     rows += ["", f"## Cards to split (over {cards_mod.SPLIT_SOURCES} sources or {cards_mod.SPLIT_BYTES // 1000} KB)", ""]

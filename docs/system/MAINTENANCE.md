@@ -7,7 +7,7 @@ regenerated or was always temporary; archive what was knowledge; let the owner d
 
 | Kind | Examples | What happens to it |
 |---|---|---|
-| **Knowledge** (the source of truth) | `mantis/01_sources/`, `02_digests/`, `knowledge/` cards and registers, `outputs/`, `tasks/`, `docs/` | Never deleted automatically. Replaced versions go to `mantis/03_archive/`. One exception in `01_sources/`: duplicate exports, and the binary of a superseded snapshot (its page-marked text stays), are removed weekly by `tools/prune_sources.py` after a zip backup. |
+| **Knowledge** (the source of truth) | `mantis/01_sources/`, `02_digests/`, `knowledge/` cards and registers, `outputs/`, `tasks/`, `docs/` | Never deleted automatically. Replaced versions go to `mantis/03_archive/`. One exception in `01_sources/`, off unless `"auto_prune_sources": true` is in local settings: duplicate exports, and the binary of a superseded snapshot (its page-marked text stays), are removed weekly by `tools/prune_sources.py` after a zip backup. While it is off, the weekly run only reports them. |
 | **Generated** (rebuilt from knowledge) | `mantis/knowledge/map/`, card text below the GENERATED marker, `registers/documents/` entries (except their Notes), the website, the search index (`%LOCALAPPDATA%\Mantis\search.db`, refreshed by every rebuild; `python tools/search.py rebuild` starts it again) | Never edited by hand. Rebuilt by `python tools/build_map.py`; safe to delete and rebuild. |
 | **Temporary** | `__pycache__/`, editor and OS temp files, `00_inbox/.extracted/` copies whose original is gone, old site builds in `%TEMP%`, project backups beyond the newest five | Removed by `tools/maintain.py`. |
 
@@ -21,7 +21,7 @@ regenerated or was always temporary; archive what was knowledge; let the owner d
 | After processing | Answer and edit files leave the inbox for `03_archive/answers/` and `03_archive/edits/`. | WORKFLOW steps |
 | Every job | Job records beyond the newest 60 are removed (`mantis/jobs/`). | `tools/jobs.py` |
 | Before a big change | A whole-project zip in `%LOCALAPPDATA%\Mantis\backups` (outside OneDrive). | Claude, by hand; housekeeping keeps the newest five |
-| Before and after changing rules, prompts, the classifier, the verifier or the model | The evaluation set (`mantis/eval/cases.json`, local): `python tools/evaluate.py run --label "<what changed>"` (add `--verify` when the verifier is affected), then `python tools/evaluate.py compare`. A change that loses a passing case is not kept. | Claude, by hand (MANTIS-IMP-077) |
+| Before and after changing rules, prompts, the classifier, the verifier or the model | The evaluation set (`mantis/eval/cases.json`, local): `python tools/evaluate.py run --label "<what changed>"` (add `--verify` when the verifier is affected: a paid call, so run `evaluate.py estimate` first and wait for the owner's approval), then `python tools/evaluate.py compare`. A change that loses a passing case is not kept. | Claude, by hand (MANTIS-IMP-077) |
 
 ## Archive retention
 

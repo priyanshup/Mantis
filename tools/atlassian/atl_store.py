@@ -20,7 +20,7 @@ atl.py) keep each other's entries. An entry older than the copy already there (J
 kept out together with its mirror files: another run saved a later copy meanwhile. Two copies with the same stamp can still differ,
 because a Confluence comment or attachment does not change the page's version; then the copy read later wins (read_at).
 """
-import contextlib, hashlib, json, os, sys, threading, time
+import contextlib, hashlib, json, os, random, sys, threading, time
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
@@ -53,16 +53,100 @@ def rel(p):
         return str(p)
 
 
+REPLACE_WAIT_S = 2.0   # how long atomic_write keeps trying a refused replace before it raises
+
+
 def read_text(p, tries=8):
-    """The file's text. Windows refuses a read for a moment while another process replaces the file (atomic_write), so a refusal is retried
-    for about a second before it counts. A missing file raises FileNotFoundError at once."""
+    """The file's text. On Windows the file is opened so that it may be replaced while it is read (share-delete, see _win), so this
+    reader never makes atomic_write wait; the read sees the old text or the new, whole. Windows may still refuse the open for a moment
+    while a replace is under way, so a refusal is retried for about a second before it counts. A missing file raises FileNotFoundError at once."""
     for attempt in range(tries):
         try:
-            return Path(p).read_text(encoding="utf-8")
+            return _read_once(p)
         except PermissionError:
             if attempt == tries - 1:
                 raise
             time.sleep(0.05 * (attempt + 1))
+
+
+class _Win:
+    """Windows file calls that Python's open() and os.replace do not make (stdlib ctypes only).
+
+    os.replace (MoveFileEx) is refused while ANY handle is open on the target, even one opened with FILE_SHARE_DELETE, and Python's
+    open() never passes FILE_SHARE_DELETE. So a reader that holds the file for the few milliseconds it takes to read it makes a writer's
+    replace fail (measured 2026-12-27: thousands of refusals in the two-writer test). Here:
+    - replace renames with POSIX semantics (FileRenameInfoEx, NTFS on Windows 10 1809 or later): the rename succeeds while readers that
+      opened with share-delete hold the old file, and they keep reading the old text. A handle without share-delete (Python's open() in
+      another module, a scanner, the sync client) still refuses it, which atomic_write retries and then raises.
+    - read_text opens with FILE_SHARE_READ | WRITE | DELETE so it is such a reader.
+    Where POSIX rename is not supported (another file system, an older Windows) replace falls back to os.replace for the rest of the run."""
+
+    def __init__(self):
+        self.ok = os.name == "nt"
+        self.posix_rename = self.ok
+        if not self.ok:
+            return
+        import ctypes, msvcrt
+        from ctypes import wintypes
+        self.ctypes, self.msvcrt = ctypes, msvcrt
+        k = self.k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        k.SetFileInformationByHandle.restype = wintypes.BOOL
+        k.SetFileInformationByHandle.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.CloseHandle.argtypes = [wintypes.HANDLE]
+        self.invalid = wintypes.HANDLE(-1).value
+
+        class RenameInfo(ctypes.Structure):   # FILE_RENAME_INFO; FileName runs on past the struct
+            _fields_ = [("Flags", wintypes.DWORD), ("RootDirectory", wintypes.HANDLE), ("FileNameLength", wintypes.DWORD), ("FileName", wintypes.WCHAR * 1)]
+        self.RenameInfo = RenameInfo
+
+    def _open(self, p, access):
+        h = self.k32.CreateFileW(str(p), access, 0x7, None, 3, 0x80, None)   # share read|write|delete, OPEN_EXISTING, normal
+        if h == self.invalid:
+            err = self.ctypes.get_last_error()
+            raise self.ctypes.WinError(err, f"{self.ctypes.FormatError(err)}: {p}")
+        return h
+
+    def read_text(self, p):
+        h = self._open(p, 0x80000000)   # GENERIC_READ
+        try:
+            fd = self.msvcrt.open_osfhandle(h, os.O_RDONLY)
+        except BaseException:
+            self.k32.CloseHandle(h)
+            raise
+        with open(fd, "r", encoding="utf-8") as f:   # closes fd and the handle
+            return f.read()
+
+    def replace(self, src, dst):
+        if not self.posix_rename:
+            return os.replace(src, dst)
+        ct = self.ctypes
+        name = os.path.abspath(dst)
+        h = self._open(src, 0x00010000)   # DELETE: needed to rename
+        try:
+            size = ct.sizeof(self.RenameInfo) + len(name) * 2
+            buf = ct.create_string_buffer(size)
+            info = self.RenameInfo.from_buffer(buf)
+            info.Flags = 0x1 | 0x2   # FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS
+            info.FileNameLength = len(name) * 2
+            ct.memmove(ct.addressof(info) + self.RenameInfo.FileName.offset, name.encode("utf-16-le"), len(name) * 2)
+            if self.k32.SetFileInformationByHandle(h, 22, buf, size):   # FileRenameInfoEx
+                return
+            err = ct.get_last_error()
+        finally:
+            self.k32.CloseHandle(h)
+        if err in (5, 32, 33):   # access denied, sharing violation, lock violation: the target is held now; the caller retries
+            raise PermissionError(13, f"{ct.FormatError(err)} (WinError {err})", str(dst))
+        self.posix_rename = False   # not supported here (invalid parameter, not supported, invalid function ...): the classic replace
+        return os.replace(src, dst)
+
+
+_win = _Win()
+
+
+def _read_once(p):
+    return _win.read_text(p) if _win.ok else Path(p).read_text(encoding="utf-8")
 
 
 def load_index(kind):
@@ -85,20 +169,30 @@ def load_index(kind):
 
 
 def atomic_write(p, text):
-    """Write the whole file or none of it: a temporary file in the same folder, then a replace. Windows may refuse the replace for a moment (a scanner or the sync client holds the file), so it retries.
-    The temporary file's name is this writer's own, so two writers of the same file never mix their bytes: the last replace wins whole."""
+    """Write the whole file or none of it: a temporary file in the same folder, then a replace. The temporary file's name is this
+    writer's own, so two writers of the same file never mix their bytes: the last replace wins whole.
+
+    On Windows a replace is refused while another handle holds the file without share-delete (a reader using Python's open(), a scanner,
+    the sync client) and for an instant while another writer replaces the same file; read_text readers do not block it (see _Win). A
+    refusal is retried with growing, jittered waits for up to REPLACE_WAIT_S; after that it raises PermissionError naming the file and how
+    long it waited, the temporary file is removed and the file keeps its old text."""
     p = Path(p)
     tmp = p.with_name(f"{p.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     try:
         tmp.write_text(text, encoding="utf-8")
-        for attempt in range(6):
+        start, wait, refusals = time.monotonic(), 0.005, 0
+        while True:
             try:
-                os.replace(tmp, p)
+                _win.replace(tmp, p)
                 return p
-            except PermissionError:
-                if attempt == 5:
-                    raise
-                time.sleep(0.05 * (attempt + 1))
+            except PermissionError as e:
+                refusals += 1
+                waited = time.monotonic() - start
+                if waited >= REPLACE_WAIT_S:
+                    raise PermissionError(e.errno, f"{rel(p)} could not be replaced: another program held it for {waited:.1f} s "
+                                                   f"({refusals} refusals; {e.strerror}). The file keeps its old text.") from e
+                time.sleep(min(wait * (0.5 + random.random()), REPLACE_WAIT_S - waited + 0.001))
+                wait = min(wait * 2, 0.2)
     finally:
         try:
             tmp.unlink()

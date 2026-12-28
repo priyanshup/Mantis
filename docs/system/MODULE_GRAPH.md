@@ -14,16 +14,16 @@ flowchart LR
   L2["Checks and safety<br/>20 modules"]
   L3["Daily views<br/>10 modules"]
   L4["Knowledge data<br/>31 modules"]
-  L5["Page builders<br/>26 modules"]
+  L5["Page builders<br/>27 modules"]
   L6["Pull and ingest<br/>28 modules"]
   L7["Server and jobs<br/>16 modules"]
-  L8["Shared helpers<br/>17 modules"]
+  L8["Shared helpers<br/>23 modules"]
   L0 -->|1| L3
   L0 -->|1| L4
   L0 -->|4| L5
   L1 -->|3| L4
   L1 -->|1| L6
-  L1 -->|3| L7
+  L1 -->|5| L7
   L2 -->|5| L0
   L2 -->|12| L4
   L2 -->|2| L5
@@ -53,35 +53,36 @@ flowchart LR
   L6 -->|1| L3
   L6 -->|23| L4
   L6 -->|1| L5
-  L6 -->|13| L7
-  L6 -->|19| L8
+  L6 -->|14| L7
+  L6 -->|20| L8
   L7 -->|1| L2
   L7 -->|3| L3
   L7 -->|11| L4
   L7 -->|4| L6
-  L7 -->|5| L8
+  L7 -->|7| L8
   L8 -->|1| L2
-  L8 -->|8| L4
-  L8 -->|3| L6
-  L8 -->|10| L7
+  L8 -->|1| L3
+  L8 -->|21| L4
+  L8 -->|5| L6
+  L8 -->|14| L7
 ```
 
 ## Most depended on
 
 module | layer | used by
 ---|---|---
+frontmatter | Knowledge data | 25
 noconsole | Server and jobs | 23
-frontmatter | Knowledge data | 22
 textcache | Knowledge data | 18
+local_config | Server and jobs | 16
+buildlock | Server and jobs | 15
 people | Knowledge data | 15
-local_config | Server and jobs | 13
-pagebuild/registry | Page builders | 13
-pagebuild/text | Page builders | 13
-buildlock | Server and jobs | 12
-knowledge_log | Shared helpers | 12
-tasks_store | Knowledge data | 11
+tasks_store | Knowledge data | 14
+pagebuild/registry | Page builders | 14
+pagebuild/text | Page builders | 14
+knowledge_log | Shared helpers | 13
 backup | Server and jobs | 10
-pagebuild/paths | Page builders | 10
+followups | Knowledge data | 10
 
 ## Modules per layer
 
@@ -90,10 +91,10 @@ pagebuild/paths | Page builders | 10
 - **Checks and safety**: affected, briefcheck, corefresh, digesthealth, freshness, guard, guard_browser, healthstate, init, inputscheck, leakcheck, pagecheck, readiness, selftest, skillscan, snapshots, stylelint, tempcheck, unusedcss, wiring
 - **Daily views**: away, blocked, brief, context, deadlines, extra, focus_rank, peek, session_start, thinking
 - **Knowledge data**: answered, answers, assoc, cardkeys, cardreview, cards, changes, citations, contradictions, datafile, decisions, docdate, entities, estimates, followups, frontmatter, glossary, graph, growth, index_gen, kgraph, meetingnotes, people, repeats, search, sitecache, tasks, tasks_store, textcache, topicmap, vault
-- **Page builders**: archgraph, assets, build_map, build_site, codemap, diagramdraft, diagramrender, pagebuild/changes, pagebuild/day, pagebuild/decisions, pagebuild/diagrams, pagebuild/feature, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/library, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/people, pagebuild/registry, pagebuild/text, pagebuild/topic, pagebuild/work, site_pages, toollist
+- **Page builders**: archgraph, assets, build_map, build_site, codemap, diagramdraft, diagramrender, pagebuild/cardview, pagebuild/changes, pagebuild/day, pagebuild/decisions, pagebuild/diagrams, pagebuild/feature, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/library, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/people, pagebuild/registry, pagebuild/text, pagebuild/topic, pagebuild/work, site_pages, toollist
 - **Pull and ingest**: apply_edits, ask, classify, consolidate, entry, evaluate, extract, learn, maintain, pilot, prune_sources, pull, pulldraft, pullkit/apply, pullkit/applylog, pullkit/approval, pullkit/appview, pullkit/backlog, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/report, pullkit/skipundo, pullkit/state, pullkit/unmapped_review, refresh_report, steps
 - **Server and jobs**: backup, buildlock, jobguard, jobs, local_config, noconsole, schedule, serve, webserver/cardlinks, webserver/config, webserver/focus, webserver/handler, webserver/inbox, webserver/lifecycle, webserver/routes, webserver/watching
-- **Shared helpers**: edit_common, export, folderguide, history, inbox_outcomes, knowledge_log, mishear, peopleview, protect_status, queryterms, readme_html, reconcile_weekly, scope, skill_suggest, skills, support, tasksplit
+- **Shared helpers**: algomeasure, briefcode, cardpass, cardpass_check, dupcheck, edit_common, export, folderguide, history, inbox_outcomes, knowledge_log, mishear, onecall, peopleview, protect_status, queryterms, readme_html, reconcile_weekly, scope, skill_suggest, skills, support, tasksplit
 
 ## Two-way imports
 

@@ -26,7 +26,8 @@ COMMENT = re.compile(r"(?m)^\*\*(.+?), (\d{4}-\d{2}-\d{2}):\*\* (.*)$")
 def _issue(key):
     p = M / "mirror" / "jira" / "issues" / f"{key}.md"
     try:
-        return p.read_text(encoding="utf-8")
+        from atlassian import atl_store   # a share-delete read: never makes a pull's replace of this file wait
+        return atl_store.read_text(p)
     except OSError:
         return ""
 

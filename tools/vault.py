@@ -20,7 +20,7 @@ vault/last-verify.json, says "running" from the start and "passed", "failed" or 
 "passed" as checked (check_problem). One writer at a time: add and the check hold vault/vault.lock.
 Residual risk: both copies depend on this one laptop and one OneDrive account (a third, company-approved location can be added later).
 """
-import hashlib, json, os, shutil, sys, tempfile
+import hashlib, json, os, shutil, sys, tempfile, time
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +48,18 @@ def sha256(path):
     return h.hexdigest()
 
 
+def _replace(src, dst):
+    """os.replace, retried: Windows refuses it for a moment while another process reads the target (Health reads MANIFEST.json and
+    last-verify.json without the vault lock; OneDrive and scanners open files too)."""
+    for attempt in range(6):
+        try:
+            return os.replace(src, dst)
+        except PermissionError:
+            if attempt == 5:
+                raise
+            time.sleep(0.2 * (attempt + 1))
+
+
 def obj_path(digest, vault=None):
     return Path(vault or VAULT) / "objects" / digest[:2] / digest
 
@@ -69,7 +81,7 @@ def save_manifest(m, vault=None):
     m["updated"] = datetime.now().isoformat(timespec="seconds")
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(m, indent=1, ensure_ascii=False, sort_keys=True), encoding="utf-8")
-    os.replace(tmp, p)
+    _replace(tmp, p)
 
 
 def source_files(root=None):
@@ -128,7 +140,7 @@ def _add(root=None, vault=None, only=None):
                 tmp.unlink(missing_ok=True)
                 bad_copy.append(rel)
                 continue
-            os.replace(tmp, dest)
+            _replace(tmp, dest)
             copied.append(rel)
         history = m["items"].setdefault(rel, [])
         if not history or history[-1]["sha256"] != digest:
@@ -171,25 +183,36 @@ def _missing(vault=None):
 
 def restore(rel, dest_dir, vault=None, version=-1):
     """Put one source back under dest_dir (its relative path is kept). Returns the new path. The copy is written beside the target and checked
-    against its hash before it replaces anything, so a damaged vault copy leaves a file already there as it was."""
-    m = load_manifest(vault)
-    if rel not in m["items"]:
-        raise KeyError(f"{rel} is not in the vault")
-    v = m["items"][rel][version]
-    src = obj_path(v["sha256"], vault)
-    if not src.exists():
-        raise FileNotFoundError(f"the vault object for {rel} is missing")
-    out = Path(dest_dir) / rel
-    out.parent.mkdir(parents=True, exist_ok=True)
-    tmp = out.with_name(f"{out.name}.{os.getpid()}.restore.part")
-    try:
-        shutil.copyfile(src, tmp)
-        if sha256(tmp) != v["sha256"]:
-            raise OSError(f"the vault copy of {rel} does not match its hash: nothing was restored, and {out} is as it was")
-        os.replace(tmp, out)
-    finally:
-        tmp.unlink(missing_ok=True)
-    return out
+    against its hash before it replaces anything, so a damaged vault copy leaves a file already there as it was. A file already there whose
+    version the vault does not hold is vaulted first when dest_dir is this repository (so an edit made by mistake is replaced but stays
+    recoverable, as the newest version of its path), and is never replaced anywhere else (FileExistsError). Holds vault.lock."""
+    with _locked(vault):
+        m = load_manifest(vault)
+        if rel not in m["items"]:
+            raise KeyError(f"{rel} is not in the vault")
+        v = m["items"][rel][version]
+        src = obj_path(v["sha256"], vault)
+        if not src.exists():
+            raise FileNotFoundError(f"the vault object for {rel} is missing")
+        out = Path(dest_dir) / rel
+        if out.exists():
+            now = sha256(out)
+            if now != v["sha256"] and not obj_path(now, vault).exists():
+                if Path(dest_dir).resolve() != Path(ROOT).resolve():
+                    raise FileExistsError(f"{out} holds a version the vault does not have: nothing was restored. Restore to an empty folder.")
+                kept = _add(dest_dir, vault, only={rel})
+                if rel not in kept["versions"] or kept["bad_copy"] or kept["unreadable"]:
+                    raise OSError(f"{out} could not be vaulted before the restore: nothing was restored, and it is as it was")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_name(f"{out.name}.{os.getpid()}.restore.part")
+        try:
+            shutil.copyfile(src, tmp)
+            if sha256(tmp) != v["sha256"]:
+                raise OSError(f"the vault copy of {rel} does not match its hash: nothing was restored, and {out} is as it was")
+            _replace(tmp, out)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return out
 
 
 def status(root=None, vault=None):
@@ -255,7 +278,7 @@ def _save_check(vault, rec):
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(rec, indent=1, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, p)
+    _replace(tmp, p)
 
 
 def deep_check(root=None, vault=None):

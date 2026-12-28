@@ -474,7 +474,9 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
     An issue whose comments or links cannot be read is listed in s["jira"]["failed"] and left out of the index, so the next run tries it again.
     only_keys (reconcile): fetch exactly these issues and skip the time windows.
     persist(rows) is called before anything is written: mirror files, diffs and index entries are held until then and written together
-    afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides a description change."""
+    afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides a description change.
+    A filter's selection (s["roots"]) is kept only after a run with no failure has saved its issues: a run that stops early, or an older issue
+    that cannot be read, leaves the filter new, so the next run reads its selection and fetches the older issues the mirror still lacks."""
     atl_store.recover("jira")   # finish what an interrupted run left half written before reading the mirror
     index = atl_store.load_index("jira")
     failed, files, touched = {}, {}, set()
@@ -484,7 +486,7 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
     custom = [fid for fid, n in names.items() if fid.startswith("customfield_") and n.lower() in wanted]
     fields = atl_jira.BASE_FIELDS + custom
     comps = {x.lower() for x in conf.get("jira_watch_components", [])}
-    issues, roots, projects, oldest = {}, {}, set(), None
+    issues, roots, projects, oldest, learned = {}, {}, set(), None, {}
     for f in flts:
         jql = without_order(atl_jira.jql_for(c, f["value"]))
         r = s["roots"].get(f["id"], {})
@@ -500,7 +502,7 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
                 gap = [k for k in r["keys"] if k not in index and k not in issues]
                 for i in _by_key(c, gap, fields):
                     issues[i["key"]] = i
-        s["roots"][f["id"]] = r
+        learned[f["id"]] = r   # saved only when the whole run completes (below): a baseline saved earlier skipped its older issues for good
         roots[f["id"]] = set(r["keys"])
         projects |= set(projects_of(jql, conf))
         oldest = min(oldest or since, since)
@@ -584,6 +586,8 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
     if persist:
         persist(found)
     atl_store.commit("jira", files, {k: index[k] for k in touched})
+    if not failed:   # every search read to the end and every issue saved: the next run may trust these selections and skip the older-issue fetch
+        s["roots"].update(learned)
     return found
 
 
@@ -593,10 +597,7 @@ def record_runs(runs):
     A filter whose query was edited meanwhile is left alone: its next run starts fresh.
     Under the state's lock (state.lock): the daily backup reads these checkpoints, the waiting list and the indexes under the same locks, so a copy
     never holds a checkpoint newer than its waiting list (tools/backup.py, pull_state_snapshot)."""
-    import buildlock
-    lock = buildlock.Lock(atl_store.MIRROR / "state.lock")
-    lock.acquire(wait_seconds=30)
-    try:
+    with atl_client.config_lock():
         cur = atl_client.load_config()
         byid = {f["id"]: f for f in cur.get("filters", [])}
         changed = False
@@ -607,8 +608,6 @@ def record_runs(runs):
                 changed = True
         if changed:
             atl_client.save_config(cur)
-    finally:
-        lock.release()
 
 
 def check(conf, log=print):
@@ -686,6 +685,7 @@ def mark_digested(ids, source=None, expect=None):
     for src in ("confluence", "jira"):
         if source and source != src:
             continue
+        before = len(done)
         for k in list(s["pending"][src]):
             if ids == ["--all"] or k in ids:
                 if expect is not None and expect.get(k) != row_sig(s["pending"][src][k]):
@@ -694,7 +694,7 @@ def mark_digested(ids, source=None, expect=None):
                 if src == "confluence" and row.get("version"):
                     s["base"][k] = row["version"]
                 done.append(k)
-        if done:
+        if len(done) > before:   # this product's rows were cleared (not only the other product's)
             s[src]["last_digest"] = now()
     save_state(s)
     return done

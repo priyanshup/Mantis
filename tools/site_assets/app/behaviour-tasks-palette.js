@@ -1,7 +1,7 @@
 /* v6 behaviour: add and edit tasks, drag between groups, inbox, command palette, zing */
 const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
 const go=h=>{ if(location.hash==="#"+h) show(h); else location.hash=h; };
-function updInbox(){ const b=$("#ibadge"); if(!b) return; const n=inboxCount(); b.textContent=n; b.hidden=!n; }
+function updInbox(){ const n=inboxCount(); $$("[data-ibadge]").forEach(b=>{ b.textContent=n; b.hidden=!n; }); }   /* the inbox count on every Sources link (sidebar, menu, phone bar) */
 const _rr=rerenderPlan; rerenderPlan=function(openDecide){ const inp=$("#addin"), val=inp?inp.value:"", foc=inp&&document.activeElement===inp; _rr(openDecide); const n=$("#addin"); if(n){ n.value=val; if(foc) n.focus(); syncAdd(); } };
 
 /* quick add */
@@ -26,7 +26,7 @@ document.addEventListener("input",e=>{ if(e.target.dataset&&e.target.dataset.gq!
   [["p","medium"],["due",""],["g","Other tasks"]].forEach(([k,d])=>{ if(!f.man[k]){ if(r[k]!==undefined){ f[k]=r[k]; f.auto[k]=true; } else f[k]=d; } }); f.ask=r.ask||""; syncAdd(); });
 document.addEventListener("keydown",e=>{
   if(e.target.id==="tf-t"&&e.key==="Enter"){ e.preventDefault(); saveTask($(".tf")); return; }
-  if(e.target.id==="addin"&&e.key==="Enter"){ e.preventDefault(); addTask(); return; }
+  if(e.target.id==="addin"&&e.key==="Enter"){ e.preventDefault(); addChecked(); return; }
   if(e.target.dataset&&e.target.dataset.gq!==undefined){ const o=$$("#gopts button"); let i=o.findIndex(x=>x.classList.contains("sel"));
     if(e.key==="ArrowDown"||e.key==="ArrowUp"){ e.preventDefault(); o.forEach(x=>x.classList.remove("sel")); i=e.key==="ArrowDown"?Math.min(i+1,o.length-1):Math.max(i-1,0); if(o[i]){ o[i].classList.add("sel"); o[i].scrollIntoView({block:"nearest"}); } return; }
     if(e.key==="Enter"){ e.preventDefault(); const t=o[Math.max(i,0)]; if(t){ const [k,v]=t.dataset.aov.split(/:(.+)/); setAdd(k,v); } return; } }
@@ -79,7 +79,7 @@ document.addEventListener("click",()=>setTimeout(updInbox,0));
    Documents come from the same index the content pages' search box uses (search.json), so Ctrl K finds a page, epic or note on both halves of the site.
    Ask Mantis (a paid model call) is never a result: it is a separate button, never selected, never reached by the arrows or Enter. Here it only hands the
    question to the content pages' search box (Library), where the call starts on a click on its Ask row or Ctrl+Enter, as it always has. */
-const SEARCH_CAP=5, SEARCH_ALL=new Set(), SEARCH_ORDER=["Actions","Pages","Features","Questions","People","Meetings","Tasks","Documents","Sources"];
+const SEARCH_CAP=3, SEARCH_ALL=new Set(), SEARCH_ORDER=["Actions","Pages","Features","Questions","People","Meetings","Tasks","Documents","Sources"];
 const DOC_KIND={"Confluence page":"Confluence page","Epic":"Epic","Story":"Story","Knowledge doc":"Notes and prep","Mantis doc":"About Mantis"};
 let SIDX=null; const loadSidx=()=>SIDX?Promise.resolve(SIDX):fetch("search.json",{cache:"no-store"}).then(r=>r.ok?r.json():[]).then(d=>(SIDX=Array.isArray(d)?d:[])).catch(()=>(SIDX=[]));
 const ASK_DRAFT="mantis-ask-draft";   // read once by the content pages' search box (pages/js/palette.js), which opens with the question typed and nothing started
@@ -98,8 +98,8 @@ function search(){ layer.innerHTML=`<div class="scrim"></div><div class="srch" r
     hits.forEach(x=>(by[x.g]=by[x.g]||[]).push(x)); items=[]; let html="";
     SEARCH_ORDER.filter(g=>by[g]).forEach(g=>{ const rows=SEARCH_ALL.has(g)?by[g]:by[g].slice(0,SEARCH_CAP); html+=`<li class="sgh" role="presentation">${g}<span class="m">${by[g].length>rows.length?`${rows.length} of ${by[g].length}`:by[g].length}</span></li>`; rows.forEach(x=>{ items.push(x); html+=`<li id="ci${items.length-1}" role="option" aria-selected="${items.length-1===sel}" class="${items.length-1===sel?"sel":""}" data-ci="${items.length-1}"><span class="t clamp">${esc(x.l)}</span>${x.h?`<span class="hint">${esc(x.h)}</span>`:""}</li>`; });
       if(by[g].length>rows.length){ const more={g,l:`Show all ${by[g].length} in ${g}`,h:"",a:()=>{ SEARCH_ALL.add(g); draw(); inp.focus(); }}; items.push(more); html+=`<li id="ci${items.length-1}" role="option" aria-selected="${items.length-1===sel}" class="${items.length-1===sel?"sel":""} smore" data-ci="${items.length-1}"><span class="t">${esc(more.l)}</span></li>`; } });
-    const raw=inp.value.trim(), ask=raw.length>2?`<li class="sgh ask" role="presentation"><button type="button" class="btn2" data-askhand>Ask Mantis: ${esc(raw.endsWith("?")?raw:raw+"?")}</button><span class="hint">a paid model call. This opens the question in the Library search box; it starts only when you click Ask there or press Ctrl+Enter.</span></li>`:"";
-    html+=ask+`<li class="sgh note" role="presentation">Searches pages, features, questions, people, meetings, tasks, documents and sources on this computer. Enter opens the highlighted result; it never asks a model.</li>`;
+    const am=((window.__LIVE||{}).jobs||{}).ask_model, raw=inp.value.trim(), ask=raw.length>2?`<li class="sgh ask" role="presentation"><button type="button" class="btn2" data-askhand><span class="paid">Paid</span>Ask Mantis: ${esc(raw.endsWith("?")?raw:raw+"?")}</button><span class="hint">One paid model call, run by ${am?esc(am):"the default model (none is set for Ask)"}. It sends your question and the best-matching passages from your sources (about 4,000 tokens). This opens the question in Library; nothing runs until you press Ask there or Ctrl+Enter.</span></li>`:"";
+    html+=`<li class="sgh note" role="presentation">Searches pages, features, questions, people, meetings, tasks, documents and sources on this computer. Enter opens the highlighted result; it never asks a model.</li>`+ask;
     sel=Math.min(sel,Math.max(0,items.length-1)); $("#cmdl").innerHTML=items.length?html:`<li><span class="t muted">Nothing found${q?` for "${esc(inp.value.trim())}"`:""}. Decisions and diagrams are in Library.</span></li>`+ask; inp.setAttribute("aria-activedescendant",items.length?"ci"+sel:""); const s=$("#cmdl .sel"); if(s) s.scrollIntoView({block:"nearest"}); };
   inp.oninput=()=>{ sel=0; SEARCH_ALL.clear(); draw(); }; inp.onkeydown=e=>{ if(e.key==="ArrowDown"){ e.preventDefault(); sel=Math.min(sel+1,items.length-1); draw(); } if(e.key==="ArrowUp"){ e.preventDefault(); sel=Math.max(sel-1,0); draw(); } if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){ e.preventDefault(); const b=$("#cmdl [data-askhand]"); if(b) b.click(); return; } if(e.key==="Enter"&&items[sel]){ items[sel].a(); } };
   $("#cmdl").onclick=e=>{ if(e.target.closest("[data-askhand]")){ const q=inp.value.trim(); close(); askHandOff(q); return; } const li=e.target.closest("[data-ci]"); if(li) items[+li.dataset.ci].a(); }; draw(); inp.focus();
@@ -109,3 +109,4 @@ $("#b-find").onclick=search;
 updInbox();
 const afterEdit=()=>{ if(ST.backAll){ drawer("All tasks",allTab("Open"),"wide fix"); } else close(); };
 document.addEventListener("click",e=>{ if(e.target.closest("[data-backall]")) drawer("All tasks",allTab("Open"),"wide fix"); });
+document.addEventListener("click",e=>{ if(e.target.closest("[data-dupadd]")){ ST.dup.hold=""; addTask(); } });   /* Add anyway on a held likely duplicate */

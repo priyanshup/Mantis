@@ -349,7 +349,8 @@ def pack_note(pack, enough=True, unknowns=None, strength=""):
 
 def answer(question):
     """One-step answer: evidence by code, one model call, quotes checked by code. Reuses a saved answer when the
-    same question meets the same evidence. Returns {"summary", "usage", "reused"}."""
+    same question meets the same evidence. Returns {"summary", "usage", "reused", "failed"}: failed is True when the model gave no
+    usable answer (no reply, an error reply, a reply with no answer in it), so the job is reported as failed, never as done."""
     import hashlib, support
     pack = evidence(question)
     key = hashlib.sha1(pack.encode("utf-8")).hexdigest()[:16]
@@ -364,15 +365,20 @@ def answer(question):
             unk = [x["text"] for s in b["sections"] if s["name"] == "Not known" for x in s["bullets"]]
             note = pack_note(pack, b.get("enough", True), unk, first.get("detail", ""))   # counted from this pack, which is the saved one
             return {"summary": "Answered before from the same evidence; nothing has changed since, so it was reused (no AI used).\n\n"
-                    + first["text"] + "\n\n" + note, "usage": None, "reused": True}
-    out, usage = support.run_model_text(ONE_STEP + "\n\n" + pack, role="ask", bare=True)
-    m = re.search(r"\{.*\}", out, re.S)
+                    + first["text"] + "\n\n" + note, "usage": None, "reused": True, "failed": False}
+    try:
+        out, usage = support.run_model_text(ONE_STEP + "\n\n" + pack, role="ask", bare=True)
+    except SystemExit as e:   # no reply the CLI could give as JSON (not signed in, a limit, no agent): said plainly, never a crash
+        return {"summary": f"Ask Mantis did not get an answer: {str(e.code or '')[:300]}", "usage": None, "reused": False, "failed": True}
+    m = re.search(r"\{.*\}", out or "", re.S)
     try:
         a = json.loads(m.group(0)) if m else {}
     except ValueError:
         a = {}
-    if not a.get("answer"):
-        return {"summary": "The answer could not be read from the model's reply. Try again, or use Dig deeper.", "usage": usage, "reused": False}
+    if not isinstance(a, dict) or not a.get("answer"):
+        said = " ".join(str(out or "").split())[:200]   # an error reply (a usage or budget limit) is short and says why; an answer would have parsed
+        return {"summary": "The answer could not be read from the model's reply. Try again, or use Dig deeper." + (f" The reply began: \"{said}\"" if said else ""),
+                "usage": usage, "reused": False, "failed": True}
     a["question"] = question
     note = pack_note(pack, a.get("enough", True), a.get("unknowns"), a.get("strength", ""))
     a["note"] = note
@@ -382,7 +388,7 @@ def answer(question):
     brief = save(tmp, extra={"evidence_key": key, "mode": "one step", "enough": a.get("enough", True), "usage": usage})
     tmp.unlink(missing_ok=True)
     return {"summary": a["answer"] + "\n\n" + note + (f"\n\n{brief['quotes_not_found']} quote(s) not found in their source." if brief["quotes_not_found"] else ""),
-            "usage": usage, "reused": False}
+            "usage": usage, "reused": False, "failed": False}
 
 
 def norm(s):

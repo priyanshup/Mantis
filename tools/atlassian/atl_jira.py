@@ -31,8 +31,10 @@ def field_map(c):
 
 def search(c, jql, fields, limit=MAX_ISSUES, strict=False):
     """Every issue the query matches, page by page. With strict=True a cap or a stalled cursor raises SearchIncomplete instead of returning a short list.
-    Each issue gets "_read_at", taken before the request that returned it: the index entry's read_at (atl_store._stale)."""
-    out, token = [], None
+    Each issue gets "_read_at", taken before the request that returned it: the index entry's read_at (atl_store._stale).
+    A page that adds no issue while the cursor stays open (an empty page, or a page read before) ends the search: strict raises SearchIncomplete,
+    the others return what was read. Without that a stalled cursor was read for ever."""
+    out, token, keys = [], None, set()
     while True:
         if len(out) >= limit:
             if strict and token:
@@ -47,12 +49,16 @@ def search(c, jql, fields, limit=MAX_ISSUES, strict=False):
         for i in got:
             if isinstance(i, dict):
                 i.setdefault("_read_at", read_at)
-        out += got
+        fresh = [i for i in got if not (isinstance(i, dict) and i.get("key") in keys)]   # a repeated page adds no issue twice
+        keys.update(i.get("key") for i in got if isinstance(i, dict))
+        out += fresh
         token = data.get("nextPageToken")
         if not token or data.get("isLast"):
             break
-        if not got and strict:
-            raise SearchIncomplete(f"the search returned an empty page with a cursor still open: {jql[:120]}")
+        if not fresh:   # a stalled cursor: reading on would repeat pages for ever
+            if strict:
+                raise SearchIncomplete(f"the search returned {'an empty page' if not got else 'only issues it had already read'} with more pages announced: {jql[:120]}")
+            break
     return out if strict else out[:limit]
 
 

@@ -288,6 +288,39 @@ def citation_changes(cs, state, today):
     return alerts, {"cited": cited, "listed": listed, "alerts": alerts}
 
 
+def _near(card_tag, doc_tag):
+    """A source tag that is a more specific form of a card's match tag: the card tag plus extra words (widget-v2 and widget-v2-migration), or the
+    same words of at least three with one swapped. A broader source tag (design for api-design) is not near: it names a wider subject.
+    Exact matches are not near; a short single word (ui in ui-kit) never is."""
+    if card_tag == doc_tag:
+        return False
+    wc, wd = card_tag.split("-"), doc_tag.split("-")
+    if len(wd) > len(wc) and (wd[:len(wc)] == wc or wd[-len(wc):] == wc):
+        return len(wc) >= 2 or len(wc[0]) >= 5
+    sc, sd = set(wc), set(wd)
+    return len(wc) == len(wd) >= 3 and len(sc & sd) == len(wc) - 1
+
+
+def near_tags(cards, docs):
+    """Digests a card misses only because a topic tag is a more specific form of one of its match tags (a near miss): [{slug, card_tag, doc_tag, docs}].
+    A tag another card matches exactly is left out: that card already takes those sources. Advice for the owner: nothing is linked
+    automatically, because a near tag can be a different subject."""
+    taken = {t for c in cards for t in c["fm"].get("match_topics", [])}
+    out = {}
+    for c in cards:
+        own, linked = set(c["fm"].get("match_topics", [])), set(c["linked"])
+        for d, f in docs.items():
+            if d in linked:
+                continue
+            for t in f.get("topics", []):
+                if t in taken:
+                    continue
+                for m in own:
+                    if _near(m, t):
+                        out.setdefault((c["slug"], m, t), []).append(d)
+    return [{"slug": s, "card_tag": m, "doc_tag": t, "docs": sorted(ds)} for (s, m, t), ds in sorted(out.items())]
+
+
 def uncovered_tags(cards, docs, minimum=3):
     """Topic tags carried by at least `minimum` digests that no card links: candidates for new cards."""
     linked = {d for c in cards for d in c["linked"]}

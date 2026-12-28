@@ -11,7 +11,7 @@
 7. Two runs that save the mirror at once (a chat pull, the site's Fetch, the weekly reconcile, atl.py) keep each other's index entries, a run
    killed while it saves is finished by the next, and an older copy of an item never replaces a newer one in the index or the mirror."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import copy, http.client, json, subprocess, tempfile, threading, time, types, unittest
+import copy, http.client, json, os, subprocess, tempfile, threading, time, types, unittest
 from contextlib import ExitStack
 from pathlib import Path
 from unittest import mock
@@ -237,22 +237,22 @@ class Unreadable(unittest.TestCase):
         """Windows refuses a read while another process replaces the file. The two-process test below met it: the reader failed at once."""
         with ExitStack() as stack:
             World(stack)
-            stack.enter_context(mock.patch.object(atl_store, "time", types.SimpleNamespace(sleep=lambda s: None)))
-            real, calls = Path.read_text, []
+            stack.enter_context(mock.patch.object(atl_store, "time", types.SimpleNamespace(sleep=lambda s: None, monotonic=time.monotonic)))
+            real, calls = atl_store._read_once, []   # the one read every mirror reader makes (share-delete on Windows)
 
-            def refused_twice(p, *a, **k):
-                calls.append(p.name)
+            def refused_twice(p):
+                calls.append(Path(p).name)
                 if len(calls) <= 2:
                     raise PermissionError(13, "in use")
-                return real(p, *a, **k)
+                return real(p)
 
-            def refused(p, *a, **k):
+            def refused(p):
                 raise PermissionError(13, "in use")
             atl_store.write("jira/index.json", "{}")
-            with mock.patch.object(Path, "read_text", refused_twice):
+            with mock.patch.object(atl_store, "_read_once", refused_twice):
                 self.assertIn("f", atl_updates.load_state()["roots"])
             self.assertEqual(calls, ["state.json"] * 3)
-            with mock.patch.object(Path, "read_text", refused):
+            with mock.patch.object(atl_store, "_read_once", refused):
                 with self.assertRaises(atl_updates.StateUnreadable):
                     atl_updates.load_state()
                 with self.assertRaises(atl_store.Unreadable):
@@ -670,36 +670,98 @@ class Comments(unittest.TestCase):
 
 
 class AtomicWrite(unittest.TestCase):
-    def test_two_writers_of_one_file_never_mix_their_bytes(self):
-        """Both used the same temporary name, so one could replace the file with the other's half-written bytes."""
+    def test_two_writers_and_readers_of_one_file_never_mix_their_bytes(self):
+        """Both writers used the same temporary name, so one could replace the file with the other's half-written bytes. Then, on Windows,
+        a writer's replace was refused while the other thread read the file back (os.replace fails while any handle is open on the target),
+        and about one run in three ended in PermissionError. Every write and every read must succeed, each read must see one writer's
+        text whole, and the folder must hold only the file."""
         with tempfile.TemporaryDirectory() as d:
-            p, texts, bad, errors = Path(d) / "index.json", ["A" * 400_000, "B" * 300_000], [], []
+            p, texts, bad, errors, stop = Path(d) / "index.json", ["A" * 400_000, "B" * 300_000], [], [], threading.Event()
+            atl_store.atomic_write(p, texts[0])
 
+            def check():
+                got = atl_store.read_text(p)   # the mirror's own reader, as load_index and skipundo read
+                if got not in texts:
+                    bad.append(len(got))
+
+            def guard(fn):
+                def run(*a):
+                    try:
+                        fn(*a)
+                    except Exception as e:   # a thread's exception would otherwise vanish
+                        errors.append(repr(e))
+                return run
+
+            @guard
             def writer(t):
                 for _ in range(25):
-                    try:
-                        atl_store.atomic_write(p, t)
-                    except OSError as e:   # a thread's exception would otherwise vanish
-                        errors.append(repr(e))
-                        continue
-                    for _ in range(50):    # Windows refuses a read for a moment while the other writer replaces the file
-                        try:
-                            got = p.read_text(encoding="utf-8")
-                            break
-                        except PermissionError:
-                            time.sleep(0.01)
-                    else:
-                        continue
-                    if got not in texts:
-                        bad.append(len(got))
-            ts = [threading.Thread(target=writer, args=(t,)) for t in texts]
-            for t in ts:
+                    atl_store.atomic_write(p, t)
+                    check()
+
+            @guard
+            def reader():
+                while not stop.is_set():
+                    check()
+            ws = [threading.Thread(target=writer, args=(t,)) for t in texts]
+            rs = [threading.Thread(target=reader) for _ in range(2)]
+            for t in ws + rs:
                 t.start()
-            for t in ts:
+            for t in ws:
+                t.join()
+            stop.set()
+            for t in rs:
                 t.join()
             self.assertEqual((bad, errors), ([], []))
             self.assertIn(p.read_text(encoding="utf-8"), texts)
             self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["index.json"])
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_a_file_held_by_another_program_fails_the_write_visibly_and_keeps_the_old_text(self):
+        """A handle without share-delete (Python's open() elsewhere, a scanner) blocks the replace. After REPLACE_WAIT_S the write raises,
+        naming the file; the file keeps its old text and no temporary file is left."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(atl_store, "REPLACE_WAIT_S", 0.3):
+            p = Path(d) / "state.json"
+            atl_store.atomic_write(p, "old")
+            with open(p, encoding="utf-8"):
+                t0 = time.monotonic()
+                with self.assertRaises(PermissionError) as e:
+                    atl_store.atomic_write(p, "new")
+                self.assertGreaterEqual(time.monotonic() - t0, 0.3)
+            self.assertIn("state.json could not be replaced", str(e.exception))
+            self.assertEqual(atl_store.read_text(p), "old")
+            self.assertEqual(sorted(x.name for x in Path(d).iterdir()), ["state.json"])
+            atl_store.atomic_write(p, "new")   # once the handle is closed the write goes through
+            self.assertEqual(atl_store.read_text(p), "new")
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_a_reader_holding_the_file_does_not_block_a_write_and_reads_the_old_text_whole(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "index.json"
+            atl_store.atomic_write(p, "old" * 1000)
+            with mock.patch.object(atl_store.time, "sleep", side_effect=AssertionError("the replace was refused")):
+                h = atl_store._win._open(p, 0x80000000)   # held the way read_text holds it
+                try:
+                    atl_store.atomic_write(p, "new")
+                    import msvcrt
+                    with open(msvcrt.open_osfhandle(h, os.O_RDONLY), encoding="utf-8") as f:
+                        h = None
+                        self.assertEqual(f.read(), "old" * 1000)
+                finally:
+                    if h is not None:
+                        atl_store._win.k32.CloseHandle(h)
+            self.assertEqual(atl_store.read_text(p), "new")
+
+    @unittest.skipUnless(os.name == "nt", "Windows file sharing")
+    def test_where_posix_rename_is_not_supported_the_classic_replace_is_used(self):
+        win = atl_store._Win()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(win.k32, "SetFileInformationByHandle", return_value=0), \
+                mock.patch.object(win.ctypes, "get_last_error", return_value=87):   # ERROR_INVALID_PARAMETER
+            p, tmp = Path(d) / "a.json", Path(d) / "a.json.tmp"
+            p.write_text("old", encoding="utf-8")
+            tmp.write_text("new", encoding="utf-8")
+            win.replace(tmp, p)
+            self.assertFalse(win.posix_rename)
+            self.assertEqual((p.read_text(encoding="utf-8"), tmp.exists()), ("new", False))
 
 
 if __name__ == "__main__":

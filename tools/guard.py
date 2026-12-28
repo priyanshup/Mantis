@@ -46,8 +46,21 @@ def _run(cmd, timeout, cwd=None):
 
 
 def _tail(text, n=3):
+    """The last n non-empty lines. When there were more, say how many are not shown, so a short detail never reads as the whole result."""
     lines = [l for l in text.splitlines() if l.strip()]
-    return " | ".join(lines[-n:])[:400]
+    more = f"{len(lines) - n} earlier line(s) not shown | " if len(lines) > n else ""
+    return (more + " | ".join(lines[-n:]))[:400]
+
+
+def _snapshot_summary(text):
+    """Every page type the snapshot check found changed, with its count, so Health and status never name only the last three."""
+    import re
+    hits = re.findall(r"(?m)^(\w+): (\d+) line\(s\) of markup changed", text)
+    if not hits:
+        return _tail(text)
+    first = next((l for l in text.splitlines() if "for example:" in l), "")
+    return (f"{len(hits)} page type(s) changed: " + ", ".join(f"{n} ({c} lines)" for n, c in hits)
+            + (f"; first: {first.split('for example:', 1)[1].strip()}" if first else ""))[:400]
 
 
 def _site_up():
@@ -88,11 +101,11 @@ def checks(level):
     pyw = Path(py).with_name("python.exe")   # the server runs under pythonw; the checks want a console interpreter
     py = str(pyw if pyw.exists() else py)
 
-    def sub(name, cmd, timeout, cwd=None):
-        return (name, lambda: (lambda rc, out, s: (rc == 0, _tail(out), s))(*_run(cmd, timeout, cwd)))
+    def sub(name, cmd, timeout, cwd=None, summary=_tail):
+        return (name, lambda: (lambda rc, out, s: (rc == 0, summary(out), s))(*_run(cmd, timeout, cwd)))
 
     out = [sub("self-test (quick)", [py, str(TOOLS / "selftest.py"), "--quick"], 120),
-           sub("page structure snapshots", [py, str(TOOLS / "snapshots.py"), "check"], 60)]
+           sub("page structure snapshots", [py, str(TOOLS / "snapshots.py"), "check"], 60, summary=_snapshot_summary)]
     tests = TOOLS / "tests"
     if tests.exists():
         out.append(sub("rule tests", [py, "-m", "unittest", "discover", "-s", str(tests), "-t", str(TOOLS), "-q"], 180))
@@ -168,6 +181,10 @@ def due_full(hours=24):
     return not last or (datetime.now() - datetime.fromisoformat(last)).total_seconds() > hours * 3600
 
 
+def _clip(text, n):
+    return text if len(text) <= n else text[:n - 3].rstrip() + "..."
+
+
 STALE_PREFIX = "Earlier result, may no longer apply: "   # an older failing run is history until it is run again; maintain.py marks such an item state "stale"
 
 
@@ -179,7 +196,7 @@ def problems():
         r = state.get(level)
         if r and r.get("failed"):   # the newest run is the current result; an older failing run is history until it is run again
             when = "Current: " if r["ran_at"] == newest else STALE_PREFIX
-            out.append(("warn", f"{when}{level} checks failed on {r['ran_at'][:16]}: " + "; ".join(f"{c['name']} ({c['detail'][:90]})" for c in r["checks"] if c["ok"] is False)[:420]
+            out.append(("warn", f"{when}{level} checks failed on {r['ran_at'][:16]}: " + "; ".join(f"{c['name']} ({_clip(c['detail'], 260)})" for c in r["checks"] if c["ok"] is False)[:600]
                         + ". Run python tools/guard.py " + level + " to see it."))
     last = state.get("full", {}).get("ran_at")
     if not last:

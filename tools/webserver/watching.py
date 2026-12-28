@@ -34,12 +34,13 @@ def _guard_then_refresh(level):
 
 
 def backup_if_due():
-    """The owner's data is copied once a day while the site is up (tools/backup.py); a failure shows on the Health page."""
+    """The owner's data is copied once a day while the site is up (tools/backup.py); a failure shows on the Health page (a stale copy).
+    Any error is caught: one escaping here would end the watcher, and with it every later rebuild, backup and check."""
     try:
         import backup
         if backup.due():
             backup.make()
-    except (ImportError, OSError, ValueError) as e:
+    except Exception as e:
         print(time.strftime("%H:%M:%S"), f"Backup not made: {e}", flush=True)
 
 

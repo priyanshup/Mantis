@@ -14,5 +14,6 @@ description: Make product documents easy to read, non-repetitive and plain. Use 
 7. **Read it as an outsider.** Would an engineer new to the team understand it without asking? Remove anything they would skip.
 8. **Reader first.** Name the reader and the question they are asking before you write; use their words, not system terms; show what is unsettled where they will see it (`docs/rules/workflow/drafting.md`, "Before drafting for a reader").
 9. Run the `humanizer` skill after these rules, once the text is final (then `tools/repeats.py` where the page rules ask for it), and check every citation survived.
+10. **Rate it before handing over.** Check the work against its purpose, audience, accuracy, completeness and clarity, fix what you can, then give the owner a score out of 10 with the reason, any uncertainty and any blocker, outside the text to be sent (`docs/rules/OUTPUTS_GUIDE.md`, "Quality bar and self-rating").
 
 Method: GOV.UK clear language (https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/writing-guidelines/clear-language/). Mantis rules: docs/rules/OUTPUTS_GUIDE.md.

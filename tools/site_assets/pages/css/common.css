@@ -494,3 +494,4 @@
   .face { min-width: 40px; }
 }
 
+.paid { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--warn); color: var(--warn); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }

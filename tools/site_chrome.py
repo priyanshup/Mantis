@@ -32,7 +32,7 @@ def stylesheets(base, page_css, header=True):
 
 ICON_DIR = Path(__file__).resolve().parent / "site_assets" / "icons"   # Lucide (ISC licence): see icons/README.md for the source and the licence
 NAV_ICONS = {"today": "calendar-check", "tasks": "list-checks", "meetings": "calendar-clock", "questions": "message-circle-question-mark", "features": "layers",
-             "library": "library", "people": "users", "growth": "trending-up", "sources": "database"}
+             "library": "library", "people": "users", "growth": "trending-up", "sources": "database", "health": "shield-check"}
 
 
 @functools.lru_cache(maxsize=None)
@@ -82,12 +82,24 @@ def nav_html(base, active, app=False):
     def href(i, page):
         return f"{base}{page}" if page else (f"#{i}" if app else f"{base}index.html#{i}")
     cur = lambda i: ' aria-current="page"' if i == active else ""
-    link = lambda i, l, p, extra="": f'<a href="{href(i, p)}" data-t="{i}"{cur(i)}{extra}><span class="ni">{lucide(NAV_ICONS[i])}</span><span class="nt">{_esc(l)}</span></a>'
+    badge = lambda i: '<span class="badge" data-ibadge hidden></span>' if i == "sources" else ""   # Sources carries the inbox count (the header Inbox button was dropped, 2026-12-27)
+    link = lambda i, l, p, extra="": f'<a href="{href(i, p)}" data-t="{i}"{cur(i)}{extra}><span class="ni">{lucide(NAV_ICONS[i])}</span><span class="nt">{_esc(l)}</span>{badge(i)}</a>'
     nav, menu = [], []
     for gid, label, items in nav_groups():
         nav.append(f'<div class="ng" role="group" aria-labelledby="ng-{gid}"><p class="nl" id="ng-{gid}">{_esc(label)}</p>' + "".join(link(i, l, p) for i, l, p in items) + "</div>")
         menu.append(f'<section role="group" aria-labelledby="mg-{gid}"><p class="nl" id="mg-{gid}">{_esc(label)}</p>' + "".join(link(i, l, p, " class=on" if i == active else "") for i, l, p in items) + "</section>")
     return "".join(nav), "".join(menu)
+
+
+def phone_bar(base, active, app=False):
+    """The bar at the bottom of a phone screen: the five destinations layout.json names in "phone_bar". Every destination, these included, stays in the menu."""
+    items = {i: (l, p) for _, _, row in nav_groups() for i, l, p in row}
+    def href(i, page):
+        return f"{base}{page}" if page else (f"#{i}" if app else f"{base}index.html#{i}")
+    links = "".join(f'<a href="{href(i, items[i][1])}" data-t="{i}"{" aria-current=\"page\"" if i == active else ""}><span class="ni">{lucide(NAV_ICONS[i])}</span>'
+                    f'<span class="nt">{_esc(items[i][0].replace("System health", "Health"))}</span>{"<span class=\"badge\" data-ibadge hidden></span>" if i == "sources" else ""}</a>'
+                    for i in layout.load().get("phone_bar", []) if i in items)
+    return f'<nav class="phonebar" aria-label="Main destinations">{links}</nav>' if links else ""
 
 
 def sidebar(base, active, app=False):
@@ -104,10 +116,9 @@ def scripts(base=""):
 
 
 def topbar(base, active, app=False, find_id="kbar", theme_attrs='id="theme" aria-label="Switch to dark theme"'):
-    """The header: menu button (narrow), search, capture, inbox and the theme button and one small settings menu (shortcuts, system health). The grouped menu follows it."""
+    """The header: menu button (narrow), search, capture and the theme button and one small settings menu (shortcuts, system health). The grouped menu follows it."""
     _, menu = nav_html(base, active, app)
     capture = ('<button type="button" class="btn2 cap" id="b-capture" data-act="capture-open">' + icon("plus") + '<span>Capture</span></button>') if app else         f'<a class="btn2 cap" id="b-capture" href="{base}index.html#capture">' + icon("plus") + '<span>Capture</span></a>'
-    inbox = f'<a class="ic" id="b-inbox" href="{base if not app else ""}{"index.html" if not app else ""}#sources" aria-label="Inbox" title="Inbox">{icon("inbox")}<span class="badge" id="ibadge" hidden></span></a>'
     util = ('<details class="util" id="util"><summary class="ic" aria-label="Settings: shortcuts and system health" title="Settings">' + icon("gear") + '</summary>'
             '<div class="utilmenu">'
             '<button type="button" class="uitem" data-keys>Keyboard shortcuts</button>'
@@ -116,5 +127,5 @@ def topbar(base, active, app=False, find_id="kbar", theme_attrs='id="theme" aria
             f'<button type="button" class="ic burger" id="b-menu" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu">{icon("menu")}</button>'
             f'<a class="brand brand-top" href="{base}index.html#today" aria-label="Mantis, go to Today"><img src="{base}assets/mark.svg?v=4" alt=""><span>Mantis</span></a>'
             f'<button type="button" class="find" id="{find_id}" aria-label="Search and commands, Control K" title="Search"><span class="find-i">{icon("find")}</span><span class="find-t">Search Mantis</span><kbd>Ctrl K</kbd></button>'
-            f'<div class="tools">{capture}{inbox}{theme_toggle(theme_attrs)}{util}</div></div><div id="busy" aria-hidden="true"></div></header>'
-            f'<div class="menu" id="menu" aria-label="Sections" hidden>{menu}</div>')
+            f'<div class="tools">{capture}{theme_toggle(theme_attrs)}{util}</div></div><div id="busy" aria-hidden="true"></div></header>'
+            f'<div class="menu" id="menu" aria-label="Sections" hidden>{menu}</div>' + phone_bar(base, active, app))

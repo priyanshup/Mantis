@@ -18,24 +18,50 @@ EXT = {"image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/svg+x
 
 
 def load():
+    """The attachment index, or {} when there is none. One that exists but cannot be read raises atl_store.Unreadable, so no save replaces it."""
+    p = atl_store.MIRROR / "attachments" / "index.json"
     try:
-        return json.loads(atl_store.read("attachments/index.json") or "{}")
-    except ValueError:
+        idx = json.loads(atl_store.read_text(p))
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as e:
+        raise atl_store.Unreadable(f"{atl_store.rel(p)} cannot be read ({type(e).__name__}: {str(e)[:120]}). Nothing was written. Restore it from a backup, "
+                                   "or move it aside: the files stay, and the next download run lists them again.") from None
+    if not isinstance(idx, dict):
+        raise atl_store.Unreadable(f"{atl_store.rel(p)} does not hold an object. Nothing was written.")
+    return idx
+
+
+def _merge(into, mine):
+    """Add one run's index (mine) to the index on disk (into): each hash's names and pages are joined, and every attachment version seen is kept."""
+    into.setdefault("_seen", {}).update(mine.get("_seen") or {})
+    for h, e in mine.items():
+        if h == "_seen" or not isinstance(e, dict):
+            continue
+        there = into.get(h)
+        if not isinstance(there, dict):
+            into[h] = e
+            continue
+        for f in ("names", "pages"):
+            there[f] = list(dict.fromkeys(list(there.get(f) or []) + list(e.get(f) or [])))
+    return into
 
 
 def save(idx):
-    atl_store.write("attachments/index.json", json.dumps(idx, indent=1, ensure_ascii=False, sort_keys=True))
+    """Save one run's index into the index as it is on disk now, under attachments/index.lock: two runs at once keep each other's entries.
+    Nothing is removed by a save (a file another run listed stays listed)."""
+    with atl_store.index_lock("attachments"):
+        merged = _merge(load(), idx)
+        atl_store.write("attachments/index.json", json.dumps(merged, indent=1, ensure_ascii=False, sort_keys=True))
+    idx.clear()
+    idx.update(merged)
 
 
 def listing(c, pid):
-    out, start = [], 0
-    while True:
-        d = c.get(f"/rest/api/content/{pid}/child/attachment", {"limit": 100, "start": start, "expand": "version"})
-        out += d.get("results", [])
-        start += d.get("size", 0)
-        if not d.get("_links", {}).get("next") or not d.get("size"):
-            return out
+    """Every attachment of a page, following the next link to the last page. Confluence Cloud pages by cursor and ignores `start`: paging by
+    `start` read the first page again and again. A next link that adds nothing raises SearchIncomplete (atl_confluence._all)."""
+    from atlassian import atl_confluence
+    return atl_confluence._all(c, f"/rest/api/content/{pid}/child/attachment", {"limit": 100, "expand": "version"})
 
 
 def fetch_page(c, pid, idx):

@@ -19,6 +19,8 @@ Read this index, then the one file for the task:
 | Answering a question (the Ask box, or a question in chat that needs the knowledge base) | `workflow/questions.md` |
 | The owner's growth record: opportunities to step up, wins, learnings, recognition, the appraisal record | `workflow/growth.md` |
 | Learning an unfamiliar tool, system or dataset, to a first useful result (the owner says "ramp me up on X") | `workflow/rampup.md` |
+| A file in the inbox: choosing its outcome (digest next pull, used as reference, not relevant, snoozed) | `workflow/inbox.md` |
+| Drafting anything for a reader (a skill such as weekly log, update, one-pager, PRD review, pre-mortem, stakeholder map, decision record, quarterly review; or a page, message, plan or slides) | `workflow/drafting.md` |
 | The owner explicitly asks Mantis to keep something ("remember this", "make this a rule"); nothing is filed without the owner's approval of that exact change | `workflow/learn.md` |
 
 ## Buttons on the site (background jobs)
@@ -37,3 +39,4 @@ those items in chat. Recent jobs and their results are under Health and jobs on 
 - Resolve a conflict or close an item without the owner. Strong evidence on an open question (gap)
   sets Potential Resolution, cited; only the owner closes it (rules: Potential Resolution).
 - Edit generated files: `knowledge/map/*` or the site (`%LOCALAPPDATA%/Mantis/site`).
+- Start a paid model call the owner did not ask for (`MANTIS_CORE.md`, "Approval").

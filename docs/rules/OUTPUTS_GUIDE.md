@@ -1,7 +1,7 @@
 # OUTPUTS_GUIDE
 
 How Mantis writes anything a person reads: feature pages, epics, stories, answers and
-summaries. `docs/rules/WORKFLOW.md` covers ingesting sources. This file covers writing from them.
+summaries. `docs/rules/workflow/ingest.md` covers ingesting sources. This file covers writing from them.
 Approved by the owner on 2026-10-09 (the "Mantis upgrade proposal" doc).
 
 ## The reader
@@ -106,7 +106,7 @@ A digest that covers many pages lists them in `confluence_pages: [id, id@version
 
 Short messages for a person (Teams, email, a reply to a vendor) are written in chat for the
 owner to send. They are not saved in `outputs/`. If the message records a fact or a request
-that matters later, capture it with the session's source document (WORKFLOW, "Before you start").
+that matters later, capture it with the session's source document (`workflow/ingest.md`, "Before you start").
 
 ## Templates
 
@@ -168,16 +168,35 @@ its feature. A page with no feature card shows in the site's Library.
   [define]. Where a section needs a judgement the sources lack (RICE scores, metric
   targets), propose a value, label it Proposed and ask the owner to confirm.
 - Cross-check the draft against field notes and digests. Check and label claims as `workflow/drafting.md` ("Evidence") says. Put any material
-  contradiction in a ⚠️ callout near the top, and record it as a conflict entry (`python tools/entry.py add cfl`) if it is new.
+  contradiction in a ⚠️ callout near the top, and, if it is new, propose a conflict entry and add it (`python tools/entry.py add cfl`) once the owner agrees.
 - Do not copy company information, ratings, manager details or personal preferences into an output for outside readers beyond what they need. An output
   shown outside the owner's circle carries no internal labels or private notes.
-- Resolve garbled names against the repo (`knowledge/user_knowledge.md`, `entities.md`).
+- Resolve garbled names against the repo (`python tools/graph.py <name>`, `knowledge/user_knowledge.md`).
   Ask the owner when unsure.
 
 ## Terms
 
 Use the product names and spellings the glossary and `CLAUDE.local.md` prescribe. Do not open the whole glossary: `python tools/glossary.py check <draft>` lists the terms the draft uses and any wrong product name, and `python tools/glossary.py lookup <term>` gives one row.
 Spell out every acronym on first use or link the glossary.
+
+## Quality bar and self-rating (owner instruction, 2026-12-27)
+
+This applies to every output Mantis produces for the owner or for someone else: pages, epics, stories, briefs,
+status updates, handovers, answers, card summaries, reports and code work handed back. It applies in chat and in
+background jobs alike.
+
+- Write for the audience and purpose. Give the reader the context, evidence, decisions and next steps they need,
+  in proportion. Every sentence earns its place: no filler, repetition, vague claims or decorative jargon. Keep
+  nuance and uncertainty; never invent a fact. Aim for polished, executive-ready work that shows the owner's
+  contribution well.
+- Before delivering substantial work, assess it against its purpose, audience, accuracy, completeness and
+  clarity, and revise any material weakness that can be fixed now.
+- Then give the owner a self-rating out of 10 with a one-line reason and any important uncertainty. 9.7 is the
+  aim, never a score to invent. The rating goes to the owner only (in chat, or in the job's closing note); it
+  never appears inside text meant to be sent or published.
+- If the work cannot reach the bar without missing information, a decision or an approval, say what is
+  blocking it. Do not delay indefinitely, hide uncertainty or call work complete to reach the score.
+- If a job is interrupted or cannot finish, say so plainly. Never present partial work as complete.
 
 ## Self-check before handing over
 
@@ -195,3 +214,5 @@ Spell out every acronym on first use or link the glossary.
       its open conflicts (`docs/rules/workflow/drafting.md`, "Before drafting for a reader"). Anything unsettled is shown as unsettled where the reader sees it.
 - [ ] Slides, documents and pages that can be rendered were rendered and looked at. If a file was not made or not looked at, the hand-over says so.
 - [ ] Humanizer has run, and every citation survived it.
+- [ ] Assessed against "Quality bar and self-rating" above; the owner gets the rating, reason, uncertainty and
+      any blocker, outside the text to be sent.

@@ -253,9 +253,13 @@ def apply_proposal(pid, slugs):
         if todo:
             import backup
             try:
-                backup.make()
+                made = backup.make()   # (zip path, file count)
+                left_out = set(backup.skipped_in(made[0])) if made else set()   # files another program held while the copy was made (BACKUP-SKIPPED.txt)
             except Exception as e:
                 raise ValueError(f"The backup could not be made ({e}). Nothing was written.") from None
+            held = sorted({f"mantis/{w['path']}" for slug in todo for w in p["cards"][slug]["writes"]} & left_out)
+            if held:   # the copy has no version of a file about to be replaced, so the write could not be undone from it
+                raise ValueError(f"The backup left out {', '.join(held[:3])}: another program held it. Nothing was written. Close it (or wait for OneDrive) and apply again.")
             for slug in todo:   # the items as they were when the card was checked: a change merged in during the backup or the writes is not cleared
                 results[slug] = _write_card(p, slug, _t("pull-undo") / pid, _expect(state, p["cards"][slug]["ids"]))
         for slug, r in results.items():

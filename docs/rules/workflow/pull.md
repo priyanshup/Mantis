@@ -8,7 +8,7 @@ rebuilt once, at the end. Noise (a ticket whose only change is its status, paren
 page edit that changed formatting only) never reaches you; the brief counts it.
 
 While the pull job is paused (`paused_jobs` in local settings lists `pull`), run the full pull in
-chat. The limited in-app route above is separate: it writes only what its approved proposal says. After the changes are read and before writing any card, digest, register or output, show the
+chat. The limited in-app route (below) is separate: it writes only what its approved proposal says. After the changes are read and before writing any card, digest, register or output, show the
 owner the list of proposed changes (one line each: file, what changes, which source) and wait for
 "apply". Anything not approved stays unwritten and goes to NEEDS YOU. This rule ends when `pull` is
 no longer paused and a diff-before-apply step exists.
@@ -157,7 +157,8 @@ batch), then `python tools/pull.py plan --rebuild`. Their cards now show them as
 
 ## 4. Finish, once
 
-1. `python tools/support.py check --card <card>` for each card you edited (`ingest.md`, "End of batch").
+1. Offer `python tools/support.py check --card <card>` for each card you edited and run it only when the owner says so:
+   it is a paid call (`ingest.md`, "End of batch").
 2. `python tools/changes.py behind`: update each page, epic and story it lists, only the parts the
    changed card sections touch, per `docs/rules/OUTPUTS_GUIDE.md`; set `updated`.
 3. Anything only the owner can settle: `python tools/pull.py decide "<question>" --option "<label> | <evidence> | <what follows if chosen>" --option "..." --source <KEY> [--recommend "<label>"] [--unsure "<what is not known>"]`

@@ -11,7 +11,7 @@ the owner's own words: apply them as written, do not rewrite them or run the hum
    the owner opened it, swaps in the new body, keeps the front matter and leading notes, sets
    `updated:` and archives the edit. It prints a line diff.
 2. If it reports "changed after the owner opened it", nothing was written: merge the two by
-   hand, show the owner the result, then delete the edit file.
+   hand, show the owner the result, write it once they agree, then move the edit file to `03_archive/edits/`.
 3. Read the diff. If the edit changes facts (a new decision, owner, date or scope), tell the
    owner and offer to update the feature card, cited as "Source: Owner edit of <page>, <date>".
 4. Run `python tools/build_map.py` and report each document and what changed.
@@ -26,7 +26,7 @@ version and may carry facts Mantis lacks.
 2. Sections only the export has: restore them into the output, unchanged.
 3. Facts only the export has (a name, role, link, date, owner): record them where they
    belong (card, `user_knowledge.md`, `entity_register.md`), cited "Owner's Confluence page,
-   <date>". If one contradicts Mantis, follow the owner's page, correct Mantis and say so;
+   <date>", as one list the owner approves. If one contradicts Mantis, the owner's page wins: put the correction on that list;
    if it contradicts a source document, raise a conflict instead.
 4. Archive the previous output in `03_archive/outputs-confluence-<date>/` and the export in
    `03_archive/confluence-exports-<date>/`.

@@ -2,6 +2,7 @@
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 from atlassian import atl_client
 from atlassian import atl_updates
+import buildlock
 import sys
 from pullkit.state import say
 
@@ -12,7 +13,17 @@ def list_filters():
 
 
 def set_filter(action, fid="", label=None, value=None, active=None, typ=None):
-    """Add, change or remove one filter. Returns the filter list. Raises ValueError on bad input."""
+    """Add, change or remove one filter. Returns the filter list. Raises ValueError on bad input, or when another step holds the settings
+    longer than the lock's wait (nothing is changed then). The settings are read, changed and saved under atl_client.config_lock, the lock a
+    pull's checkpoints and the mappings take, so an edit and a checkpoint saved at once both stay."""
+    try:
+        with atl_client.config_lock():
+            return _set_filter(action, fid, label, value, active, typ)
+    except buildlock.LockTimeout as e:
+        raise ValueError(f"The pull settings are being saved by another step ({e}). Nothing was changed; try again in a minute.") from None
+
+
+def _set_filter(action, fid, label, value, active, typ):
     conf = atl_client.load_config()
     fl = atl_updates.filters(conf)
     if action == "add":

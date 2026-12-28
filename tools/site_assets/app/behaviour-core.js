@@ -29,8 +29,8 @@ function show(id){ id=id||"today"; const key=id==="promotions"?"features":id, id
 /* The navigation is written once, grouped, by tools/site_chrome.py: screens of this page are links to "#id", the others are pages. This marks the current one and shows counts. */
 function healthMark(){ const n=(LV.healthNeeds||0)+((LV.pullPhase==="fetch_failed"||LV.pullPhase==="fetch_partial")?1:0), s=$("#util > summary"), f=$("#u-health .uflag");
   if(s){ s.classList.toggle("has-alert",!!n); s.setAttribute("aria-label",n?`Theme, shortcuts and settings. ${n} in System health ${n===1?"needs":"need"} you`:"Theme, shortcuts and settings"); } if(f){ f.hidden=!n; f.textContent=n?`${n} ${n===1?"needs":"need"} you`:""; } }
-function navMark(key){ healthMark(); $$("#nav a[data-t], #menu a[data-t]").forEach(a=>{ const on=a.dataset.t===key; if(on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); a.classList.toggle("on",on);
-    const n=(TABS.find(x=>x[0]===a.dataset.t)||[])[2]; let b=a.querySelector(".n"); if(n&&!b){ b=document.createElement("span"); b.className="n"; a.appendChild(b); } if(b){ if(n) b.textContent=n; else b.hidden=true; if(n) b.hidden=false; } }); }
+function navMark(key){ healthMark(); $$("#nav a[data-t], #menu a[data-t], .phonebar a[data-t]").forEach(a=>{ const on=a.dataset.t===key; if(on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); a.classList.toggle("on",on);
+    if(a.closest(".phonebar")) return; const n=(TABS.find(x=>x[0]===a.dataset.t)||[])[2]; let b=a.querySelector(".n"); if(n&&!b){ b=document.createElement("span"); b.className="n"; a.appendChild(b); } if(b){ if(n) b.textContent=n; else b.hidden=true; if(n) b.hidden=false; } }); }
 addEventListener("hashchange",()=>show(location.hash.slice(1))); 
 
 document.addEventListener("click",e=>{ const t=e.target; let b;

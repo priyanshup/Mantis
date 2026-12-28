@@ -256,7 +256,7 @@ Three layers help the owner decide. They read the system and report; none of the
   and at session start. A flag means look at it, not that it is wrong. The reviewed state is in `mantis/config/core_review.json`.
 - **Evaluation** (`tools/evaluate.py`, `mantis/eval/`). A fixed set of cases (identity, retrieval, discovery, citation, support, counter, qa,
   pack, conflict, recall, answer) runs free after each pull and whenever asked (`python tools/evaluate.py routine`). Every run records the code commit and a hash of what it ran
-  against. The verifier is the only paid step, and the routine never runs it. Health shows the last run, its status counts and the trend.
+  against. The verifier is the evaluation's only paid step, and the routine never runs it. Health shows the last run, its status counts and the trend.
   Real-question recall cases are 6 of the 10 planned; four real questions are still missing, and none is invented.
 - **Focus ranking** (`tools/focus_rank.py`). A shadow ranking of the owner's open tasks from five optional inputs, each task with a one-line
   reason and an "inputs known" count. It runs beside the Today list for a two-week trial (to 2026-12-04), keeps the owner's corrections (too

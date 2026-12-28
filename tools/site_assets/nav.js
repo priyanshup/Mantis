@@ -40,20 +40,20 @@
   sys.addEventListener("change", paintTheme);
   paintTheme();
 
-  /* 3. The inbox badge on the content pages. The app fills #ibadge itself (updInbox); a content page has no app script, so it reads the same two
-        sources the app starts from (read-only GETs): files waiting for the next pull (api/pull-brief, pending.files) plus answers waiting
-        (api/answers/pending). It stays hidden until both are known, and while the count is 0. Where the server is not running it stays hidden. */
-  const badge = document.getElementById("ibadge");
-  /* The Inbox link says how many are waiting, to a screen reader as well: the same on the app and on every content page. */
-  if (badge) {
-    const link = badge.closest("a"), say = () => { const n = badge.hidden ? "" : badge.textContent.trim(); if (link) link.setAttribute("aria-label", n && n !== "0" ? `Inbox, ${n} waiting` : "Inbox"); };
+  /* 3. The inbox count on the Sources link (sidebar, menu and phone bar; the header Inbox button was dropped 2026-12-27). The app fills the badges itself
+        (updInbox); a content page has no app script, so it reads the same two sources the app starts from (read-only GETs): files waiting for the next pull
+        (api/pull-brief, pending.files) plus answers waiting (api/answers/pending). They stay hidden until both are known, and while the count is 0. */
+  const badges = [...document.querySelectorAll("[data-ibadge]")];
+  /* Each Sources link says how many are waiting, to a screen reader as well: the same on the app and on every content page. */
+  badges.forEach((badge) => {
+    const link = badge.closest("a"), say = () => { const n = badge.hidden ? "" : badge.textContent.trim(); if (link) link.setAttribute("aria-label", n && n !== "0" ? `Sources, ${n} in the inbox` : "Sources"); };
     new MutationObserver(say).observe(badge, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden"] }); say();
-  }
-  if (badge && root.dataset.kind) {
+  });
+  if (badges.length && root.dataset.kind) {
     const get = (u) => fetch((root.dataset.base || "") + u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))));
     Promise.all([get("api/pull-brief"), get("api/answers/pending")]).then(([brief, ans]) => {
       const n = ((brief.pending || {}).files || 0) + ((ans.pending || []).length || 0);
-      badge.textContent = String(n); badge.hidden = !n;
-    }).catch(() => { badge.hidden = true; });
+      badges.forEach((badge) => { badge.textContent = String(n); badge.hidden = !n; });
+    }).catch(() => { badges.forEach((badge) => { badge.hidden = true; }); });
   }
 })();

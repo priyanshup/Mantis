@@ -3,7 +3,9 @@
     python tools/entry.py next doc|gap|asm|cfl|dec|ast [N]   claim the next N IDs (safe across sessions)
     python tools/entry.py add  doc|gap|asm|cfl|dec|ast FILE [--still-new]   add entries from FILE ('-' = stdin), one file each;
                                                           a gap, conflict or assumption that looks settled already is refused
-                                                          until checked (--still-new once it is)
+                                                          until checked (--still-new once it is). A gap, conflict, assumption
+                                                          or decision that looks like one already in the register is shown
+                                                          with its matches and still added (tools/dupcheck.py, advice only)
     python tools/entry.py status ID "New status text"     replace an entry's Status line. A final state (Closed, Promoted, Resolved,
                                                           Confirmed, Corrected, Deferred) is the owner's decision: it needs
                                                           --owner-approved "<where the owner said so>" and is refused in an unattended job.
@@ -146,6 +148,18 @@ def cmd_add(kind, src, still_new=False):
         if answered.check_entries(text):
             sys.exit("Nothing written. Read the entries above (python tools/entry.py show <ID>). If one already "
                      "settles it, do not raise it; otherwise re-run with --still-new.")
+    # Possible duplicates of entries already in the register, open ones included (tools/dupcheck.py, code only). Advice only while its
+    # thresholds are not validated on real data: matches are shown and the add goes on; a check that could not run says so.
+    if kind in ("gap", "cfl", "asm", "dec") and not still_new:
+        import dupcheck
+        likely = []
+        for rid, res in dupcheck.entries(text, kind, include_settled=kind == "dec", reg=REG).items():
+            if not res["checked"] or res["matches"]:
+                print("\n".join(dupcheck.lines(res, rid)))
+            likely += [rid for m in res["matches"] if m["confidence"] == "likely"][:1]
+        if likely:
+            print(f"Note: {', '.join(likely)} look{'s' if len(likely) == 1 else ''} like an entry already in the register (matches above). "
+                  "Added anyway; if it repeats one, add a note to the existing entry and close this one with the owner's approval.")
 
     def write():
         clash = [r for r in ids if path_of(r).exists()]

@@ -9,7 +9,6 @@
 .sttag { font-size: 12.5px; font-weight: 600; color: var(--ink-2); padding: 1px 8px; border-radius: var(--r-tag); box-shadow: inset 0 0 0 1px var(--ctl-line); white-space: nowrap; }
 .sttag[data-s="blocked"] { background: var(--fill-2); color: var(--ink); }
 .pstate.bad { border-radius: var(--r-sm); }
-.pstrip.inline { display: inline; margin: 0 16px 0 0; font-size: 13px; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; font-family: var(--font); font-size: 13px; color: var(--muted); }
 
 /* a task row in a list: the title leads; a status shows only when it is not New */
@@ -155,6 +154,7 @@
 .ibf input, .ibf select { min-height: 36px; padding: 0 10px; border-radius: var(--r-xs); border: 0; background: var(--surface); color: var(--ink); font: inherit; box-shadow: inset 0 0 0 1px var(--ctl-line); }
 .ibf input:focus-visible, .ibf select:focus-visible, .ibl input:focus-visible { outline: 0; box-shadow: var(--focus-ring); }
 .ibform .hint { flex: 1 1 100%; margin: 0; }
+@media (pointer: coarse), (max-width: 640px) { .ibform .ibf input, .ibform .ibf select { min-height: 44px; } }   /* touch targets */
 
 /* ==== Agent2 polish block (page-level app-tab styles, tokens only) ==== */
 /* Features: the Topic label is a label, not a stretched field */

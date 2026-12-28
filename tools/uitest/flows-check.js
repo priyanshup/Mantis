@@ -17,12 +17,20 @@ const FIXTURE_MEETINGS = [["Mon", "Planning sync"], ["Tue", "Design review"], ["
 // A task record is {id, title, status, group, day (planned for), due, priority, order, done_at}; only the response is replaced, nothing is written.
 const iso = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const fxTask = (i, o = {}) => ({ id: "fxt" + i, title: "Fixture task " + i, status: "todo", group: "", day: "", due: "", priority: "medium", order: i, comments: [], ...o });
+// A site built from data with no saved Jira filter or no growth suggestion still gets one of each, so the steps that need them run on any data. Select all needs two in one group, so both growth items are steps.
+// Real ones, when the server has them, are left as they are.
+const FIXTURE_FILTERS = [{ id: "fx-filter-1", label: "Fixture filter", type: "jql", value: "project = TEST", active: true, last_counts: {}, last_run: "" }];
+const FIXTURE_GROWTH = [["fx-growth-1", "contribution", "Fixture step to take", false], ["fx-growth-2", "contribution", "Another fixture step", false]].map(([id, kind, title, past]) =>
+  ({ id, kind, title, state: "proposed", past, areas: [], card: "", meeting: "", why: "", source: "", outcome: "", evidence: "", seen_by: [], said_by: "", shared: "", tasks: [], created: "2026-12-01", done_at: "", by: "", steps: [] }));
 async function fetchStubbed(u, o, opts = {}) {
   const r = await fetch(new URL(u, base).href, o);
-  const tasks = opts.tasks && /api\/tasks(\?|$)/.test(u);
-  if (!/api\/extra/.test(u) && !tasks) return r;
+  const tasks = opts.tasks && /api\/tasks(\?|$)/.test(u), filt = /api\/filters(\?|$)/.test(u), growth = /api\/growth(\?|$)/.test(u);
+  if (!/api\/extra/.test(u) && !tasks && !filt && !growth) return r;
   const body = await r.json();
-  if (tasks) body.tasks = opts.tasks; else body.meetings = FIXTURE_MEETINGS;
+  if (tasks) body.tasks = opts.tasks;
+  else if (filt) { if (!(body.filters || []).length) body.filters = FIXTURE_FILTERS; }
+  else if (growth) { if (!(body.items || []).some((x) => x.state === "proposed")) body.items = (body.items || []).concat(FIXTURE_GROWTH); }
+  else body.meetings = FIXTURE_MEETINGS;
   return { ok: r.ok, status: r.status, json: async () => body, text: async () => JSON.stringify(body) };
 }
 // POST api/inbox-outcome returns the real contract of tools/inbox_outcomes.py payload(). Stateful: decide/undo change the row's state like the server does.
@@ -174,11 +182,12 @@ const flows = {
     dom.window.close();
   },
   async features() {
-    const { w, d } = await load("features"); const rows = () => [...d.querySelectorAll(".frow[data-f]")].length;
-    const all = rows(); check(!!d.querySelector("#fq"), "Features: there is a search box"); type(w, d.querySelector("#fq"), "zzzzqq"); await sleep(200);
+    const { w, d } = await load("features"); const rows = () => [...d.querySelectorAll(".frow[data-f]")].length; await waitFor(d, ".frow[data-f]");   // the list draws a moment after the app is ready
+    const all = rows(), q = ((d.querySelector(".frow[data-f]") || { dataset: {} }).dataset.f || "pro").slice(0, 3).toLowerCase();   // the first card's own words, so any data matches
+    check(!!d.querySelector("#fq"), "Features: there is a search box"); type(w, d.querySelector("#fq"), "zzzzqq"); await sleep(200);
     check(rows() === 0 && /No feature matches/.test(d.querySelector(".fl").textContent), "Features: a search with no match says so", String(rows()));
-    const first = (d.querySelector("#fq").value = "pro"); type(w, d.querySelector("#fq"), "pro"); await sleep(200);
-    check(rows() > 0 && rows() <= all, "Features: a search narrows the list", `${rows()} of ${all}`);
+    d.querySelector("#fq").value = q; type(w, d.querySelector("#fq"), q); await sleep(200);
+    check(rows() > 0 && rows() <= all, "Features: a search narrows the list", `"${q}": ${rows()} of ${all}`);
   },
   async growth() {
     let { w, d, posts } = await load("growth");
@@ -190,13 +199,13 @@ const flows = {
     const after = d.querySelector("[data-act=growth-select-all]").textContent; check(/Deselect/.test(after) && before !== after, "Growth: Select all becomes Deselect all", `${before} -> ${after}`);
     click(w, d.querySelector("[data-act=growth-select-all]")); await sleep(200);
     check(!/Deselect/.test(d.querySelector("[data-act=growth-select-all]").textContent), "Growth: Deselect all clears the selection");
-    click(w, d.querySelector("[data-act=growth-dismiss]")); await sleep(500);
+    click(w, await waitFor(d, "[data-act=growth-dismiss]")); await sleep(500);
     check(posted(posts, "api/growth", (b) => b.action === "dismiss" && b.id), "Growth: the cross on a row dismisses it");
     ({ w, d, posts } = await load("growth")); await suggest(w);
-    click(w, d.querySelector("[data-gs]")); await sleep(100); click(w, d.querySelector("[data-act=growth-later]")); await sleep(500);
+    click(w, await waitFor(d, "[data-gs]")); await sleep(100); click(w, await waitFor(d, "[data-act=growth-later]")); await sleep(500);
     check(posted(posts, "api/growth", (b) => b.action === "hold" && b.id), "Growth: Later sets the selection aside (hold), it does not dismiss");
     ({ w, d, posts } = await load("growth")); await suggest(w);
-    click(w, d.querySelector("[data-gv=Hidden]")); await sleep(300);
+    click(w, await waitFor(d, "[data-gv=Hidden]")); await sleep(300);
     check(/set aside|Nothing is hidden/.test(d.querySelector("#glist").textContent), "Growth: a Hidden tab lists what was set aside or dismissed and says how long it is kept", d.querySelector("#glist").textContent.slice(0, 60));
   },
   async growthAdd() {   // IMP-104: a learning to do is in progress, one already learnt is done
@@ -247,7 +256,9 @@ const flows = {
     const open = [0, 1, 2, 3, 4, 5, 6].map((i) => fxTask(i, { day: i % 2 ? iso(0) : "" }));
     const t = await load("today", { tasks: open });
     const wt = t.d.body.textContent;
-    check(t.d.querySelectorAll("#workprev .trow").length === 5 && /2 more tasks/.test(wt) && !!t.d.querySelector('a[href="#tasks"]'), "Today: the work preview shows five and links to the rest on Tasks", (wt.match(/\d+ more tasks?|No open tasks/) || [""])[0]);
+    check(t.d.querySelectorAll("#workprev .trow").length === 5 && /Show all 7 open tasks here/.test(wt) && /All 7 open tasks in Tasks/.test(wt) && !!t.d.querySelector('a[href="#tasks"]'), "Today: the work preview shows five, offers Show all 7 in place and links to all on Tasks", (wt.match(/Show all \d+ open tasks? here|No open tasks/) || [""])[0]);
+    const all = t.d.querySelector('#workprev [data-act="work-all"]'); if (all) { all.click(); await sleep(50); }
+    check(t.d.querySelectorAll("#workprev .trow").length === 7 && /Show fewer/.test(t.d.querySelector("#workprev").textContent), "Today: Show all opens the other two in place, and Show fewer takes them back", String(t.d.querySelectorAll("#workprev .trow").length));
     check(!t.d.querySelector("#ring, .ringwrap"), "Today: no decorative planned-task dial");
     // (b) every unfinished task is planned for a later day and some are done today: Today has nothing open, yet the tasks still exist (unfinished is not planned for today)
     const later = [0, 1, 2].map((i) => fxTask(10 + i, { day: iso(i + 1) })), doneToday = [0, 1].map((i) => fxTask(20 + i, { status: "done", day: iso(0), done_at: iso(0) }));

@@ -280,7 +280,7 @@ class Widget(unittest.TestCase):
             self.assertIn(text, out["first"])
             self.assertIn(text, out["empty"])
         self.assertEqual(out["first"].count("<li"), 10)
-        self.assertIn("Show 4 more", out["first"])
+        self.assertIn("Show all 14", out["first"])
         self.assertEqual(out["all"].count("<li"), 14)
         self.assertIn("approval: proposal p1", out["first"])
         self.assertIn("Partly written", out["first"])

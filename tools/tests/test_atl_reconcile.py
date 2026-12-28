@@ -314,7 +314,7 @@ class SettingsAreKept(Sandbox):
 
     def test_a_write_is_all_or_nothing(self):
         atl_store.write("x/y.txt", "one")
-        with mock.patch("os.replace", side_effect=OSError("disk")):
+        with mock.patch.object(atl_store._win, "replace", side_effect=OSError("disk")):
             with self.assertRaises(OSError):
                 atl_store.write("x/y.txt", "two")
         self.assertEqual(atl_store.read("x/y.txt"), "one")

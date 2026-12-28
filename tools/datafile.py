@@ -10,7 +10,7 @@ already answers it as a 503 with the message), and nothing is overwritten. The s
 (python tools/backup.py restore <file>). A file written by a newer schema is refused the same way, so an older tool never downgrades it.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import json, os, time
+import json, os, threading, time
 from pathlib import Path
 
 SCHEMA = 1   # raise it when a file's shape changes, and add the migration in read()
@@ -20,12 +20,24 @@ class DataFileError(OSError):
     """A data file exists but cannot be used. Nothing has been changed."""
 
 
+def _read_text(p, tries=8):
+    """The file's text. Windows refuses a read for a moment while another process replaces the file (write), so a refusal is retried for
+    about a second before it counts."""
+    for attempt in range(tries):
+        try:
+            return p.read_text(encoding="utf-8")
+        except PermissionError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(0.05 * (attempt + 1))
+
+
 def read(path, default):
     p = Path(path)
     if not p.exists():
         return default
     try:
-        data = json.loads(p.read_text(encoding="utf-8"))
+        data = json.loads(_read_text(p))
     except (OSError, ValueError) as e:
         raise DataFileError(f"{p.name} exists but cannot be read ({e}). Nothing was changed. "
                             f"To get the last saved copy back: python tools/backup.py restore {p.name}") from e
@@ -39,8 +51,15 @@ def write(path, data, indent=1, ensure_ascii=False):
     p.parent.mkdir(parents=True, exist_ok=True)
     if isinstance(data, dict):
         data = {**data, "schema": SCHEMA}
-    tmp = p.with_suffix(p.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n", encoding="utf-8")
+    tmp = p.with_name(f"{p.name}.{os.getpid()}-{threading.get_ident()}.tmp")   # this writer's own: two writers never mix their bytes, the last replace wins whole
+    try:
+        _write_via(tmp, p, json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n")
+    finally:
+        tmp.unlink(missing_ok=True)   # gone after the replace; after a failure, the file keeps its old text
+
+
+def _write_via(tmp, p, text):
+    tmp.write_text(text, encoding="utf-8")
     if p.exists():   # one step of undo: the version before this save
         try:
             (p.with_suffix(p.suffix + ".bak")).write_bytes(p.read_bytes())

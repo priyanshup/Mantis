@@ -4,6 +4,7 @@ html
     link *
     title
   body
+    a.skip-link[data-act]
     aside.appnav#
       a.brand
         img
@@ -12,6 +13,16 @@ html
         div.ng[role=group] *
           p.nl#
           a[data-t] *
+            span.ni
+              svg
+                path *
+                rect
+            span.nt
+      button.navtoggle#
+        svg *
+          rect
+          path *
+        span.nt
     header.top
       div.top-in
         button.burger.ic#
@@ -32,35 +43,20 @@ html
             svg
               path
             span
-          a.ic#
-            svg
-              path
-            span.badge#
+          button.ic.th#
+            span.th-sun
+              svg
+                circle
+                path *
+            span.th-moon
+              svg
+                path
           details.util#
             summary.ic
               svg
                 circle
                 path
             div.utilmenu
-              div.urow
-                span
-                button.ic.th#
-                  svg.th-sun
-                    defs
-                      radialgradient#
-                        stop.sun-a
-                        stop.sun-b
-                    g.sun-rays
-                      line *
-                    circle
-                  svg.th-moon
-                    defs
-                      lineargradient#
-                        stop.moon-c
-                        stop.moon-d
-                    path
-                    path.moon-star
-                    circle.moon-star
               button.uitem[data-keys]
               a.uitem#
                 span.uflag
@@ -69,10 +65,26 @@ html
       section[role=group] *
         p.nl#
         a[data-t] *
+          span.ni
+            svg
+              path *
+              rect
+          span.nt
+    nav.phonebar
+      a[data-t] *
+        span.ni
+          svg
+            path *
+            rect
+        span.nt
     main#
       div.boot[role=status]
-        span.boot-bar *
-        span.boot-bar.short
+        span.sk-h.skel
+        span.sk-sub.skel
+        div.sk-cols
+          div.sk-card *
+            span.sk-t.skel
+            span.sk-row.skel *
         span.sr
     div#
     div.lab

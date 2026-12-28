@@ -55,11 +55,12 @@ def report(findings, total):
 def run(mirror):
     import json
     mirror = Path(mirror)
-    index = json.loads((mirror / "jira" / "index.json").read_text(encoding="utf-8"))
+    from atlassian import atl_store   # share-delete reads: never make a pull's replace of these files wait
+    index = json.loads(atl_store.read_text(mirror / "jira" / "index.json"))
 
     def body_of(key):
         try:
-            return (mirror / "jira" / "issues" / f"{key}.md").read_text(encoding="utf-8")
+            return atl_store.read_text(mirror / "jira" / "issues" / f"{key}.md")
         except OSError:
             return ""
 

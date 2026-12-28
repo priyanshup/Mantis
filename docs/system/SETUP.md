@@ -42,7 +42,7 @@ python tools/serve.py --background
    Claude Code extension. Sign in to Claude in the extension with your subscription.
 2. **Get the engine.** Either copy the Mantis folder (OneDrive sync brings everything, knowledge
    included), or clone the engine only:
-   `git clone <your private repo URL> Mantis`.
+   `git clone <the engine repo URL> Mantis` (the README gives it).
 3. **Python packages** for reading Word, PDF and HTML files:
    `python -m pip install -r requirements.txt` (pinned in that file: Markdown, markdownify, python-docx, pypdf, pillow, openpyxl, python-pptx).
 4. **Create the empty knowledge base** (only needed after a clone; skipped if it exists):
@@ -72,22 +72,23 @@ Nothing in the knowledge base depends on Claude. What is Claude-specific, and wh
 | `CLAUDE.md` | Other tools read `AGENTS.md`, which sends them to `CLAUDE.md` and `CLAUDE.local.md`. |
 | Session-start hook (`.claude/settings.json`) | Run `python tools/session_start.py` yourself at the start of a session, and act on what it prints. |
 | Skills (`.claude/skills/`) | Plain Markdown. Tell the new assistant to read the one a rule names. |
-| Claude's private memory | Not needed: everything durable is in the repo. |
+| Claude's private memory | Not needed for the project: facts and rules are in the repo. Only preferences the owner approved (`docs/rules/workflow/learn.md`) live there, and they do not move. |
 | Site buttons that run Claude | Set `MANTIS_AGENT_CMD` to the new tool's headless command (for example `codex exec`), or run the pull in chat instead. |
 
 **First session on a new assistant.** Paste this:
 
-> Read AGENTS.md, CLAUDE.md, CLAUDE.local.md and docs/rules/PROJECT_VISION.md. Then run
-> `python tools/session_start.py` and `python tools/build_map.py`, read
-> `mantis/knowledge/map/cards.md`, and tell me what is waiting in the inbox and which cards I
-> follow. Follow docs/rules/WORKFLOW.md for everything you ingest. Do not change any file yet.
+> Read AGENTS.md, docs/rules/MANTIS_CORE.md and CLAUDE.local.md. Then run
+> `python tools/session_start.py` and `python tools/build_map.py`, and tell me what is waiting
+> in the inbox and which cards I follow (`mantis/knowledge/focus.json`). Follow docs/rules/WORKFLOW.md for everything you ingest. Do not change any file yet.
 
 ## The engine repo (GitHub)
 
 - The repo uses an allow-list (`.gitignore`): only engine files can be added. `tools/leakcheck.py`
-  runs before every commit and blocks knowledge IDs, email addresses, company URLs and every
+  runs before every commit (once step 8 has turned on the hook) and blocks knowledge IDs, email addresses, company URLs and every
   name in your local knowledge (people, organisations, markets, teams, `mantis/config/denylist.txt`).
 - Check by hand any time: `python tools/leakcheck.py`.
-- Keep the repo **private**. Engine changes: `git add -A`, `git commit -m "..."`, `git push`.
+- The engine repo is **public**: anyone can read every commit, earlier ones included. Before a commit, read
+  the staged diff, new files included; the leak check catches known names and patterns, not everything.
+  Engine changes: `git add <files>`, `git commit -m "..."`, and `git push` only when you decide to publish.
 - Never force-add an ignored file (`git add -f`), and never put company documents in `tools/` or
   `docs/rules/`.

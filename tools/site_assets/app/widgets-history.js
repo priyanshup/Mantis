@@ -44,7 +44,7 @@ function khistoryInner() {
   if (D.unreadable) warn += `<p class="pstate bad" role="alert"><b>${D.unreadable} ${D.unreadable === 1 ? "line" : "lines"} of the history could not be read</b><span class="muted">${D.unreadable === 1 ? "It is" : "They are"} skipped here, so the list may miss ${D.unreadable === 1 ? "a change" : "changes"}.</span></p>`;
   if (!list.length) return head + scope + warn + UI.empty("Nothing recorded yet. Changes made through Mantis appear here from now on.");
   const shown = KH.all ? list : list.slice(0, KH_BUDGET), rest = list.length - shown.length;
-  const more = rest > 0 ? `<button class="link" data-act="khistory-more">Show ${rest} more</button>` : list.length > KH_BUDGET ? `<button class="link" data-act="khistory-more">Show fewer</button>` : "";
+  const more = rest > 0 ? `<button class="link" data-act="khistory-more">Show all ${list.length}</button>` : list.length > KH_BUDGET ? `<button class="link" data-act="khistory-more">Show fewer</button>` : "";
   const older = KH.all && D.total > list.length ? `<details class="hdet"><summary>${D.total - list.length} older ${D.total - list.length === 1 ? "change" : "changes"} not shown</summary><p class="muted">The newest ${list.length} are shown. The rest are in ${esc(D.log || "the history file")}.</p></details>` : "";
   return head + scope + warn + `<ul class="rows">${shown.map(khRow).join("")}</ul>` + (more ? `<div class="acts u-mt12">${more}</div>` : "") + older;
 }

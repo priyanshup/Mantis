@@ -3,6 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pagebuild.day import qkey, scope_of, topic_text, yours
 from pagebuild.frame import _sections, copy_bar, empty, job_btn, shell
+from pagebuild.cardview import banner, claim_labels, facts_html, holds, month_groups
 from pagebuild.glance import counts_line, evidence, glance, scopes, summary
 from pagebuild.labels import STATUS, WORK, work_pill
 from pagebuild.loaders import jira_site, review_tag, story_list
@@ -83,7 +84,7 @@ def _hint(text, limit=80):
     return s if len(s) <= limit else s[:limit - 1].rsplit(" ", 1)[0].rstrip(",;:") + "…"
 
 
-def overview(md, slug, extra=()):
+def overview(md, slug, extra=(), after_facts=""):
     """A card's Overview (2026-10-31 redesign): its one paragraph large, the few facts a reader needs (outcome,
     the cost of waiting, the next decision, plus `extra`), then every other section closed with a one-line hint.
     The generated part below the marker is not shown here: its sources, questions and people have their own tab
@@ -115,12 +116,13 @@ def overview(md, slug, extra=()):
         f = warn if warn and (("Problem" in warn) == head.lower().startswith("problem")) and (head.lower().startswith(("problem", "measurement"))) else ""
         folds.append((head, text, hint, f))
     facts += [(k, v) for k, v in extra if v]
+    folds, hist = month_groups([x for x in folds if x[1].strip()])
     rows = "".join(f'<details class="fold-row"><summary><span class="pm" aria-hidden="true"></span><span class="fr-t">{esc(h)}</span><span class="fr-s">{esc(s)}</span>{f}</summary>'
-                   f'<div class="doc">{render(t, sections=False)}</div></details>' for h, t, s, f in folds if t.strip())
+                   f'<div class="doc">{facts_html(h, claim_labels(render(t, sections=False)))}</div></details>' for h, t, s, f in folds if t.strip())
     return (f'<article class="doc" hidden>{render(curated)}</article>'
             + (f'<div class="big">{render(lead, sections=False)}</div>' if lead else "")
             + (f'<dl class="kv">{"".join(f"<dt>{esc(k)}</dt><dd>{_inline(v)}</dd>" for k, v in facts)}</dl>' if facts else "")
-            + f'<div class="rows folds">{rows}</div>')
+            + after_facts + f'<div class="rows folds">{rows}</div>' + hist)
 
 
 def sources_tab(md):
@@ -202,7 +204,7 @@ def page_feature(f, features, epics_by_id, built):
                      'copying or exporting one does not publish it, and a review flag is not proof it is wrong.</p>')
     switcher = lambda here: (f'<div class="epic-switch nocopy" aria-label="Delivery and documents"><a class="chip{" on" if here == "jira" else ""}" href="#jira">Jira tickets{f" ({len(tickets)})" if tickets else ""}</a>' + "".join(
         f'<a class="chip{" on" if k == here else ""}" href="#{k}">{esc(label)}</a>' for k, label, _ in drafts) + "</div>" + delivery_note) if has_drafts or tickets else ""
-    panels = [("overview", "", glance(f, label, qs) + overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])])),
+    panels = [("overview", "", glance(f, label, qs) + overview(f["card_md"], f["slug"], [("Estimate 2027", f["estimate"])], holds(f["slug"], f["card_md"]))),
               ("questions", "", questions_html(qs, "../", f["slug"], f["open_gaps"])),
               ("jira", "", switcher("jira") + tickets_html(tickets, f.get("jira", ""))),
               ("sources", "", evidence(f, qs) + sources_tab(f["card_md"])),
@@ -229,6 +231,7 @@ def page_feature(f, features, epics_by_id, built):
 <div class="ph-acts nocopy"><details class="pop pop-r"><summary class="btn-line" aria-label="More">⋯</summary><div class="pop-b">
 {job_btn("refresh-card", "Refresh summary", arg=f["slug"], cls="btn-line")}<select id="switch" class="sel sel-sm" aria-label="Go to another feature">{switch}</select></div></details>
 <button type="button" class="btn copy-ov">Copy one-pager</button></div></div>
+{banner(f["slug"], f["updated"])}
 <div class="feat">
 <div class="feat-main"><nav class="tabs" aria-label="This feature">{tabs}</nav>{ph}</div>
 <aside class="side rail">{card_tasks(f["slug"])}{confluence_pages(f["docs"], f["title"], tab="Evidence")}{side_people(f["slug"])}{drafts}</aside>

@@ -10,7 +10,7 @@ the Questions page, <date>". First run `python tools/answers.py check --all` (MA
 one read with every waiting answer, its entry's full text, the owner's earlier answers on the
 same or linked entries, words that look misheard (the glossary's Mishearings table), and
 sentences that read as a promise ("I will send…") or a decision ("we will use…"). Do not open
-the answer files or `entry.py show` them separately. Decide every item first, then write them in
+the answer files or `entry.py show` them separately. Decide every item first, show the owner the list of writes (`MANTIS_CORE.md`, "Approval"), then write them in
 one batch: notes, statuses and priorities with `python tools/entry.py apply FILE` (try
 `--dry-run` first; format: `entry.py apply --help-format`), entity register rows with
 `python tools/entities.py apply FILE`. Every turn re-reads the whole session, so one batch costs a

@@ -19,12 +19,27 @@ credentials. This is a rule, not a technical guarantee: a brief or a deep answer
 which can read any file in the project, so nothing technical stops it opening a credentials file.
 A one-step answer sends selected passages only.
 
+## Approval: knowledge changes and paid calls
+Knowledge changes are shown before they are written. Before writing a digest, a card, a register
+entry, a shared register (people, glossary, personas, entities) or an output, show the owner one list
+for the task (file, what changes, which source; the exact text when existing text changes) and write
+only what the owner approves. An approval covers the list shown, nothing added after it. The owner's
+settings (tasks, follow-ups, filters, meetings, Undo) are not knowledge and apply at once. A typed
+approval records what was said; it does not prove who typed it, and nothing stops a direct file edit.
+Report a write made without approval; never hide it or quietly revert it.
+A paid call is any model call Mantis starts besides the chat itself: Ask, a site job that runs Claude,
+`ask.py answer`, `support.py check`, `evaluate.py run --verify`, `pilot.py run`. It runs only when the
+owner asked for that call. A button press is that request; in chat, name the call, its model and its
+worst case, then wait. A search never starts one. Never exceed a cap the owner set.
+
 ## Writing for the owner
 Answer first, then at most three points. Each next step has an owner and a date; say what is a
 decision and what is information. Plain words, no IDs or file paths in the text, each thing said
 once, technical detail apart. Do only what was asked: an epic request is an epic, with no stories.
 Run the humanizer on prose. Plain text goes in the chat; a formatted document is a clickable link to
 its page on the local site.
+Before handing over substantial work, rate it out of 10 for the owner, with the reason, uncertainty
+and any blocker, never inside text to be sent (OUTPUTS_GUIDE.md, "Quality bar and self-rating").
 
 ## Triggers
 "Pull" (only the owner starts one), "I'm meeting X", "follow up with X on Y", time away, a question
@@ -79,14 +94,26 @@ Reviews and growth: open reviews are in `docs/project/reviews/open/`, finished o
 age alone does not make one done. Never delete an original because a digest exists. Propose a
 retention rule to the owner; do not invent or run one. Prefer the existing graph, indexes and
 tools. Detail: `workflow/questions.md`, `docs/system/FOLDER_GUIDE.md`.
-Enforced by code: folder purposes and README/HTML drift (`selftest`), leak patterns (`leakcheck`),
-citations and register links (`citations.py`, `entry.py check`), open reviews over 30 days (health
-report). Everything else here is an instruction.
+Enforced by code: folder purposes and README/HTML drift (`selftest`); leak patterns before a commit
+(`leakcheck --staged` in the pre-commit hook, which `--no-verify` or a clone without the hook skips); a
+final register state needs `--owner-approved` and an unattended job cannot set one (`entry.py`); a new
+question that looks settled is refused until checked (`entry.py add`); while the pull is paused, its
+write commands need a recorded "apply" (`pullkit/approval.py`, a word check, not a lock); the site's
+Apply writes only its sealed preview (`pullkit/apply.py`); brief jobs have protected files put back
+(`jobguard.py`); Claude jobs per day are capped and no API key is passed (`jobs.py`); a paid pilot needs
+approval, a pinned model and a cap (`pilot.py`). Reported, not blocked: citations and register links
+(`citations.py`, `entry.py check`), open reviews over 30 days (health report). Everything else here,
+including the approval rule above for every other route, is an instruction.
 
 ## Writing to the repository
 Registers only through `tools/entry.py`. A card: only the part above the GENERATED marker. Never
 edit `knowledge/map/*`, index entries (except Notes) or the site by hand. After any change:
 `python tools/build_map.py`. Deferred ideas about Mantis go in `docs/project/IMPROVEMENT_BACKLOG.md`.
+Before creating a document, card, register entry, decision, person, follow-up or task, look for one
+that exists (`classify.py`, `search.py`, `graph.py`, `people.py show`, `followups.py list`,
+`decisions.py`) and update or link it instead. Code checks only documents (`classify.py` verdict),
+questions already settled (`entry.py add`), tasks (`tasks.py`), entity rows (`entities.py`) and rules
+(`learn.py`).
 The local site (http://localhost:8000) changes no knowledge directly: answers, page edits and dropped
 files go to the inbox. Filters, tasks, follow-ups, meetings and Undo are the owner's settings, not
 knowledge, and apply at once.

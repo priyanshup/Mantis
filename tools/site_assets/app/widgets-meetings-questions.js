@@ -40,7 +40,7 @@ function meetAgendaHtml(i) {
   return meetSections(m).map((s) => {
     const rows = m.ag.slice(j, j + s.n).map((a, k) => raiseRow(i, j + k, a)), rest = rows.length - AGENDA_SHOWN; j += s.n;
     const head = s.name ? `<div class="qgh"><h3 class="t">${esc(s.name)}<small>${s.n} ${s.n === 1 ? "item" : "items"}</small></h3></div>` : "";
-    return `<div class="qg agsec">${head}<ul class="rows">${rows.slice(0, AGENDA_SHOWN).join("")}</ul>${rest > 0 ? `<div class="acc more-acc"><div class="in"><ul class="rows">${rows.slice(AGENDA_SHOWN).join("")}</ul></div></div><button type="button" class="more" data-more data-t="${rest} more">${rest} more</button>` : ""}</div>`;
+    return `<div class="qg agsec">${head}<ul class="rows">${rows.slice(0, AGENDA_SHOWN).join("")}</ul>${rest > 0 ? `<div class="acc more-acc"><div class="in"><ul class="rows">${rows.slice(AGENDA_SHOWN).join("")}</ul></div></div><button type="button" class="more" data-more data-t="Show all ${rows.length}">Show all ${rows.length}</button>` : ""}</div>`;
   }).join("");
 }
 UI.widget("meetings.filter", () => `<div class="mfilter" id="mfilter"><div class="mchips seg" id="mchips" role="group" aria-label="Meetings to show">${meetChips()}</div><input type="search" id="mq" class="mq" placeholder="Search meetings" aria-label="Search meetings" value="${esc(ST.mq || "")}"></div>`);

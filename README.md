@@ -48,9 +48,9 @@ flowchart LR
     class C,D,E auto;
 ```
 
-Green boxes are steps you start or decide. White boxes follow from them: the site rebuilds whenever the Markdown changes. The AI runs only inside the steps you start, and nothing becomes knowledge until you have approved it. Mantis never writes to Jira or Confluence; it drafts text and you paste it.
+Green boxes are steps you start or decide. White boxes follow from them: the site rebuilds whenever the Markdown changes. The AI runs only inside the steps you start. The rules say nothing becomes knowledge until you have approved it; the box below says how much of that code enforces. Mantis never writes to Jira or Confluence; it drafts text and you paste it.
 
-> **How "approve" works.** In a Claude Code chat, a pull lists each proposed change (file, what changes, which source) and waits for your "apply". That is a rule the assistant follows, written in [`docs/rules/workflow/pull.md`](docs/rules/workflow/pull.md), not something code enforces. The site's *Fetch and preview, then Apply* route on Sources is enforced by code: it takes a backup first and has an Undo for each card.
+> **How "approve" works.** In a Claude Code chat, a pull lists each proposed change (file, what changes, which source) and waits for your "apply". That is a rule the assistant follows, written in [`docs/rules/workflow/pull.md`](docs/rules/workflow/pull.md). Code refuses the pull's own write commands until an "apply" is recorded, but it cannot tell who typed it, and nothing stops a direct file edit. The site's *Fetch and preview, then Apply* route on Sources is enforced by code: it takes a backup first and has an Undo for each card.
 
 ## Jira and Confluence: is the pull complete?
 
@@ -122,6 +122,7 @@ Mantis/
 │           ├── open/   private                 undecided: look here
 │           └── done/   private                 decided, kept as evidence
 └── .claude/            partly committed        Claude Code settings and skills
+    └── worktrees/      private                 Claude Code agent copies
 ```
 <!-- folder-tree:end -->
 
@@ -193,7 +194,7 @@ The engine repository holds no knowledge, by design: an allow-list `.gitignore` 
 - The AI steps need a Claude Code subscription. Other assistants can follow the same rules through [`AGENTS.md`](AGENTS.md), but that is less tested.
 - Citation checks catch an invented or misplaced quote. They cannot tell whether a summary is fair, so read what matters.
 - The site's Apply step for Jira and Confluence changes was not yet verified against a real update when the pull rules were last written.
-- Mantis keeps local backups before it writes, but moving to another machine means copying your folder.
+- The site's Apply takes a backup before it writes and a daily backup covers the rest, both on this computer; moving to another machine means copying your folder.
 - No licence file yet, so all rights are reserved by default.
 
 | Need | Read |

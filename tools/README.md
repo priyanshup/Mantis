@@ -34,6 +34,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `tasks.py` | Add to or read the owner's task list from the command line (Claude uses this on request). | standard library |
 | `followups.py` | Follow-ups per person: topics to raise with someone, or things waiting on them. | standard library |
 | `brief.py` | Meeting briefs: "I'm meeting Sam now, what should I discuss?" | standard library |
+| `briefcode.py` | Code-first briefs: code writes the factual sections, one model call picks and words the top points (algorithms report, candidate 2). | standard library |
 | `export.py` | Turn a finished Mantis Markdown page into an editable Word file or slide deck, locally. No network, no AI, no skill. | python-docx, python-pptx |
 | `away.py` | Away planner and handover. | standard library |
 | `schedule.py` | The owner's recurring meetings and away periods. | standard library |
@@ -59,6 +60,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `estimates.py` | Import the team's estimation sheet onto the roadmap cards. | openpyxl |
 | `assets.py` | Knowledge assets: reusable diagrams and visuals from the sources. | pillow, pypdf |
 | `apply_edits.py` | Apply page, epic and story edits the owner saved from the site (mantis/00_inbox/edit-*.md). | standard library |
+| `cardpass.py` | Card pass, code first: code drafts, one model call proposes, code checks, the owner applies exactly the bytes shown. | standard library |
 
 ## Look up
 
@@ -94,6 +96,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `answered.py` | What the owner has already settled, so Mantis never asks it again. | standard library |
 | `prune_sources.py` | Free space in the source snapshots without losing evidence. Stdlib for planning; pypdf to keep text. | standard library |
 | `refresh_report.py` | What a card refresh changed and what it cost: curated part before and after, plus exact token use. | standard library |
+| `algomeasure.py` | Measure the code-first routes offline, and compare a later paid run with the baselines of the algorithms report. No model call. | standard library |
 
 ## Jira and Confluence (read-only)
 
@@ -126,6 +129,8 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `textcache.py` | Cached file reads for the rebuild. | standard library |
 | `extra.py` | Live data for the Today and People pages: follow-ups, suggested deadlines, meetings, away, briefs. | standard library |
 | `local_config.py` | Read this instance's local settings (mantis/config/settings.json). Never committed. | standard library |
+| `onecall.py` | The one model call of a code-first route (the card pass, tools/cardpass.py; the code-first briefs, tools/briefcode.py). | standard library |
+| `cardpass_check.py` | The checks a model-proposed card edit must pass before it is shown (tools/cardpass.py). Code only, no model. | standard library |
 
 ## Other
 
@@ -146,6 +151,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `diagramrender.py` | Draw a validated diagram spec (flow, sequence or context) as Mermaid source and as an inline SVG. | standard library |
 | `digesthealth.py` | The digest-health report (IMP-109): is the knowledge staying cheap to read? | standard library |
 | `docdate.py` | When was the document written, not when did Mantis add it? (IMP-055) | standard library |
+| `dupcheck.py` | Possible duplicates before something new is created: a task, a follow-up, a register entry or a card. Code only, no AI. | standard library |
 | `focus_rank.py` | Focus ranking in shadow mode (improvement plan, IMP-121 step 6). Read-only: it changes no task and no list. | standard library |
 | `freshness.py` | Cross-card freshness: a change that matters to something else is shown, not found by accident. | standard library |
 | `glossary.py` | Look up glossary terms instead of reading the whole glossary (IMP-100). | standard library |

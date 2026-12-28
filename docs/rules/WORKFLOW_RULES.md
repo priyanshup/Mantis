@@ -326,9 +326,9 @@ lists them): Assumptions, Conflicts, Knowledge Gaps, and Decisions it might chan
 `Open` → `Potential Resolution` transition is threshold-based on `Evidence Strength`, not a human
 decision:
 
-- **`Strong` or `Moderate` evidence**: set its status to `Potential Resolution` directly. No
-  pre-approval is needed for this specific transition: it is a system-generated provisional
-  label, not a resolution. Report the finding explicitly: which item, what evidence, where
+- **`Strong` or `Moderate` evidence**: set its status to `Potential Resolution`. It needs no
+  decision from the owner: it is a provisional label, not a resolution, and it goes on the task's
+  list of writes like any other change (`MANTIS_CORE.md`, "Approval"). Report the finding explicitly: which item, what evidence, where
   (section/page) in the new document, and the Evidence Strength rating.
 - **`Weak` evidence**: report the finding, but the item stays `Open`. Weak evidence never
   triggers `Potential Resolution` on its own.
@@ -364,11 +364,11 @@ assumption (see "Potential Resolution" above):
 1. Check it against **Open** assumptions first.
 2. If a later *document* (rather than direct clarification) appears to confirm or contradict one,
    assess Evidence Strength: `Strong`/`Moderate` evidence sets it to `Potential Resolution`
-   directly (no pre-approval needed for that step); `Weak` evidence is reported but leaves it
+   directly (a label, not an owner decision); `Weak` evidence is reported but leaves it
    `Open`.
-3. If explicit clarification **confirms** one: mark it `Confirmed`, and update the digest's
-   inline tag to `[CONFIRMED: MANTIS-ASM-XXX]`.
-4. If explicit clarification **contradicts** one: mark it `Corrected`, note what changed, and
+3. If the owner's explicit clarification **confirms** one: mark it `Confirmed` (`entry.py status ... --owner-approved`),
+   and propose the digest's inline tag change to `[CONFIRMED: MANTIS-ASM-XXX]` (Modifying Existing Digests).
+4. If the owner's explicit clarification **contradicts** one: mark it `Corrected` the same way, note what changed, and
    list which digests need review. Do not auto-regenerate those digests: flag them as "pending
    review" and wait for approval before changing them.
 
@@ -403,7 +403,7 @@ Rules:
   and turns out to need the missing detail (e.g. an Output requires it, or a later document seems
   related but doesn't fully resolve it), or when a new document's content appears to fill it.
 - When a later document appears to fill a gap, assess Evidence Strength: `Strong`/`Moderate`
-  sets it to `Potential Resolution` directly (no pre-approval needed for that step); `Weak` is
+  sets it to `Potential Resolution` directly (a label, not an owner decision); `Weak` is
   reported but leaves it `Open`. Either way, only move it to `Promoted` or `Closed` once the user
   explicitly confirms.
 - **Source-internal rendering ambiguity** (e.g. garbled, duplicated, or internally inconsistent
@@ -439,8 +439,8 @@ the newer statement wins) or "Not a conflict" (`Closed (not a conflict)`).
 
 Conflicts are never auto-resolved. Resolution is always a human call, recorded in the entry's
 `resolution` field once made. When a later document appears to resolve a Conflict, assess
-Evidence Strength: `Strong`/`Moderate` sets it to `Potential Resolution` directly (no
-pre-approval needed for that step); `Weak` is reported but leaves it `Open`. Either way, only move
+Evidence Strength: `Strong`/`Moderate` sets it to `Potential Resolution` (a label, not an
+owner decision); `Weak` is reported but leaves it `Open`. Either way, only move
 it to `Resolved` once the user explicitly confirms.
 
 ## Decision Log
@@ -469,7 +469,8 @@ anything else — not just full regenerations.
 **One exception, decided by the owner on 2026-10-27 (MANTIS-IMP-094): a card's monthly pull digest.**
 A digest whose front matter has `pull_card` and `pull_month` collects that card's Jira and
 Confluence changes for the month. A pull may add a dated `## <date>` section to it, cited to its new
-source file, and rewrite its Summary to cover the month, without a preview. Nothing else in it
+source file, and rewrite its Summary to cover the month, without a separate preview; while the pull is paused it is
+still on the pull's list of proposed changes (`workflow/pull.md`). Nothing else in it
 changes, and each addition still gets a Change Log line.
 
 ## Change Log

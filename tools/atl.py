@@ -78,12 +78,15 @@ def cmd_login(_):
 
 
 def cmd_filters(_):
-    c, conf = atl_client.connect("jira"), cfg()
-    q = conf.setdefault("jira_queries", {})
-    for f in atl_jira.favourite_filters(c):
-        q[f["name"]] = {"filter_id": f["id"], "jql": f["jql"]}
-        say(f"{f['name']}  (filter {f['id']}): {f['jql']}")
-    atl_client.save_config(conf)
+    c = atl_client.connect("jira")
+    found = atl_jira.favourite_filters(c)   # the network call stays outside the settings lock
+    with atl_client.config_lock():   # read again under the lock: a checkpoint or mapping saved meanwhile stays
+        conf = cfg()
+        q = conf.setdefault("jira_queries", {})
+        for f in found:
+            q[f["name"]] = {"filter_id": f["id"], "jql": f["jql"]}
+            say(f"{f['name']}  (filter {f['id']}): {f['jql']}")
+        atl_client.save_config(conf)
     say(f"Saved. Run one with: python tools/atl.py jira \"<name>\"")
 
 
@@ -212,7 +215,7 @@ def cmd_compare(_):
             continue
         atl_store.write(f"diffs/{pid}.md", f"# {e['title']} vs {m['doc']}\n\n{m['how']}. "
                                            f"{add} line(s) added, {rem} removed.\n{text}\n")
-    atl_store.write("confluence/matches.json", json.dumps(matches, indent=1, ensure_ascii=False))
+    save_matches(matches)
     write_confluence_report(index, matches, digests)
     summary_confluence(index, matches)
     if c:
@@ -317,10 +320,7 @@ def cmd_sync_jira(args):
 
     # Confluence pages the tickets link to: digested ones are left alone, new ones are fetched.
     cidx = atl_store.load_index("confluence")
-    try:
-        matches = json.loads(atl_store.read("confluence/matches.json") or "{}")
-    except ValueError:
-        matches = {}
+    matches = load_matches()   # unreadable: stop before fetching, so it is never replaced by a partial list
     cap = conf.get("max_linked_pages", 60)
     to_fetch = [p for p in page_refs if p not in cidx][:cap]
     cc = atl_client.connect("confluence") if to_fetch else None
@@ -332,12 +332,44 @@ def cmd_sync_jira(args):
     if to_fetch:
         cidx = atl_store.load_index("confluence")
         fresh = {p: cidx[p] for p in to_fetch if p in cidx}
-        matches.update(atl_compare.match_all(fresh, atl_compare.load_digests(), log=say))
-        atl_store.write("confluence/matches.json", json.dumps(matches, indent=1, ensure_ascii=False))
+        matches = save_matches(atl_compare.match_all(fresh, atl_compare.load_digests(), log=say))
     write_jira_report(jql, roots, issues, index, page_refs, tiny, cidx, matches, projects, stats, len(page_refs) - len(to_fetch) if len(page_refs) > cap else 0)
     say(f"Issues: {stats['new']} new to the mirror, {stats['updated']} updated, {stats['unchanged']} unchanged. "
         f"{c.calls + (cc.calls if cc else 0)} calls.")
     say(f"Report: mantis/mirror/reports/{TODAY}-jira.md")
+
+
+def load_matches():
+    """confluence/matches.json, or {} when there is none. One that exists but cannot be read raises atl_store.Unreadable, so no save replaces it."""
+    text = atl_store.read("confluence/matches.json")
+    if not text:
+        return {}
+    try:
+        m = json.loads(text)
+    except ValueError:
+        m = None
+    if not isinstance(m, dict):
+        raise atl_store.Unreadable("mantis/mirror/confluence/matches.json cannot be read. Nothing was written. Restore it from a backup, "
+                                   "or move it aside and run `atl.py confluence` to rebuild it.")
+    return m
+
+
+def save_matches(mine):
+    """Save this run's matches into the file as it is on disk now, under confluence/matches.lock: two runs at once (a full compare and a Jira
+    run's linked pages) keep each other's entries. This run's entry wins for a page both have; no entry is removed. Returns the merged dict."""
+    import buildlock
+    lock = buildlock.Lock(atl_store.MIRROR / "confluence" / "matches.lock")
+    try:
+        lock.acquire(wait_seconds=atl_store.INDEX_WAIT_S)
+    except buildlock.LockTimeout as e:
+        raise atl_store.Busy(f"mantis/mirror/confluence/matches.json is being saved by another step ({e}). Nothing was written; run this step again.") from None
+    try:
+        merged = load_matches()
+        merged.update(mine)
+        atl_store.write("confluence/matches.json", json.dumps(merged, indent=1, ensure_ascii=False))
+    finally:
+        lock.release()
+    return merged
 
 
 def page_status(pid, cidx, matches):

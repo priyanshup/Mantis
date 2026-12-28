@@ -56,7 +56,8 @@ def cmd_add(title):
     print(f"Already on the list, updated: {hit['title']} ({hit['day'] or 'backlog'})" if hit else f"Added: {T.add(t)['title']}")
 
 
-def cmd_suggest(path, add=False):
+def cmd_suggest(path, add=False, extra=None):
+    """extra: more keys for the suggestions file (the code-first brief's factual sections, tools/briefcode.py); none by default."""
     items = json.loads(Path(path).read_text(encoding="utf-8-sig"))
     kept = [s for s in T.suggestions()["items"] if add]   # --add: a pull's suggestions join today's brief
     known = {s["title"].lower() for s in kept}
@@ -78,7 +79,7 @@ def cmd_suggest(path, add=False):
             n += bool(hit and hit["status"] != "done" and T.merge(hit, s["who"], notes))
         return n
     merged = T.edit(link)
-    T._write(T.SUGGEST, {"date": T.today(), "items": clean})
+    T._write(T.SUGGEST, {"date": T.today(), "items": clean, **(extra or {})})
     linked = sum(1 for s in clean if s["task_id"])
     print(f"Saved {len(clean)} suggestion(s) for {T.today()}; {linked} already on the list ({merged} updated with new details).")
 

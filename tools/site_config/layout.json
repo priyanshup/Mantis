@@ -6,63 +6,63 @@
   "screens.<tab>.cols: the columns, each a list of widget ids from top to bottom. Move an id to move a widget. Add its id to \"hidden\" to hide it.",
   "widgets.<id>: how a widget is wrapped. dom_id = the element id other code looks for; variant = an extra card class (night = the dark card); tag = \"aside\"; plain = no entrance animation; fixed_i = fixed stagger position; raw = the widget draws its own card. screens.<name>.flat = cards side by side with no column wrappers.",
   "A widget is written once with UI.widget(\"<id>\", ctx => html) in tools/site_assets/app/widgets-*.js. Colours and sizes come from theme.json, never from here.",
-  "links: destinations that are pages of their own (href opens a page). They are placed in the navigation after the tab named by \"after\" and are never counted as tabs."
+  "links: destinations that are pages of their own (href opens a page). They are placed in the navigation after the tab named by \"after\" and are never counted as tabs.",
+  "phone_bar: the five destinations of the bar at the bottom of a phone screen, by tab or link id. Every other destination stays in the menu."
  ],
  "groups": [
   {
-   "id": "work",
-   "label": "Work"
+   "id": "day",
+   "label": "Your day"
   },
   {
-   "id": "reference",
-   "label": "Reference"
+   "id": "knowledge",
+   "label": "Knowledge"
   },
   {
-   "id": "manage",
-   "label": "Manage"
+   "id": "keep",
+   "label": "Keep it right"
   }
  ],
  "tabs": [
   {
    "id": "today",
    "label": "Today",
-   "group": "work"
+   "group": "day"
   },
   {
    "id": "tasks",
    "label": "Tasks",
-   "group": "work"
+   "group": "day"
   },
   {
    "id": "meetings",
    "label": "Meetings",
-   "group": "work"
+   "group": "day"
   },
   {
    "id": "questions",
    "label": "Questions",
-   "group": "work"
+   "group": "day"
   },
   {
    "id": "features",
    "label": "Features",
-   "group": "work"
+   "group": "knowledge"
   },
   {
    "id": "growth",
    "label": "Growth",
-   "group": "reference"
+   "group": "knowledge"
   },
   {
    "id": "sources",
    "label": "Sources",
-   "group": "manage"
+   "group": "keep"
   },
   {
    "id": "health",
    "label": "System health",
-   "group": "manage",
-   "nav": false
+   "group": "keep"
   }
  ],
  "screens": {
@@ -77,6 +77,7 @@
     [
      "today.next",
      "today.later",
+     "today.brief",
      "today.waiting"
     ]
    ],
@@ -112,6 +113,7 @@
    "cols": [
     [
      "sources.status",
+     "sources.waiting",
      "sources.unmapped",
      "sources.preview"
     ]
@@ -145,8 +147,8 @@
    "flat": true,
    "cols": [
     [
-     "health.actions",
      "health.protect",
+     "health.actions",
      "health.thinking",
      "health.trial",
      "health.engine"
@@ -212,6 +214,7 @@
    "variant": "night"
   },
   "today.later": {},
+  "today.brief": {},
   "today.waiting": {},
   "tasks.plan": {
    "dom_id": "plan"
@@ -264,7 +267,8 @@
    "raw": true
   },
   "sources.status": {},
-  "sources.preview": {}
+  "sources.preview": {},
+  "sources.waiting": {}
  },
  "links": [
   {
@@ -272,14 +276,21 @@
    "label": "Library",
    "href": "library.html",
    "after": "features",
-   "group": "reference"
+   "group": "knowledge"
   },
   {
    "id": "people",
    "label": "People",
    "href": "people.html",
    "after": "library",
-   "group": "reference"
+   "group": "knowledge"
   }
+ ],
+ "phone_bar": [
+  "today",
+  "tasks",
+  "library",
+  "sources",
+  "health"
  ]
 }

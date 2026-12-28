@@ -10,8 +10,9 @@ Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use
 - Pasted notes or a transcript of a recurring meeting use the lighter flow (section "Meeting notes", below), not the steps for each document.
 - Pasted meeting notes (owner instruction, 2026-10-08): do not stop to ask about
   classification or a missing date. Treat each paste as a new document, cross-check it
-  against existing digests, log garbled names and missing dates as gaps, and report.
-  Updating an existing digest still needs a preview and approval.
+  against existing digests, log garbled names and missing dates as gaps, and report. Show
+  the list of writes before writing them (`MANTIS_CORE.md`, "Approval"); updating an existing
+  digest still needs a preview of the exact change.
 - The same applies to anything else the owner pastes or screenshots in chat: vendor or
   support replies, emails, chat threads, settings screens, certificate details. When a
   session works through such material, capture it once at the end as one document: the
@@ -107,17 +108,18 @@ Inside a pull, skip this section: the pull's card passes and finish do it once (
   `source_documents` only the sources it now cites (one you read that adds nothing is not listed: if it does not belong on the card, put it in `exclude_documents`; if it belongs but changes nothing, `python tools/cardreview.py mark <card> <DOC> --reason "<why>"`, which a changed version undoes). A subject with 3+ documents and no card
   (`map/cards.md`, "Suggested new cards") gets a topic card in `knowledge/topics/` from
   `TEMPLATES/topic-card.md`.
-- For each card whose summary you refreshed, run `python tools/support.py check --card <slug>`
+- For each card whose summary you refreshed, offer `python tools/support.py check --card <slug>`
   (MANTIS-IMP-079). A verifier checks every business rule and *Observed* problem line not yet
   checked against its current sources: supported, partially supported, unsupported, contradicted
   or indeterminate, plus counterevidence from the card's other sources. It costs tokens only for new
-  or changed claims. A claim found contradicted, or disputed by another source, becomes a possible
+  or changed claims, and it is a paid call: say how many claims it would check
+  (`support.py packet --card <slug>` lists them free) and run it only when the owner says so. A claim found contradicted, or disputed by another source, becomes a possible
   conflict (status Unconfirmed, rules: Conflict Lifecycle) and the card keeps its claim. Report
   unsupported and partly supported claims in the end-of-batch report. Never rewrite a claim, a
   source or a decision on the verifier's word; `python tools/support.py report` lists what is open.
 - After the summaries are refreshed, run `python tools/changes.py behind`: it lists every page, epic and
-  story whose card changed after it was written, and which card sections changed. Update each one in
-  the same session: only the parts those sections touch, cited, following `docs/rules/OUTPUTS_GUIDE.md`
+  story whose card changed after it was written, and which card sections changed. Propose the update of each one
+  with the batch's other changes: only the parts those sections touch, cited, following `docs/rules/OUTPUTS_GUIDE.md`
   ("Updating a page already in Confluence or Jira"), then set its `updated` date. The site's Confluence
   and Jira panels then show the owner exactly which sections or fields to paste. An output marked
   `track_card: false` copies someone else's text verbatim and is never rewritten.

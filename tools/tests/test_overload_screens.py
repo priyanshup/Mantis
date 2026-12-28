@@ -70,7 +70,7 @@ class Screens(unittest.TestCase):
             self.assertEqual(shown.count('data-raise="'), min(n, 5))
             self.assertEqual(part.count("data-more"), 1 if n > 5 else 0)
             if n > 5:
-                self.assertIn(f">{n - 5} more</button>", part)
+                self.assertIn(f">Show all {n}</button>", part)
 
     def test_rows_keep_the_agenda_order_across_sections(self):
         html = self.agenda([section("Decide", 6), section("Ask", 1)])
@@ -82,7 +82,7 @@ class Screens(unittest.TestCase):
                            meetings=[{"id": "m1", "agenda": [section("Ask", 3)]}])["html"]
         self.assertEqual(html.count('data-raise="'), 8)
         self.assertNotIn("<h3", html)
-        self.assertIn(">3 more</button>", html)
+        self.assertIn(">Show all 8</button>", html)
 
     def test_an_empty_agenda_says_so(self):
         html = self.render({"html": "meetAgendaHtml(0)"}, MEET=[{"id": "m1", "n": "S", "ag": [], "w": []}])["html"]
@@ -101,7 +101,7 @@ class Screens(unittest.TestCase):
         self.assertEqual(html.count('class="qrh"'), 9)
         shown = html.split('<div class="acc more-acc')[0]
         self.assertEqual(shown.count('class="qrh"'), 5)
-        self.assertIn(">4 more</button>", html)
+        self.assertIn(">Show all 9</button>", html)
 
     def test_order_is_priority_then_the_sooner_meeting_then_as_built(self):
         html = self.questions()

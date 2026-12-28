@@ -47,7 +47,8 @@ Project rules still win over any method here (`CLAUDE.md`, `DEVELOPMENT_GUIDELIN
 4. State every default out loud. "Sounds good" approves only what was shown.
 5. Write the agreed design down before building: intent, goals, non-goals, constraints, the chosen approach and why, the calls made.
    For small changes this is three sentences in the reply.
-6. **Gate: no code, scaffolding or installs until the owner approves.** Exception: a spike the owner agreed to, labelled throwaway and not built on.
+6. **Gate: a new feature, interface or install waits for the owner's approval.** A fix to a reproduced defect, with a failing test first, goes ahead
+   without one ("Avoid unnecessary phases and blockers", `DEVELOPMENT_GUIDELINES.md`). Exception: a spike the owner agreed to, labelled throwaway and not built on.
 
 ## 2. Architecture and modularity (Pocock: codebase-design, improve-codebase-architecture)
 
@@ -70,11 +71,11 @@ editing in place), **adapter**, **leverage** (what callers gain), **locality** (
 ## 3. Systematic implementation (Superpowers: writing-plans, executing-plans)
 
 1. **Map the files first**: which are created, changed, tested; one responsibility each.
-2. **Plan as tasks**, each ending in something that can be tested alone. Per task: failing test, see it fail, implement, see it pass, commit.
+2. **Plan as tasks**, each ending in something that can be tested alone. Per task: failing test, see it fail, implement, see it pass (commit only when the owner wants commits, section 10).
    Give exact names, signatures and values, not full code. A plan several times longer than its spec is too long.
 3. The plan states the goal, the architecture, the constraints copied word for word from the agreed design, and the five input classes most likely to break it, each with a test.
 4. Self-review the plan: every requirement has a task; no "TBD", "handle edge cases" or "add validation"; names agree across tasks.
-5. **Execute inline, in order.** Read the task before doing it, compare each expected result with the real output, commit per task, and note
+5. **Execute inline, in order.** Read the task before doing it, compare each expected result with the real output, commit per task when the owner wants commits, and note
    a short ledger line when a task is done.
 6. If the code is wrong, switch to section 8. If the plan is wrong, write down the ruling, then continue.
 7. Stop and ask only for: anything irreversible or destructive; anything security-sensitive; a side effect outside the working tree (push, publish, delete); or a plan so broken that every path is a guess.
@@ -84,14 +85,15 @@ editing in place), **adapter**, **leverage** (what callers gain), **locality** (
 
 - **No production code without a failing test first.** Code written first is deleted, not kept as reference.
 - RED: one minimal test, a clear name, real code. Run it and confirm it fails **for the expected reason** (not a typo or an import error).
-- GREEN: the simplest code that passes. Run the project's full test command and read the output.
+- GREEN: the simplest code that passes. Run the focused tests for what changed and read the output; the full suite runs once before
+  the work is called done (`DEVELOPMENT_GUIDELINES.md`, "Rules you stated").
 - REFACTOR only while green. For a bug, the first step is a test that reproduces it.
 - Rationalisations to reject: "it passes immediately" (then it tests nothing), "I tested by hand", "it is about the spirit", "keep it as reference".
 - Exceptions need the owner's permission: throwaway prototypes, generated code, configuration.
 - Test through the public interface at agreed seams (Pocock: tdd). One vertical slice at a time, not all the tests first.
   Expected values come from an independent source, never recomputed the way the code computes them.
-- In Mantis the test commands are `python tools/selftest.py`, `node tools/uitest/flows-check.js` and the other `tools/uitest` scripts.
-  A change to a rule gets a failing case in a Python test first (IMP-111 builds that suite).
+- In Mantis the test commands are `python -m unittest tests.<module>` (from `tools/`) for a focused run, `python tools/selftest.py`,
+  `node tools/uitest/flows-check.js` and the other `tools/uitest` scripts. A change to a rule gets a failing case in `tools/tests/` first.
 
 ## 5. Deep test quality assessment (Superpowers: writing good tests; Petr Kindlmann: coverage-analysis)
 
@@ -140,7 +142,7 @@ Superpowers and Kindlmann already give, and say so in the report.
    a fixture compared with a snapshot, a headless run, a replayed trace, a differential run against the old version, `git bisect run`. No repeatable check, no hypothesis: stop and ask.
 2. Read the whole error, reproduce, then **minimise** (remove one element at a time until each remaining one matters). Check recent changes with `git diff`.
 3. Find a working example and list every difference.
-4. Write three to five ranked, falsifiable hypotheses: "if X is the cause, changing Y makes it vanish". Show them to the owner.
+4. Write three to five ranked, falsifiable hypotheses: "if X is the cause, changing Y makes it vanish". Write them in the report; ask the owner only when choosing between them needs a decision.
 5. Test one variable at a time; instrument at boundaries with a tagged line (`[DEBUG-<id>]`), never "log everything and grep".
 6. Write the regression test at the right seam first; watch it fail; fix the cause (not the symptom); watch it pass; rerun the original check.
 7. Clean up: remove the debug tags and throwaway files; say the confirmed cause in the commit message.
@@ -180,4 +182,5 @@ standards pass and the spec pass as two separate, written passes. Mechanical rul
 - Superpowers' sibling prompt files and the test anti-pattern reference (not found upstream) were not read; Pocock's sub-documents were not read.
   Extend this file when one is needed.
 - Two sources were read and then withdrawn by the owner on 2026-11-12 as untrusted; nothing from them is kept here.
-- The test suite these methods assume is IMP-111 in the backlog. Until it exists, section 4 is followed with the self-test and the flow checks.
+- The Python suite exists (`tools/tests/`, also run by the self-test and the pre-commit hook). The coverage gate, ratchet and mutation checks in
+  sections 5 and 6 are not set up; until they are, those lines are method, not checks.

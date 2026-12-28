@@ -11,6 +11,9 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
   if (gs) {
     const base = gs.dataset.base || "";
     let idx = null, sel = 0, showAll = false;   // a capped list always has a way to the rest
+    let askModel = null;   // the model Ask runs (api/jobs ask_model, a GET): said before the paid call; "" when none is set
+    const loadModel = () => { if (askModel !== null) return; askModel = ""; fetch(base + "api/jobs", { cache: "no-store" }).then((r) => r.json()).then((j) => { askModel = (j && j.ask_model) || ""; const w = $(".gr-ask .gr-w", gr); if (w) w.textContent = paidLine(); }).catch(() => {}); };
+    const paidLine = () => `One paid call to a model, run by ${askModel || "the default model (none is set for Ask)"}. It sends your question and the best-matching passages from your sources (about 4,000 tokens). Click here or press Ctrl+Enter.`;
     const load = () => idx ? Promise.resolve(idx) : fetch(base + "search.json").then((r) => r.json()).then((d) => (idx = d)).catch(() => (idx = []));
     const norm = (s) => s.toLowerCase();
     const snip = (x, terms) => {
@@ -23,7 +26,8 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
     const pick = (i) => { const rows = $$(ROWS, gr); sel = Math.max(0, Math.min(rows.length - 1, i)); rows.forEach((l, n) => l.classList.toggle("on", n === sel)); if (rows[sel]) rows[sel].scrollIntoView({ block: "nearest" }); };
     function run() {
       const q = gs.value.trim(); sel = 0;
-      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis</p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">runs a model, a paid call: click here or press Ctrl+Enter</span></button>` : "";
+      if (q.length > 2) loadModel();
+      const ask = q.length > 2 ? `<p class="gr-h">Ask Mantis <span class="paid">Paid</span></p><button type="button" class="gr gr-ask" data-ask="${esc(q)}"><span class="gr-t">${esc(q.endsWith("?") ? q : q + "?")}</span><span class="gr-w">${esc(paidLine())}</span></button>` : "";
       if (q.length < 2) {   // before typing: the answers Mantis gave lately (MANTIS-IMP-081), each opening in place
         const answers = X.d ? briefLinks("", "answer") : "";
         gr.innerHTML = '<p class="gr-more">Type a name, a feature or a few words from a document. A longer phrase can go to Mantis as a question.</p>' +
@@ -52,7 +56,7 @@ Mantis.define("palette", ["core", "people-data", "jobs"], (m_core, m_peopleData,
         };
         const found = kinds.map((k) => `<p class="gr-h">${esc(k === "Person" ? "People" : k === "Idea" ? "Ideas" : k + "s")}</p>` + top.filter((r) => r.k === k).map(row).join("")).join("");
         gr.innerHTML = (found ? ask + found : `<p class="gr-more">Nothing found for "${esc(q)}".</p>` + ask) +
-          (hits.length > 12 && !showAll ? `<button type="button" class="gr gr-showall" data-showall><span class="gr-t">Show all ${hits.length} results</span><span class="gr-w">${hits.length - 12} more</span></button>` : "") +
+          (hits.length > 12 && !showAll ? `<button type="button" class="gr gr-showall" data-showall><span class="gr-t">Show all ${hits.length} results</span><span class="gr-w">12 shown</span></button>` : "") +
           `<p class="gr-more">Searches the people, features, documents and source summaries built into this site; Enter opens the highlighted result. Questions, tasks and meetings are searched in the app (Ctrl K there finds documents too). Only the Ask row runs a model, when you click it or press Ctrl+Enter.</p>`;
         pick(0);   // the first match, if any; with no match nothing is selected, so Enter does nothing
       });

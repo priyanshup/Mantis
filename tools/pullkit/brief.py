@@ -100,8 +100,22 @@ def status():
         phase = "applied"
     return {"phase": phase, "last": {"at": last.get("at", ""), "since": last.get("since", ""), "waiting": last.get("waiting", 0), "cards": len(last.get("cards", []))},
             "errors": errs, "fetched": {"at": max(s["jira"].get("last_fetch", ""), s["confluence"].get("last_fetch", "")), "jira": pend["jira"], "confluence": pend["confluence"]},
-            "unmapped": loose, "needs": needs, "sources": per_source(s, loose_keys, rec), "reconcile": rec, "protection": _protection(), "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress,
+            "unmapped": loose, "needs": needs, "sources": per_source(s, loose_keys, rec), "by_card": by_card(s), "reconcile": rec, "protection": _protection(), "inbox": {"to_read": inbox_files(), "deferred": deferred_files()}, "run_open": in_progress,
             "app": {"fetch": fe, "cards": len(app.get("cards", [])), "ready": sum(1 for c in app.get("cards", []) if c["can_apply"]), "applied": sum(1 for c in app.get("cards", []) if c["state"] == "applied")}}
+
+
+def by_card(s):
+    """The waiting changes grouped by the card that owns them, for Sources > Updates and each card's banner: [{"slug", "title", "jira", "confluence",
+    "keys"}], in card order. Tickets no card owns are not here (they are the unmapped list). Read only; [] when the cards cannot be read."""
+    try:
+        from pullkit.grouping import grouped
+        from pullkit.state import cards
+        cs = cards()
+        return [{"slug": k, "title": cs[k]["title"], "jira": len(v["jira"]), "confluence": len(v["confluence"]),
+                 "keys": [key for key, _ in v["jira"]][:6] + [str((row or {}).get("title") or pid) for pid, row in v["confluence"]][:6]}
+                for k, v in grouped(s, cs).items() if k in cs]
+    except (OSError, ValueError, KeyError):
+        return []
 
 
 def _reconcile():

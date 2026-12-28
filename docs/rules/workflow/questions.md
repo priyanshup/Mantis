@@ -16,7 +16,7 @@ For a question about the owner's work, projects, people, decisions or anything M
   sentence. In anything meant for other people, no internal IDs.
 - Search the web only when the owner asks, or when current outside information would clearly improve the
   answer, not just because Mantis has a gap. Link what comes from the web and say it did. Put no company
-  detail (names, projects, internal terms) into a search, and respect the paid-call and source-access rules.
+  detail (names, projects, internal terms) into a search, and respect the paid-call rule (`MANTIS_CORE.md`, "Approval").
   Only a chat session can do this: the Ask box and unattended jobs have no web access.
 - If Mantis has no evidence, say that; do not fill the gap with a guess.
 
@@ -36,8 +36,8 @@ answered from the saved answer with no AI. Passages are short excerpts (the part
 the answer ends with a line saying how many excerpts it rests on and that no full document was opened.
 Question words the pack does not contain are listed to the model as a search hint only; "enough" is judged from what the passages say. A
 cached answer recounts the line from the same pack. When the quick answer is not enough, or weak, it names what is missing and says Dig
-deeper has not been run; use Dig deeper (the steps below). In a long chat session, prefer `ask.py answer` to
-answering by hand: every step of a session re-reads the whole session.
+deeper has not been run; use Dig deeper (the steps below). In a long chat session `ask.py answer` costs less than
+answering by hand (every step of a session re-reads the whole session), but it is a model call of its own: use it when the owner asks for it.
 
 ## Answering a question (Dig deeper)
 
@@ -79,4 +79,4 @@ answering by hand: every step of a session re-reads the whole session.
 
 An answer is a reading of the knowledge, not new knowledge: it is never cited as a source, and
 nothing in a card, register or digest changes because of it. If answering reveals a gap or a
-conflict, raise it the usual way (`tools/entry.py`) and say so.
+conflict, show the proposed entry and add it (`tools/entry.py`) once the owner agrees.

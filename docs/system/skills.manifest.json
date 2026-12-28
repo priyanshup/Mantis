@@ -89,7 +89,7 @@
     "epic.md",
     "user-story.md"
    ],
-   "checksum": "7d02801d7a66803a0cc0e270d4c3d568d577e7cd5072f6f23384f8a6bbcb07f1",
+   "checksum": "f063b91efa6bff09c1c1ab9266b20bcc0f38e56b04aac51225682b7a7eef5cd7",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },
@@ -123,7 +123,7 @@
    "local_changes": "none",
    "trigger": "every page, epic, story, PRD, answer, summary, slide, deck, talk, leadership message, plan or meeting preparation, before the humanizer",
    "templates": [],
-   "checksum": "739fdbc63754e69342f02a8b48796e068c1ce005b3af40e6e50f437f33dc72bc",
+   "checksum": "db6350e2c4a2f3146e35bf4b33fa205876631f1402be6c15cedbc6bed8a35c27",
    "availability": "required",
    "notice": "none needed (original to Mantis)"
   },

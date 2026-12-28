@@ -23,7 +23,7 @@ class Base(unittest.TestCase):
             m = mock.patch.object(cards, name, target)
             m.start()
             self.addCleanup(m.stop)
-        m = mock.patch.object(cardreview, "_backup", lambda: None)
+        m = mock.patch.object(cardreview, "_backup", lambda *a: None)
         m.start()
         self.addCleanup(m.stop)
         os.environ.pop("MANTIS_UNATTENDED", None)

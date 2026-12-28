@@ -1,15 +1,22 @@
 """Pull filter rules (tools/pull.py set_filter): what a filter needs, how its id is made, and when a change resets what was learned.
 The Atlassian configuration is an in-memory dictionary; nothing is read from or written to the real settings and no call is made to Jira."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import unittest
+import tempfile, unittest
+from pathlib import Path
 from unittest import mock
 
 import pull
+from atlassian import atl_store
 
 
 class FilterCase(unittest.TestCase):
     def setUp(self):
         self.conf = {"filters": []}
+        d = tempfile.TemporaryDirectory()   # set_filter takes the settings lock (mirror/state.lock): a private one, never the real mirror's
+        self.addCleanup(d.cleanup)
+        p = mock.patch.object(atl_store, "MIRROR", Path(d.name))
+        p.start()
+        self.addCleanup(p.stop)
         for target, value in (("load_config", lambda: self.conf), ("save_config", lambda c: None)):
             p = mock.patch.object(pull.atl_client, target, value)
             p.start()

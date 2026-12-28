@@ -15,7 +15,7 @@ long run never floods the site. A connection that drops, resets or times out, wh
 answer is read, is retried the same way (GET only, so a retry changes nothing); when the retries run out it is an
 AtlassianError, which a pull records as an incomplete run, never a crash. `calls` counts the requests a run made.
 """
-import base64, http.client, json, os, ssl, sys, time, urllib.error, urllib.parse, urllib.request
+import base64, contextlib, http.client, json, os, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
 import datafile
@@ -26,6 +26,7 @@ ENV = ROOT / "mantis" / "config" / ".env"
 CONFIG = ROOT / "mantis" / "config" / "atlassian.json"
 MIN_GAP = 0.25          # seconds between calls
 RETRIES = 4
+MAX_WAIT = 120          # the longest a Retry-After is honoured, in seconds; past it the retries run out and the run is reported incomplete
 
 
 def load_env(path=ENV):
@@ -44,7 +45,42 @@ def load_config():
 
 
 def save_config(cfg):
+    """Replace the settings file. A writer that read the settings earlier and changes part of them holds config_lock() from that read to this save."""
     datafile.write(CONFIG, cfg, indent=2)
+
+
+CONFIG_LOCK_WAIT = 30
+
+
+@contextlib.contextmanager
+def config_lock(wait_seconds=CONFIG_LOCK_WAIT):
+    """Hold mantis/mirror/state.lock (tools/buildlock.py) while the settings are read, changed and saved: the lock every settings writer takes
+    (a pull's checkpoints, a mapping or skip, a filter edit, the cloud id), so none saves its copy over a change another made meanwhile.
+    Not re-entrant: a second handle in one process waits for the first, so never take it inside save_state or another holder.
+    Raises buildlock.LockTimeout when another step keeps it past the wait; nothing is written then."""
+    import buildlock
+    from atlassian import atl_store
+    lock = buildlock.Lock(atl_store.MIRROR / "state.lock")
+    lock.acquire(wait_seconds=wait_seconds)
+    try:
+        yield
+    finally:
+        lock.release()
+
+
+def _retry_after(value, default):
+    """Seconds to wait from a Retry-After header: a number of seconds or an HTTP date (RFC 9110). Anything else, or nothing, gives default.
+    Never negative, never past MAX_WAIT. A date used to raise ValueError, which crashed the run instead of retrying it."""
+    try:
+        wait = float(value)
+    except (TypeError, ValueError):
+        try:
+            from email.utils import parsedate_to_datetime
+            from datetime import datetime, timezone
+            wait = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError, IndexError, OverflowError):
+            wait = default
+    return max(0.0, min(float(wait), MAX_WAIT))
 
 
 class AtlassianError(RuntimeError):
@@ -76,7 +112,7 @@ class Client:
             except urllib.error.HTTPError as exc:
                 if exc.code == 429 or exc.code >= 500:
                     if attempt < RETRIES:
-                        time.sleep(float(exc.headers.get("Retry-After") or 2 ** (attempt + 1)))
+                        time.sleep(_retry_after(exc.headers.get("Retry-After"), 2 ** (attempt + 1)))
                         continue
                 body = exc.read()[:300].decode("utf-8", "replace")
                 raise AtlassianError(f"{exc.code} on {url.split('?')[0][-90:]}: {body}") from None
@@ -104,12 +140,18 @@ class Client:
         return self._open(self.url(path, params), accept="*/*")
 
     def use_gateway(self):
-        cfg = load_config()
-        cid = cfg.get("cloud_id")
+        cid = load_config().get("cloud_id")
         if not cid:
             cid = json.loads(self._open(self.site + "/_edge/tenant_info"))["cloudId"]
-            cfg["cloud_id"] = cid
-            save_config(cfg)
+            import buildlock
+            try:   # read again under the lock after the network call: a checkpoint or mapping saved meanwhile stays
+                with config_lock():
+                    cfg = load_config()
+                    if cfg.get("cloud_id") != cid:
+                        cfg["cloud_id"] = cid
+                        save_config(cfg)
+            except buildlock.LockTimeout:   # the id is only a cache: this run goes on through the gateway, and the next one looks it up again
+                pass
         self.base = f"https://api.atlassian.com/ex/{self.product}/{cid}{self.prefix}"
 
     def whoami(self):

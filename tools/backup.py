@@ -35,7 +35,9 @@ The rest of the copy (cards, digests, inbox) is read after that moment, on purpo
 rows, so a copy can hold a digest whose rows still wait (digested again once), never cleared rows without their digest. That relation rests on
 this order, not on a lock: a digest and its clearing are two commands.
 
-Restoring one file first saves the current one next to it as <name>.before-restore, so a restore can itself be undone. Restoring
+Restoring one file first saves the current one next to it as <name>.before-restore (an earlier one is renamed <name>.<time>.before-restore,
+not overwritten), so a restore can itself be undone; the file is written beside its place and then replaced, so a restore that stops leaves it
+whole. The mirror indexes, the inventory and skip-undo.json are refused on their own: they come back only with the waiting list. Restoring
 mantis/mirror/state.json restores the whole pull state from that copy instead (restore_pull_state), under the same locks: the waiting list, both
 indexes and the inventory, and each filter's checkpoint rolled back to the copy's (or removed, so that filter starts fresh), so the next fetch
 finds again everything that changed since the copy. The record of what skips cleared (mirror/skip-undo.json) comes back with the list it belongs
@@ -43,7 +45,10 @@ to; a copy made before it was kept has none, so the live record is set aside and
 The live skip list is kept, so the restored list and record are matched to it (_match_skip_list): a skip taken back after the copy gets its
 rows back on the restored list and loses its record; a skip made after the copy finds its rows waiting as they were then, with no record.
 A row under an item skipped then or now loses its "shown" mark (_reshow_skipped), so nothing clears it until a packet shows it again. A journal an interrupted pull left is set aside, and the restored list is saved with a newer
-_rev, so a pull still holding the old list is refused its save (atl_updates.StateConflict).
+_rev, so a pull still holding the old list is refused its save (atl_updates.StateConflict). The checkpoints, indexes and journals are put back
+before the list: a restore that stops partway (RestoreStopped names what it put back) leaves a mix that fetches and queues changes again, never
+one whose list is older than its checkpoints. A file that cannot be read when the zip is made is left out whole and named in the zip
+(BACKUP-SKIPPED.txt); Health reports it.
 Residual risk: the zips and the vault are on this laptop, the working folder is in OneDrive on the same account; nothing is kept off this one device and account.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
@@ -72,10 +77,17 @@ PULL_LOCKS = ["mirror/jira/index.lock", "mirror/confluence/index.lock", "mirror/
 PULL_STATE = ["config/atlassian.json", "mirror/state.json", "mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json",
               "mirror/skip-undo.json"]
 PULL_WAIT_S = 30   # for all the locks together; a pull writer holds one for seconds at most
+SKIPPED = "BACKUP-SKIPPED.txt"   # in a zip: the files that could not be read when it was made, one per line (absent when none)
+# Restored only with the whole pull state (restore_pull_state, through mirror/state.json): on its own each would disagree with the waiting list.
+SET_ONLY = {f"mantis/{rel}" for rel in PULL_STATE if rel.startswith("mirror/") and rel != "mirror/state.json"}
 
 
 class BackupBusy(ValueError):
     """A pull kept its locks past PULL_WAIT_S: no copy was made, the last good zip stays."""
+
+
+class RestoreStopped(ValueError):
+    """A pull-state restore could not replace a file (it says what it had put back). The order of the steps leaves a safe mix (restore_pull_state)."""
 
 
 class _PullLocks:
@@ -164,25 +176,35 @@ def copies():
 def write_zip(final):
     """Write a copy to `final` (a temporary file first, then a replace). Returns the number of files. Touches nothing else: no pruning.
     Two copies of one day can run at once (the site server's daily copy, the session start's, an in-app apply's): each writes a temporary file
-    of its own, and the last replace wins whole. A copy that fails removes its temporary file and leaves the zip that was there."""
+    of its own, and the last replace wins whole. A copy that fails removes its temporary file and leaves the zip that was there.
+    Each file is read whole (retried while another program holds it) before anything of it goes into the zip, so a file that cannot be read is
+    left out whole, never stored cut short. Files left out that way are named in SKIPPED inside the zip, and Health reports them (problem())."""
     final = Path(final)
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = final.with_name(f"{final.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     snap = pull_state_snapshot()   # first, before the walk (module docstring); BackupBusy leaves the last good zip
-    n = 0
+    n, skipped = 0, []
     try:
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
-            for name, (data, mtime) in snap.items():
+            def put(name, data, mtime):
                 z.writestr(zipfile.ZipInfo(name, max(time.localtime(mtime)[:6], (1980, 1, 1, 0, 0, 0))), data, compress_type=zipfile.ZIP_DEFLATED)
+            for name, (data, mtime) in snap.items():
+                put(name, data, mtime)
                 n += 1
             for p in files():
                 if p.relative_to(ROOT).as_posix() in snap or (p.is_relative_to(M) and p.relative_to(M).as_posix() in PULL_STATE):
                     continue   # the snapshot's copy, from its one moment
                 try:
-                    z.write(p, p.relative_to(ROOT).as_posix())
-                    n += 1
-                except OSError:   # a file held open by OneDrive for a moment: the next copy has it
+                    got = _read(p)   # z.write streams the file and, when a read fails partway, leaves a short entry whose CRC still checks
+                except OSError:      # held by another program past the retries: left out, and named
+                    skipped.append(p.relative_to(ROOT).as_posix())
                     continue
+                if got is None:      # removed during the walk
+                    continue
+                put(p.relative_to(ROOT).as_posix(), *got)
+                n += 1
+            if skipped:
+                z.writestr(SKIPPED, "\n".join(skipped) + "\n")
         _replace(tmp, final)
     finally:
         tmp.unlink(missing_ok=True)   # gone after the replace (the usual case); after a failure, this copy's own temporary file
@@ -278,6 +300,12 @@ def age_hours():
     return (datetime.now() - datetime.fromtimestamp(c[0][1].stat().st_mtime)).total_seconds() / 3600
 
 
+def skipped_in(path):
+    """The files a copy left out because they could not be read (SKIPPED); [] when none. Raises OSError or BadZipFile for a zip that cannot be opened."""
+    with zipfile.ZipFile(path) as z:
+        return z.read(SKIPPED).decode("utf-8").splitlines() if SKIPPED in z.namelist() else []
+
+
 def problem():
     """A sentence for the Health page, or an empty string when the newest copy is recent enough, every source has its vault copy and the
     vault's weekly deep check passed recently."""
@@ -287,6 +315,16 @@ def problem():
         out.append("There is no backup of your data yet. Run python tools/backup.py (the site server makes one daily while it is up).")
     elif h > STALE_HOURS:
         out.append(f"The newest backup of your data is {h / 24:.1f} days old. Run python tools/backup.py, or keep the site server running.")
+    if h is not None and copies():
+        newest = copies()[0][1]
+        try:
+            gone = skipped_in(newest)
+        except (OSError, zipfile.BadZipFile) as e:
+            gone = []
+            out.append(f"The newest backup, {newest.name}, cannot be opened ({e}). Run python tools/backup.py now.")
+        if gone:
+            out.append(f"The newest backup left out {len(gone)} file(s) another program held, for example {gone[0]}; "
+                       "the next copy tries again (python tools/backup.py now).")
     for msg in (vault_gap(), vault_check()):
         if msg:
             out.append(msg)
@@ -302,16 +340,34 @@ def _copy_for(day):
     return c[0]
 
 
+def _keep_earlier(target):
+    """Before a new <name>.before-restore is made, move an existing one to <name>.<time>.before-restore, so a second restore cannot overwrite the
+    only copy of what the file held before the first."""
+    bk = target.with_name(target.name + ".before-restore")
+    if bk.exists():
+        stamp = datetime.fromtimestamp(bk.stat().st_mtime).strftime("%Y%m%d-%H%M%S")
+        for i in range(1000):
+            old = target.with_name(f"{target.name}.{stamp}{f'-{i}' if i else ''}.before-restore")
+            if not old.exists():
+                _replace(bk, old)
+                break
+    return bk
+
+
 def _put(target, data):
-    """Replace target with data, keeping the current file as <name>.before-restore. data None: set the current file aside only."""
+    """Replace target with data, keeping the current file as <name>.before-restore (an earlier one stays: _keep_earlier). data None: set the
+    current file aside only."""
     if target.exists():
-        _replace(target, target.with_name(target.name + ".before-restore")) if data is None else \
-            target.with_name(target.name + ".before-restore").write_bytes(target.read_bytes())
+        bk = _keep_earlier(target)
+        _replace(target, bk) if data is None else bk.write_bytes(target.read_bytes())
     if data is not None:
         target.parent.mkdir(parents=True, exist_ok=True)
         tmp = target.with_name(target.name + ".restore.tmp")
-        tmp.write_bytes(data)
-        _replace(tmp, target)
+        try:
+            tmp.write_bytes(data)
+            _replace(tmp, target)
+        finally:
+            tmp.unlink(missing_ok=True)   # gone after the replace; after a failure, the target is as it was
 
 
 def restore_pull_state(day=None):
@@ -333,31 +389,43 @@ def restore_pull_state(day=None):
         st = json.loads(got["mirror/state.json"].decode("utf-8"))
         st["_rev"] = max(int(st.get("_rev") or 0), live_rev) + 1   # a pull holding the old list is refused its save
         undone = _match_skip_list(st, got, datafile.read(M / "config" / "atlassian.json", {}) if (M / "config" / "atlassian.json").exists() else {})
-        _put(live, json.dumps(st, indent=1, ensure_ascii=False).encode("utf-8"))
-        done.append("mirror/state.json")
-        for rel in ("mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json", "mirror/skip-undo.json"):
+        # Order: what makes the next fetch look further back goes first (checkpoints, indexes, journals), the waiting list after them. A restore
+        # that stops partway then leaves older checkpoints and indexes beside a newer list, which only fetches and queues changes again; the
+        # other way round, a restored list beside the live checkpoints and index, would lose every change made since the copy.
+        try:
+            cfg_path = M / "config" / "atlassian.json"
+            if cfg_path.exists():
+                cur = datafile.read(cfg_path, {})
+                old = {f.get("id"): f for f in json.loads(got["config/atlassian.json"].decode("utf-8")).get("filters", [])} if "config/atlassian.json" in got else {}
+                for f in cur.get("filters", []):
+                    o = old.get(f.get("id"))
+                    for field in ("last_run", "last_counts"):
+                        if o and o.get("value") == f.get("value") and field in o:
+                            f[field] = o[field]
+                        else:
+                            f.pop(field, None)   # no checkpoint from the copy for this filter as it is now: it starts fresh
+                _keep_earlier(cfg_path).write_bytes(cfg_path.read_bytes())
+                datafile.write(cfg_path, cur, indent=2)
+                done.append("config/atlassian.json (filter checkpoints)")
+            for rel in ("mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json"):
+                if rel in got or (M / rel).exists():
+                    _put(M / rel, got.get(rel))   # absent from the copy: set aside (an index the next fetch rebuilds)
+                    done.append(rel if rel in got else f"{rel} (set aside)")
+            for kind in ("jira", "confluence"):
+                j = M / "mirror" / "journal" / f"{kind}.json"
+                if j.exists():   # an interrupted pull's newer writes: applied over the restored index they would hide changes the list lacks
+                    _put(j, None)
+                    done.append(f"mirror/journal/{kind}.json (set aside)")
+            _put(live, json.dumps(st, indent=1, ensure_ascii=False).encode("utf-8"))
+            done.append("mirror/state.json")
+            rel = "mirror/skip-undo.json"
             if rel in got or (M / rel).exists():
-                _put(M / rel, got.get(rel))   # absent from the copy: set aside (an index the next fetch rebuilds; a skip record that does not match this list)
+                _put(M / rel, got.get(rel))   # absent from the copy: set aside (a skip record that does not match this list)
                 done.append(rel if rel in got else f"{rel} (set aside)")
-        for kind in ("jira", "confluence"):
-            j = M / "mirror" / "journal" / f"{kind}.json"
-            if j.exists():   # an interrupted pull's newer writes: applied over the restored index they would hide changes the list lacks
-                _put(j, None)
-                done.append(f"mirror/journal/{kind}.json (set aside)")
-        cfg_path = M / "config" / "atlassian.json"
-        if cfg_path.exists():
-            cur = datafile.read(cfg_path, {})
-            old = {f.get("id"): f for f in json.loads(got["config/atlassian.json"].decode("utf-8")).get("filters", [])} if "config/atlassian.json" in got else {}
-            for f in cur.get("filters", []):
-                o = old.get(f.get("id"))
-                for field in ("last_run", "last_counts"):
-                    if o and o.get("value") == f.get("value") and field in o:
-                        f[field] = o[field]
-                    else:
-                        f.pop(field, None)   # no checkpoint from the copy for this filter as it is now: it starts fresh
-            cfg_path.with_name(cfg_path.name + ".before-restore").write_bytes(cfg_path.read_bytes())
-            datafile.write(cfg_path, cur, indent=2)
-            done.append("config/atlassian.json (filter checkpoints)")
+        except OSError as e:
+            raise RestoreStopped(f"The restore from the {when} copy stopped ({type(e).__name__}: {e}). Put back so far: {', '.join(done) or 'nothing'}; "
+                                 "each file it replaced is kept as <name>.before-restore. What was put back only makes the next fetch look further back "
+                                 "(changes since the copy are fetched and queued again); run the restore again to finish it.") from e
     if undone:
         done.append(f"skips taken back since the copy ({', '.join(undone)}): the rows they cleared put back on the restored list")
     return when, done
@@ -426,11 +494,16 @@ def restore(rel, day=None):
             raise ValueError(f"{rel} matches {len(hits)} files in the {when} copy; give more of the path: " + ", ".join(hits[:4]))
         if hits[0] == "mantis/mirror/state.json":
             return hits[0], restore_pull_state(when)[0]
-        target = ROOT / hits[0]
-        if target.exists():
-            target.with_name(target.name + ".before-restore").write_bytes(target.read_bytes())
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(z.read(hits[0]))
+        if hits[0] in SET_ONLY:
+            raise ValueError(f"{hits[0]} belongs to the pull state and comes back only with its waiting list: "
+                             "python tools/backup.py restore mantis/mirror/state.json" + (f" --date {day}" if day else ""))
+        data = z.read(hits[0])
+    target = ROOT / hits[0]
+    if hits[0] == "mantis/config/atlassian.json":   # the filters' checkpoints in it are written under the pull locks (record_runs)
+        with _PullLocks():
+            _put(target, data)
+    else:
+        _put(target, data)   # written beside it and then replaced: a restore that stops leaves the file whole
     return hits[0], when
 
 
@@ -462,7 +535,7 @@ def main(argv):
                       "The next fetch finds again everything that changed since that copy; a change digested since then can come back once.")
                 return 0
             hit, when = restore(argv[1], day)
-        except ValueError as e:   # BackupBusy included
+        except (ValueError, OSError) as e:   # BackupBusy and RestoreStopped included; an OSError leaves each replaced file whole
             print(e)
             return 1
         print(f"Restored {hit} from the {when} copy. The file it replaced is kept as {Path(hit).name}.before-restore.")
