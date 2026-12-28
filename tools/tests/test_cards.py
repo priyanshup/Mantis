@@ -7,8 +7,8 @@ import tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import cards
-import frontmatter
+from knowledge import cards
+from knowledge import frontmatter
 
 DOC = "MANTIS" + "-DOC-"   # built from parts so the test text holds no real-looking knowledge id
 MARK = cards.MARK

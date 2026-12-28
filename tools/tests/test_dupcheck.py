@@ -8,8 +8,8 @@ from unittest import mock
 
 import dupcheck
 import entry
-import knowledge_log
-import tasks_store as T
+from knowledge import knowledge_log
+from daily import tasks_store as T
 
 
 def snapshot(folder):

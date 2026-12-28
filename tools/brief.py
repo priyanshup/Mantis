@@ -82,7 +82,7 @@ def card_lines(slugs):
 
 
 def open_items(slugs, person=None):
-    from extra import housekeeping   # Mantis's own upkeep is not meeting work (the same marker the agendas use)
+    from daily.extra import housekeeping   # Mantis's own upkeep is not meeting work (the same marker the agendas use)
     items = _json(K / "map" / "open-items.json", [])
     out = []
     for o in items:
@@ -94,7 +94,7 @@ def open_items(slugs, person=None):
 
 
 def gather(who):
-    import people, followups, steps, schedule, tasks_store
+    import people, followups, steps, schedule; from daily import tasks_store
     today = date.today()
     ps = people.load()
     person = people.find(who, ps)
@@ -169,7 +169,7 @@ def gather(who):
         for f in done_recent:
             print(f"  Closed since last brief: {f['topic']}")
     # Questions this person can answer (MANTIS-IMP-046), whatever card they sit on (in a 1-1)
-    from extra import housekeeping
+    from daily.extra import housekeeping
     asked = [o for o in _json(K / "map" / "open-items.json", []) if (o.get("ask") or {}).get("name") in names and not housekeeping(o)]
     for o in sorted(asked, key=lambda o: o["ask"]["how"] != "named"):
         if not any(keep(c) for c in o["features"] or [""]):
@@ -247,7 +247,7 @@ def latest_takeaways(meeting):
 
 
 def save_takeaways(path):
-    import tasks_store, followups, people, schedule
+    import followups, people, schedule; from daily import tasks_store
     t = json.loads(Path(path).read_text(encoding="utf-8"))
     m = schedule.find_meeting(str(t.get("meeting", "")))
     if not m:
@@ -284,7 +284,7 @@ def save_takeaways(path):
 
 def print_takeaways(meeting):
     """Last meeting's takeaways with their status now, for the next brief."""
-    import tasks_store, followups
+    import followups; from daily import tasks_store
     t = latest_takeaways(meeting)
     if not t:
         print("LAST TAKEAWAYS: none saved yet.")

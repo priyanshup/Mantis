@@ -1,9 +1,9 @@
-# WORKFLOW RULES
+# Rules and terms
 
 What Mantis may and may not do, and what its terms mean: IDs, digests, confidence, evidence,
 priority, assumptions, gaps, conflicts, decisions and edits. The step-by-step procedures live in
 `docs/rules/workflow/` (ingest, answers, edits, the owner's day), indexed by
-`docs/rules/WORKFLOW.md`; they point here with "rules: <section>". On what is allowed, this file
+`docs/rules/workflow/README.md`; they point here with "rules: <section>". On what is allowed, this file
 wins. On how to do it, the procedure files win. Where this file and convenience disagree, this
 file wins (Non-Negotiable Principle in `docs/rules/PROJECT_VISION.md`).
 
@@ -232,7 +232,7 @@ after each individual digest**.
 
 Outside of these four triggers, keep processing straight through the batch. An unattended
 background job never stops to ask: it leaves such an item, lists it under "NEEDS YOU", and ends
-(`docs/rules/WORKFLOW.md`, "Buttons on the site").
+(`docs/rules/workflow/README.md`, "Buttons on the site").
 
 **Batch size:** process up to 10 documents by default, then pause for the user's review of the
 consolidated report (below) before continuing to the next batch. This is a checkpoint, not a full

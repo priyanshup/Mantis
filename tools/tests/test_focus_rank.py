@@ -302,7 +302,7 @@ class SiteRoute(Fixture):
 
 class FeedGuard(unittest.TestCase):
     def test_if_the_ranking_cannot_be_read_the_rest_of_the_feed_still_loads(self):
-        import extra
+        from daily import extra
         from unittest import mock
         with mock.patch.object(focus_rank, "payload", side_effect=OSError("disk gone")):
             out = extra._focus_rank()

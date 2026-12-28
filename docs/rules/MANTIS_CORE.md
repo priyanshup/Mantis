@@ -45,7 +45,7 @@ and any blocker, never inside text to be sent (OUTPUTS_GUIDE.md, "Quality bar an
 "Pull" (only the owner starts one), "I'm meeting X", "follow up with X on Y", time away, a question
 about the product or the work, "note this as a win", "X said ...", "ramp me up on X", "remember this" or "make this a rule" (an explicit request only; nothing is filed
 without the owner's approval of the exact change), pasted notes, answers from the
-Questions page: each has one file in `docs/rules/workflow/`, named in `docs/rules/WORKFLOW.md`. Read
+Questions page: each has one file in `docs/rules/workflow/`, named in `docs/rules/workflow/README.md`. Read
 the index, then that file.
 
 ## Questions about the owner's work
@@ -65,7 +65,7 @@ becomes one when copied to `01_sources/`. One-off Jira and Confluence reads: `py
 
 ## Structure, context and evidence
 Folders: each has one purpose, stated in `docs/system/FOLDERS.json` (the source for
-`docs/system/FOLDER_GUIDE.md` and the README tree; change the source, then run
+`docs/system/generated/FOLDER_GUIDE.md` and the README tree; change the source, then run
 `python tools/folderguide.py`). Look there before creating a file, folder or output type. The root
 README is the human entry point. Numbered `mantis/` folders are a sequence (inbox, sources,
 digests, archive); do not renumber or move existing paths. Split a folder only for a real
@@ -93,7 +93,7 @@ links to archived, superseded and conflicting material.
 Reviews and growth: open reviews are in `docs/project/reviews/open/`, finished ones in `done/`;
 age alone does not make one done. Never delete an original because a digest exists. Propose a
 retention rule to the owner; do not invent or run one. Prefer the existing graph, indexes and
-tools. Detail: `workflow/questions.md`, `docs/system/FOLDER_GUIDE.md`.
+tools. Detail: `workflow/questions.md`, `docs/system/generated/FOLDER_GUIDE.md`.
 Enforced by code: folder purposes and README/HTML drift (`selftest`); leak patterns before a commit
 (`leakcheck --staged` in the pre-commit hook, which `--no-verify` or a clone without the hook skips); a
 final register state needs `--owner-approved` and an unattended job cannot set one (`entry.py`); a new
@@ -129,4 +129,4 @@ keeping it there. Never copy such a preference into the repository or into a syn
 
 ## Other rules
 Pages, epics, stories: `docs/rules/OUTPUTS_GUIDE.md`. Screens: `DESIGN.md`. Site and tools:
-`DEVELOPMENT_GUIDELINES.md`, `ENGINEERING_PLAYBOOK.md`. Where code lives: `docs/system/CODEMAP.md`.
+`DEVELOPMENT_GUIDELINES.md`, `ENGINEERING_PLAYBOOK.md`. Where code lives: `docs/system/generated/CODEMAP.md`.

@@ -19,8 +19,8 @@ GROUPS = [
     ("Look up", ["ask", "search", "peek", "graph", "readiness", "decisions"]),
     ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "folderguide", "readme_html", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report", "algomeasure"]),
     ("Jira and Confluence (read-only)", ["atl", "tasksplit", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
-    ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "site_chrome", "pagecheck", "sitecache", "csskit", "site_app", "site_v3", "cards", "changes", "index_gen", "kgraph", "tasks_store", "edit_common", "frontmatter",
-                                        "buildlock", "textcache", "extra", "local_config", "onecall", "cardpass_check"]),
+    ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "pagecheck", "sitecache", "site_v3", "changes", "index_gen",
+                                        "buildlock", "textcache", "local_config", "onecall"]),
 ]
 PACKAGES = {"pypdf": "pypdf", "PIL": "pillow", "markdown": "markdown", "openpyxl": "openpyxl", "markdownify": "markdownify", "docx": "python-docx", "pptx": "python-pptx"}
 HEAD = """# tools
@@ -82,6 +82,10 @@ def render():
              "| `pullkit/` | The pull split by job: state, grouping, commands, brief, filters; `pull.py` keeps the command line |",
              "| `atlassian/` | Jira and Confluence: the client, the stores, the mirror and its updates, the rules for what a pull keeps; `atl.py` keeps the command line |",
              "| `webserver/` | The site server split by job: config, watching, inbox, focus, the request handler |",
+             "| `knowledge/` | Knowledge libraries: cards, front matter, the entity graph, question links, query terms, the knowledge history, card-edit checks |",
+             "| `daily/` | The owner's data files, the task store, live Today data and the daily-brief rule |",
+             "| `sitebuild/` | The app and page shells, the shared chrome, the CSS walker, diagram drawing, the editable part of outputs |",
+             "| `checks/` | The health history and what protects the owner's data, for Today and System health |",
              "| `site_assets/` | The site's CSS, JavaScript, logo and vendored libraries |",
              "| `githooks/pre-commit` | Runs `leakcheck.py` and `selftest.py --quick` before every commit (`git config core.hooksPath tools/githooks`) |",
              "| `classify_config.json` | Cut-offs for `classify.py` |"]

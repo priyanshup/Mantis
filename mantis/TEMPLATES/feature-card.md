@@ -15,7 +15,7 @@ updated: YYYY-MM-DD
 ---
 
 <!-- Feature card: the one file to read first about a feature. A knowledge record, not an
-output: every line cites a document. Write only the curated part; tools/cards.py appends the
+output: every line cites a document. Write only the curated part; tools/knowledge/cards.py appends the
 generated part (sources with one-liners, open questions, people and systems) on every
 rebuild and marks sources the curated part does not cover yet. Keep it to facts; opinions and
 proposals go in outputs, except where a line below is labelled Opinion or Proposed.
@@ -49,7 +49,7 @@ name who) or *Unknown* (nobody knows yet). A request is not evidence of a proble
 ## Open points for grooming
 <!-- Design and scoping points a meeting or document left open (duplicate handling, concurrency, payload fields, MVP limits): the team settles them in grooming or
 solutioning. One bullet each, cited. When settled, strike it through and say how and when: ~~Point: answer (grooming, date, source)~~. The Overview counts what is still open.
-These are not gaps: a gap is for what the owner or a named person can settle by saying so (docs/rules/WORKFLOW_RULES.md, "What does not become a gap"). -->
+These are not gaps: a gap is for what the owner or a named person can settle by saying so (docs/rules/RULES_AND_TERMS.md, "What does not become a gap"). -->
 - <the point> (source)
 
 ## Business rules agreed so far

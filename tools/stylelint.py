@@ -27,7 +27,7 @@ SETPROP = re.compile(r"""setProperty\(\s*["'](--[\w-]+)|style\.(--[\w-]+)|["'](-
 def _files():
     css = [p for p in (T / "site_assets").rglob("*.css")]
     js = [p for p in (T / "site_assets").rglob("*.js") if "vendor" not in p.parts]
-    py = [p for p in T.glob("site_*.py")] + [T / "build_site.py"]
+    py = [p for p in T.glob("site_*.py")] + [p for p in (T / "sitebuild").glob("site_*.py")] + [T / "build_site.py"]
     return sorted(css), sorted(js), sorted(py)
 
 
@@ -78,7 +78,7 @@ def scan():
 def repeated():
     """{stylesheet: n}: a selector written twice that sets the same property again. The second one silently wins, which is how `.sw` ended up
     with two designs painted over each other. New work edits the first rule instead of adding a second."""
-    import csskit
+    from sitebuild import csskit
     out = {}
     for p in sorted((T / "site_assets").rglob("*.css")):
         seen, n = {}, 0

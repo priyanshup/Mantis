@@ -1,6 +1,6 @@
 # Owner answers and decisions
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: Answers from the Questions page, and decisions the owner settles.
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: Answers from the Questions page, and decisions the owner settles.
 
 ## Owner answers from the site
 

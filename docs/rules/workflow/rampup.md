@@ -1,6 +1,6 @@
 # Ramp-up: learning an unfamiliar tool, system or dataset
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file when the
+Part of the workflow (index and the rules for every task: `README.md`). Use this file when the
 owner says they are starting with a tool, system or dataset they do not know yet ("I need to get up
 to speed on X", "ramp me up on X"). The aim is a first useful result quickly, not complete knowledge.
 

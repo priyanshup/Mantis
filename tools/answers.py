@@ -15,7 +15,7 @@ For each answer it prints what needs care, so nothing slips through:
   DECISION  sentences that read as a settled choice ("we will use", "it was decided") -> a
             decision entry, if the choice is new.
   UNDECIDED "Answers it" whose text says it is not decided -> record it as "Not decided yet".
-It only reads; docs/rules/WORKFLOW.md ("Owner answers from the site") says what to record.
+It only reads; docs/rules/workflow/README.md ("Owner answers from the site") says what to record.
 """
 import re, sys
 from pathlib import Path

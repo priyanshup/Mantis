@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
-import knowledge_log
+from knowledge import knowledge_log
 import pulldraft
 from atlassian import atl_store, atl_updates
 from pullkit import apply, appview
@@ -47,7 +47,7 @@ class Base(unittest.TestCase):
         p = {"id": "abc123", "created": datetime.now().isoformat(timespec="seconds"), "expires": (datetime.now() + timedelta(hours=24)).isoformat(timespec="seconds"),
              "day": DAY, "cards": {"widgets": plan}, "applied": {}, **over}
         p["seal"] = apply._seal(p)
-        apply._write(self.M / "tasks" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
+        apply._write(self.M / "state" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
         return p
 
     def dig(self):
@@ -62,7 +62,7 @@ class Preview(Base):
         before = tree(self.M)
         p = self.proposal()
         after = tree(self.M)
-        self.assertEqual({k for k in after if before.get(k) != after[k]}, {"tasks/pull-proposal.json"})
+        self.assertEqual({k for k in after if before.get(k) != after[k]}, {"state/pull-proposal.json"})
         c = p["cards"]["widgets"]
         self.assertEqual([w["kind"] for w in c["writes"]], ["packet_copy", "digest", "card_note"])
         self.assertEqual(c["ids"], IDS)
@@ -121,7 +121,7 @@ class Apply(Base):
             apply.apply_proposal("abc123", ["widgets"])
         p = self.proposal()
         p["cards"]["widgets"]["writes"][1]["after_b64"] = base64.b64encode(b"tampered").decode()   # the bytes changed, the seal did not
-        apply._write(self.M / "tasks" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
+        apply._write(self.M / "state" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
         with self.assertRaisesRegex(ValueError, "seal"):
             apply.apply_proposal("abc123", ["widgets"])
         self.assertEqual(self.marked, [])
@@ -141,7 +141,7 @@ class Apply(Base):
             res = apply.apply_proposal("abc123", ["widgets"])
         self.assertEqual(res["widgets"]["state"], "failed")
         self.assertIn("put back", res["widgets"]["detail"])
-        self.assertEqual({k for k, v in tree(self.M).items() if k not in ("tasks/pull-proposal.json",) and not k.startswith("tasks/pull-undo") and before.get(k) != v}, set())
+        self.assertEqual({k for k, v in tree(self.M).items() if k not in ("state/pull-proposal.json",) and not k.startswith("state/pull-undo") and before.get(k) != v}, set())
         self.assertFalse((self.M / "01_sources" / DOC / f"{DAY}.md").exists())
         self.assertEqual(self.marked, [])
 
@@ -161,7 +161,7 @@ class Apply(Base):
         apply.apply_proposal("abc123", ["widgets"])
         snap = tree(self.M)
         self.assertEqual(apply.apply_proposal("abc123", ["widgets", "widgets"])["widgets"]["state"], "already_applied")
-        self.assertEqual({k for k, v in tree(self.M).items() if k != "tasks/pull-proposal.json" and snap.get(k) != v}, set())
+        self.assertEqual({k for k, v in tree(self.M).items() if k != "state/pull-proposal.json" and snap.get(k) != v}, set())
         self.assertEqual(self.marked, [IDS])
         self.assertEqual(self.expects, [{k: atl_updates.row_sig(r) for src in ("jira", "confluence") for k, r in self.state["pending"][src].items()}])   # as checked
         apply._APPLY.acquire()
@@ -218,7 +218,7 @@ class AChangeDuringTheApply(Base):
         p = self.proposal()
         p["applied"]["widgets"] = {"state": "written_not_marked", "marks": {"rows": {}, "base": {}, "cleared": []}}
         p["seal"] = apply._seal(p)
-        apply._write(self.M / "tasks" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
+        apply._write(self.M / "state" / "pull-proposal.json", json.dumps(p).encode("utf-8"))
         self.fetch_merges("AB-10")
         r = apply.apply_proposal("abc123", ["widgets"])["widgets"]
         self.assertEqual(r["state"], "written_not_marked")

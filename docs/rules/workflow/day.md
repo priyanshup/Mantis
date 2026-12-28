@@ -1,6 +1,6 @@
 # The owner's day
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: Tasks, the daily brief, follow-ups, meeting briefs, time away and handovers.
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: Tasks, the daily brief, follow-ups, meeting briefs, time away and handovers.
 
 ## Daily brief and the owner's tasks
 

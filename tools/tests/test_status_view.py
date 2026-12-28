@@ -10,9 +10,9 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pullkit import brief   # noqa: E402
-import protect_status       # noqa: E402
+from checks import protect_status       # noqa: E402
 import reconcile_weekly     # noqa: E402
-import site_app             # noqa: E402
+from sitebuild import site_app             # noqa: E402
 
 
 def state(jira_keys=(), conf_keys=(), jira_status=None, conf_status=None, jira_err=None):

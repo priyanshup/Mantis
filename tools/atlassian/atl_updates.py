@@ -172,7 +172,7 @@ def projects_of(jql, conf):
 # ------------------------------------------------------------------ roadmap relevance (from the cards)
 def roadmap_terms():
     """{card slug: [phrases]} from each roadmap card's match_topics and title."""
-    import frontmatter
+    from knowledge import frontmatter
     out = {}
     for p in FEATURES.glob("*.md"):
         if p.name == "README.md":
@@ -408,7 +408,7 @@ def shared_features(conf):
 
 def story_owners(folders=None):
     """{Jira key: card slug} for each Mantis epic or story whose front matter has both `jira:` and `feature:`: the story names its own card (IMP-101)."""
-    import frontmatter
+    from knowledge import frontmatter
     out = {}
     for d in folders if folders is not None else [ROOT / "mantis" / "outputs" / "epics", ROOT / "mantis" / "outputs" / "user-stories"]:
         for p in sorted(Path(d).glob("*.md")) if Path(d).exists() else []:

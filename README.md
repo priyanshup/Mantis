@@ -100,6 +100,8 @@ Mantis/
 │   ├── 01_sources/     private                 originals, never overwritten
 │   ├── 02_digests/     private                 one cited summary per document
 │   ├── 03_archive/     private                 old versions, kept as a record
+│   ├── state/          private                 engine state, not yours to edit
+│   ├── transcripts/    private                 meeting transcripts
 │   ├── knowledge/      private                 cards, questions, decisions, people
 │   │   ├── features/   private                 feature cards
 │   │   ├── topics/     private                 topic cards
@@ -117,6 +119,7 @@ Mantis/
 ├── docs/               partly committed        rules and guides
 │   ├── rules/          committed               what Mantis must do
 │   ├── system/         partly committed        how it is built, setup
+│   │   └── generated/  committed               generated maps
 │   └── project/        private                 plans and history
 │       └── reviews/    private                 open and done reviews
 │           ├── open/   private                 undecided: look here
@@ -132,7 +135,7 @@ Mantis/
 - **Find open reviews** in `docs/project/reviews/open/`. Each has a `STATUS.md`; decided ones are in `done/`. The folder is private.
 - **Private** means git-ignored: it never goes into the repository, but it still sits in your folder, so a synced folder (OneDrive, for example) syncs it too. Everything under `mantis/` except `README.md` and `TEMPLATES/` is private, and so is `docs/project/`.
 - **Outside the folder:** the built website and your daily backup zips live in `%LOCALAPPDATA%\Mantis\`.
-- Every folder, who writes it and whether it is safe to delete: [`docs/system/FOLDER_GUIDE.md`](docs/system/FOLDER_GUIDE.md). It is generated from one small file, `docs/system/FOLDERS.json`, and a check fails if a folder has no stated purpose.
+- Every folder, who writes it and whether it is safe to delete: [`docs/system/generated/FOLDER_GUIDE.md`](docs/system/generated/FOLDER_GUIDE.md). It is generated from one small file, `docs/system/FOLDERS.json`, and a check fails if a folder has no stated purpose.
 
 ## What you can do with it
 

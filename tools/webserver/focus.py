@@ -1,6 +1,6 @@
 """The owner's follow, archive and roadmap choices from the Features page (knowledge/focus.json)."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import datafile
+from daily import datafile
 import threading
 from webserver.config import FOCUS, OUTPUTS, ROOT
 from webserver.watching import rebuild

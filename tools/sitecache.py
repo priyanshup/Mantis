@@ -22,7 +22,7 @@ DIR = (Path(os.environ["LOCALAPPDATA"]) / "Mantis") if os.environ.get("LOCALAPPD
 FILE = DIR / "buildstate.json"
 
 # Folders under mantis/ the site never reads (sources, archive, background jobs, the inbox, templates, test data).
-SKIP_UNDER_MANTIS = {"00_inbox", "01_sources", "03_archive", "jobs", "eval", "TEMPLATES"}
+SKIP_UNDER_MANTIS = {"00_inbox", "01_sources", "03_archive", "transcripts", "jobs", "eval", "TEMPLATES"}
 # Files that change on every build, so counting them would make every build look different.
 SKIP_FILES = {"timings.json", "health.json", "health.md", "thinking.json", "CODEMAP.md", "freshness.json"}
 
@@ -61,7 +61,7 @@ def inputs():
         st = routine.stat()
         yield str(routine), st.st_size, st.st_mtime_ns
     yield from _walk(ROOT / "docs")
-    for p in sorted([*TOOLS.glob("*.py"), *(TOOLS / "pagebuild").glob("*.py")]):   # the Python that draws the pages
+    for p in sorted([*TOOLS.glob("*.py"), *(TOOLS / "pagebuild").glob("*.py"), *[p for k in ("knowledge", "daily", "sitebuild", "checks") for p in (TOOLS / k).glob("*.py")]]):   # the Python that draws the pages
         st = p.stat()
         yield str(p), st.st_size, st.st_mtime_ns
     yield from _walk(TOOLS / "site_config")

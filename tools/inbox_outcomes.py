@@ -16,7 +16,7 @@ meeting note taken in through the lighter flow leaves, so it is not known whethe
 A dismissed, reference or snoozed file comes back as pending only if its content changes; the same content under another name stays put.
 Nothing here deletes, moves or digests a file: it only decides what the inbox list, the counts and the next pull show. Never auto-digests.
 Viewing writes nothing: `list`, payload() and the counts only read. What the scan notices (a new file, a vanished one, a snooze that ended) is saved
-with the next explicit decision or undo, and each decision or undo is also recorded in the knowledge history (tools/knowledge_log.py).
+with the next explicit decision or undo, and each decision or undo is also recorded in the knowledge history (tools/knowledge/knowledge_log.py).
 The rules and the decisions live in this instance's mantis/config/inbox.json, never in the engine. Ignore rules keep files out of the inbox for good
 (a pattern on the file name such as `mantis-design-*`; folder rules are refused because subfolders are never read).
 """
@@ -34,14 +34,14 @@ ROOT = Path(__file__).resolve().parent.parent
 INBOX = ROOT / "mantis" / "00_inbox"
 CONFIG = ROOT / "mantis" / "config" / "inbox.json"
 STATES = ("pending", "digest", "reference", "dismissed", "snoozed", "digested", "unknown", "gone")   # gone: an earlier name of unknown, read only
-# Where ingest keeps the original of a digested file (workflow/ingest.md steps 3-4, meeting transcripts in 03_archive/transcripts): the only evidence
+# Where ingest keeps the original of a digested file (workflow/ingest.md steps 3-4, meeting transcripts in transcripts/): the only evidence
 # this module trusts that a vanished inbox file was digested. Its name is not evidence (ingest renames it); its content hash is.
-KEPT_COPIES = (ROOT / "mantis" / "01_sources", ROOT / "mantis" / "03_archive")
+KEPT_COPIES = (ROOT / "mantis" / "01_sources", ROOT / "mantis" / "03_archive", ROOT / "mantis" / "transcripts")
 UNKNOWN_REASON = "left the inbox; no kept copy named by a digest shows that a pull read it"
 UNCITED_REASON = "left the inbox; a copy is kept at {path}, but no digest names it, so it is not known whether a pull read it"
 DIGESTED_REASON = "left the inbox; a copy is kept at {path} and a digest names it as its source"
 LEFT = ("unknown", "gone")   # left the inbox without evidence of a pull
-_SRC_PATH = re.compile(r"(?:01_sources|03_archive)/[^\s\"',\]]+")
+_SRC_PATH = re.compile(r"(?:01_sources|03_archive|transcripts)/[^\s\"',\]]+")
 HIDDEN = ("reference", "dismissed", "snoozed")   # not read by a pull, not counted
 KINDS = ("meeting", "task", "decision", "chat", "other")
 
@@ -312,11 +312,11 @@ SAID = {"digest": "queued for the next pull", "reference": "marked used as refer
 
 
 def _history(route, action, names, detail, outcome="ok"):
-    """One entry in the shared knowledge history (tools/knowledge_log.py). True when it was recorded; never raises.
+    """One entry in the shared knowledge history (tools/knowledge/knowledge_log.py). True when it was recorded; never raises.
     Only the record file and the inbox file paths are named: no file content and no typed reason."""
     files = ["mantis/config/inbox.json"] + [f"mantis/00_inbox/{n}" for n in names]
     try:
-        import knowledge_log
+        from knowledge import knowledge_log
         return knowledge_log.record(route, action, files, approval=None, detail=detail, outcome=outcome) is True
     except Exception:   # the history must never break a saved choice: False makes the caller say the change was not recorded
         return False

@@ -6,7 +6,7 @@
 The engine (tools, site, rules, templates, skills) comes from the repo. The knowledge base under
 mantis/ never does: this command creates its empty folders and starter files so every tool and
 page works from the first run. Then drop documents into mantis/00_inbox/ and ingest them
-(docs/rules/WORKFLOW.md). Standard library only.
+(docs/rules/workflow/README.md). Standard library only.
 """
 import json, sys
 from pathlib import Path
@@ -111,7 +111,7 @@ GENERATED marker is rewritten on every rebuild.
 JSON = {
     "knowledge/focus.json": {"_note": "The owner's choices from the site's Topics page. Written by tools/serve.py.",
                              "following": [], "on_roadmap": [], "off_roadmap": [], "archived_work": []},
-    "knowledge/id_claims.json": {},
+    "state/id_claims.json": {},
     "tasks/tasks.json": {"rev": 0, "rollover": "", "dismissed": [], "tasks": []},
     "tasks/archive.json": [],
     "tasks/followups.json": {"rev": 0, "items": []},

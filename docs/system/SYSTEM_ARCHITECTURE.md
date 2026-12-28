@@ -32,7 +32,7 @@ A markdown summary generated from the current Version of a Document.
 - This is the "working knowledge" layer: cited and tagged, and what future reading
   and question-answering actually uses instead of re-reading raw source files.
 - A Digest is generated from exactly one Version of exactly one Document.
-- When a Document gets a new Version, its Digest is regenerated (see docs/rules/WORKFLOW.md,
+- When a Document gets a new Version, its Digest is regenerated (see docs/rules/workflow/README.md,
   Phase 4, for the rules governing that transition — this document only defines
   the objects, not the process).
 
@@ -75,7 +75,7 @@ point, and no inference is made to fill it, unlike an Assumption. Example:
 - Tracks which Digests are affected by the gap.
 - A Knowledge Gap can later be promoted to an Assumption, or escalated into a
   real question for an SME, if something built on top of the knowledge base
-  (e.g. an Output) needs the missing detail. (See docs/rules/WORKFLOW.md, Assumptions vs.
+  (e.g. an Output) needs the missing detail. (See docs/rules/workflow/README.md, Assumptions vs.
   Knowledge Gaps.)
 
 ### Output
@@ -156,9 +156,9 @@ saved session adds a dated section and keeps no transcript). Both keep earlier s
 | Outputs, tasks, growth record, local configuration | Briefs and suggestions (rewritten each time) |
 
 Backups. Each day the authoritative set is copied to `%LOCALAPPDATA%/Mantis/backups`, outside OneDrive (the last 14 days,
-plus one copy a week for 8 weeks): tasks, the growth record, settings, knowledge, digests, the archive, outputs, the evaluation
-cases, the inbox, the pull state (`mirror/state.json` with its waiting list, `inventory.json`, the two mirror indexes and `skip-undo.json`,
-the record of what each skip on Sources cleared), the review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `ARCHITECTURE_DECISIONS.md`,
+plus one copy a week for 8 weeks): tasks, the growth record, settings, knowledge, digests, the archive, meeting transcripts, outputs, the evaluation
+cases, the engine's own state (`mantis/state`), the inbox, the pull state (`mirror/state.json` with its waiting list, `inventory.json`, the two mirror indexes and `skip-undo.json`,
+the record of what each skip on Sources cleared), the review state (`freshness.json`, `health-state.json`) and the local notes (`docs/project`, `DECISION_LOG.md`,
 `CLAUDE.local.md`). Left out: the credentials file (`.env`); temporary, lock, `.bak` and `.before-restore` files; browser
 profile folders and files over 25 MB under `docs/project`; the other generated map files (rebuilt); and the rest of the
 Atlassian mirror (fetched again). The waiting list, both mirror indexes and the filters' checkpoints are read while the copy
@@ -208,7 +208,7 @@ Two layers are derived from the Markdown and never edited by hand. Both are rebu
 
 Every subject has one card: roadmap features in `mantis/knowledge/features/`, everything else in
 `mantis/knowledge/topics/`. A card has a curated summary (cited, written by Claude or the owner)
-and a generated part that `tools/cards.py` rewrites on every rebuild: every digest linked to the
+and a generated part that `tools/knowledge/cards.py` rewrites on every rebuild: every digest linked to the
 card by its topic tags, each with its one-line summary, the open questions with live status, and
 the people and systems named. Sources the summary does not cover yet are marked new, and the
 card says so, so freshness is visible instead of silently lost. Reading a card replaces opening

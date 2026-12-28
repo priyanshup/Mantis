@@ -1,6 +1,6 @@
 """The pieces of a page around its content: the shell call, copy bar, Jira and sync panels, redirects and small widgets."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import edit_common
+from sitebuild import edit_common
 import json
 import markdown
 from pagebuild.markup import render
@@ -32,8 +32,8 @@ def redirect(to):
 
 
 def shell(title, body, base="", active="", built="", kind=None):
-    """A content page: its page type (site_config/pages.json) picks the styles and scripts; site_shell.py draws the frame."""
-    import site_shell
+    """A content page: its page type (site_config/pages.json) picks the styles and scripts; sitebuild/site_shell.py draws the frame."""
+    from sitebuild import site_shell
     return site_shell.shell(kind, title, body, base, active, built)
 
 

@@ -22,7 +22,7 @@ HOOKS_OK = {"tip", "i", "pos", "t", "k", "v", "kind", "name", "w"}
 
 def sources():
     out = {}
-    for p in sorted([*APP.glob("*.js"), T / "site_app.py"]):
+    for p in sorted([*APP.glob("*.js"), T / "sitebuild/site_app.py"]):
         out[p.name] = re.sub(r"/\*.*?\*/", "", p.read_text(encoding="utf-8"), flags=re.S)
     return out
 

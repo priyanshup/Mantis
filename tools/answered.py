@@ -3,7 +3,7 @@
     python tools/answered.py check FILE        would these new register entries repeat a settled question?
     python tools/answered.py stale             old wording still used after the owner corrected it
 
-Read by kgraph.py (name and term questions), build_map.py (answered question IDs), entry.py (new
+Read by knowledge/kgraph.py (name and term questions), build_map.py (answered question IDs), entry.py (new
 gaps, conflicts and assumptions) and maintain.py (health report). Sources of "already settled":
   - every question answered on the Open items page (mantis/03_archive/answers/*.md)
   - people.md aliases (a first name listed under a full name) and the glossary's terms

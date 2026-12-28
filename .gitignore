@@ -28,7 +28,7 @@
 !/docs/mantis-readme.html
 !/docs/rules/
 !/docs/system/
-/docs/system/ARCHITECTURE_DECISIONS.md
+/docs/system/DECISION_LOG.md
 
 # One README screenshot, made from invented example data (nothing else under docs/images/ is allowed).
 !/docs/images/

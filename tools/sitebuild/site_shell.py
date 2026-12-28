@@ -5,9 +5,8 @@ A page type is declared in site_config/pages.json; its builder returns a body an
 any one page: it adds the header, the footer, the search box, the side panel and the toast, then links assets/pages/<kind>.css and .js.
 """
 import html
-import json
 
-import site_chrome
+from sitebuild import site_chrome
 
 esc = lambda s: html.escape(str(s), quote=True)
 

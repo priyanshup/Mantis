@@ -91,7 +91,7 @@ def _decisions(now):
 
 
 def _releases(now):
-    import frontmatter
+    from knowledge import frontmatter
     out = []
     for p in sorted((M / "knowledge" / "features").glob("*.md")) if (M / "knowledge" / "features").exists() else []:
         if p.name == "README.md":

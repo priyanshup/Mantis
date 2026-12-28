@@ -10,7 +10,7 @@ Written for the owner: every step is a command to copy.
 | **Engine**: tools, site code, rules, templates, skills | `tools/`, `docs/rules/`, `docs/system/`, `mantis/TEMPLATES/`, `.claude/`, `CLAUDE.md`, `AGENTS.md` | Yes |
 | **Knowledge**: sources, digests, cards, open items, pages, tasks, people, meetings | `mantis/` (everything except `TEMPLATES/` and `README.md`) | **Never** |
 | **Instance notes**: who the owner is, product names, reference examples | `CLAUDE.local.md`, `mantis/config/` | **Never** |
-| **Project history**: backlog, plans, design decisions | `docs/project/`, `docs/system/ARCHITECTURE_DECISIONS.md` | **Never** (they name company detail) |
+| **Project history**: backlog, plans, design decisions | `docs/project/`, `docs/system/DECISION_LOG.md` | **Never** (they name company detail) |
 | **Built site and backups** | `%LOCALAPPDATA%\Mantis\` (`site\`, `backups\`, `serve.pid`) | No, rebuilt or local |
 
 ## Everyday
@@ -79,7 +79,7 @@ Nothing in the knowledge base depends on Claude. What is Claude-specific, and wh
 
 > Read AGENTS.md, docs/rules/MANTIS_CORE.md and CLAUDE.local.md. Then run
 > `python tools/session_start.py` and `python tools/build_map.py`, and tell me what is waiting
-> in the inbox and which cards I follow (`mantis/knowledge/focus.json`). Follow docs/rules/WORKFLOW.md for everything you ingest. Do not change any file yet.
+> in the inbox and which cards I follow (`mantis/knowledge/focus.json`). Follow docs/rules/workflow/README.md for everything you ingest. Do not change any file yet.
 
 ## The engine repo (GitHub)
 

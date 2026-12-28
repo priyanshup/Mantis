@@ -23,7 +23,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import tasks_store
+from daily import tasks_store
 
 ROOT = Path(__file__).resolve().parent.parent
 K = ROOT / "mantis" / "knowledge"
@@ -196,7 +196,7 @@ def entries(text, kind, include_settled=True, exclude=(), reg=None):
 def cards(title, tags=()):
     """Feature and topic cards a new card called `title` may repeat. Brand prefixes from the local settings are left out of the
     wording (two cards differing only by a brand word are the same subject); one shared word is enough, as card titles are short."""
-    import frontmatter, local_config
+    import local_config; from knowledge import frontmatter
     if not any(d.is_dir() for d in CARDS.values()):
         return unchecked("card", "the card folders are missing")
     brands = {w for b in local_config.load().get("brand_prefixes", []) for w in words(b)}

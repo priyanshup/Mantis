@@ -17,7 +17,7 @@
    ]
   },
   {
-   "file": "docs/rules/WORKFLOW.md",
+   "file": "docs/rules/workflow/README.md",
    "depends_on": [
     "files:docs/rules/workflow/*.md"
    ]

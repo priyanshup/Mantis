@@ -1,6 +1,6 @@
 # Page edits and exports
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: Edits the owner made on the site, and exports of our own pages.
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: Edits the owner made on the site, and exports of our own pages.
 
 ## Owner edits from the site
 

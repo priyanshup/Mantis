@@ -1,6 +1,6 @@
 # Drafting skills: the contract every one of them keeps
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). The skills that draft something for the owner to use
+Part of the workflow (index and the rules for every task: `README.md`). The skills that draft something for the owner to use
 (`weekly-impact-log`, `decision-record`, `stakeholder-update`, `executive-one-pager`, `prd-reviewer`, `premortem-release-readiness`, `stakeholder-map`,
 `quarterly-results-review`) point here instead of repeating these rules. Their definitions carry no company data: the owner's voice, examples,
 stakeholders and preferences are read from `mantis/config/voice.md` and `CLAUDE.local.md`.

@@ -5,11 +5,11 @@ data lives in mantis/tasks/ (followups.json, deadlines.json, meetings.json, away
 and is read fresh on every request, so the page never needs a rebuild to show it.
 """
 import json, re, sys
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 
 sys.dont_write_bytecode = True
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import followups, deadlines, people, schedule, steps
 
@@ -118,7 +118,7 @@ def agenda(m, fus, open_items, titles, brief_cards):
 
 def last_time(m):
     """The meeting's last saved takeaways, each action with its status now."""
-    import brief, tasks_store
+    import brief; from daily import tasks_store
     t = brief.latest_takeaways(m["name"])
     if not t:
         return None
@@ -138,7 +138,7 @@ def payload():
     open_items = [o for o in read("open-items.json") if o["kind"] in ("gap", "conflict", "assumption") and not housekeeping(o)]
     titles = {c["slug"]: c["title"] for c in read("features.json") + read("topics.json")}
     try:
-        last = json.loads((ROOT / "mantis" / "tasks" / "pull-brief.json").read_text(encoding="utf-8")).get("last") or {}
+        last = json.loads((ROOT / "mantis" / "state" / "pull-brief.json").read_text(encoding="utf-8")).get("last") or {}
     except (OSError, ValueError):
         last = {}
     fus = followups.grouped(include_steps=False)
@@ -160,7 +160,7 @@ def payload():
     away = schedule.next_away(today)
     before = []
     if away:   # what needs the owner before leaving: own open steps, own dated tasks, waiting follow-ups to chase
-        import tasks_store
+        from daily import tasks_store
         start = date.fromisoformat(away["start"])
         st = tasks_store.load()
         for t in st["tasks"]:

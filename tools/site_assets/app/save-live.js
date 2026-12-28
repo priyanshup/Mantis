@@ -98,7 +98,7 @@
   const L = window.__LIVE || {};
   // ---- the menu on small screens ----
   const menu = $("#menu"), burger = $("#b-menu");
-  /* the grouped menu is written once by site_chrome.py (the same destinations as the sidebar); here it only opens and closes */
+  /* the grouped menu is written once by sitebuild/site_chrome.py (the same destinations as the sidebar); here it only opens and closes */
   const closeMenu = () => { menu.hidden = true; burger.setAttribute("aria-expanded", "false"); };
   burger.onclick = () => { if (menu.hidden) { menu.hidden = false; burger.setAttribute("aria-expanded", "true"); const a = menu.querySelector("a[aria-current], a"); if (a) a.focus(); } else closeMenu(); };
   menu.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });

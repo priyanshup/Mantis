@@ -16,7 +16,7 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(); root = Path(self.tmp.name)
         self._old = (io.INBOX, io.CONFIG, io.KEPT_COPIES); io.INBOX = root / "00_inbox"; io.CONFIG = root / "config" / "inbox.json"; io.INBOX.mkdir(); io._confirmed.clear()
         self.sources = root / "01_sources"; io.KEPT_COPIES = (self.sources, root / "03_archive"); io._copy_hash.clear()
-        import knowledge_log   # decisions are recorded in the knowledge history: never the real one from a test
+        from knowledge import knowledge_log   # decisions are recorded in the knowledge history: never the real one from a test
         self._rec = unittest.mock.patch.object(knowledge_log, "record", return_value=True); self._rec.start()
 
     def tearDown(self):

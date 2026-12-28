@@ -1,8 +1,8 @@
-"""Near-miss tags (tools/cards.py near_tags): a source a card misses only because its tag differs slightly is listed, never linked."""
+"""Near-miss tags (tools/knowledge/cards.py near_tags): a source a card misses only because its tag differs slightly is listed, never linked."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import unittest
 
-import cards
+from knowledge import cards
 
 
 def card(slug, tags, linked=()):

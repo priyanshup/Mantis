@@ -3,7 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import unittest
 from datetime import date
 
-import briefcheck as bc
+from daily import briefcheck as bc
 
 D = date.fromisoformat
 

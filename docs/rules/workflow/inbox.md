@@ -1,6 +1,6 @@
 # The inbox: every file gets an outcome
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for anything in `mantis/00_inbox/` that is not an answers or edit file.
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for anything in `mantis/00_inbox/` that is not an answers or edit file.
 A file used to stay in the inbox until a pull digested it, so reference material and rejected files stayed forever. Now each file has an outcome,
 chosen by the owner on Sources > Inbox (or with `python tools/inbox_outcomes.py`), and remembered by name and content hash.
 

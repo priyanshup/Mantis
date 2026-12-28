@@ -27,13 +27,13 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import frontmatter
+from knowledge import frontmatter
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 K = M / "knowledge"
 BRIEFS = M / "tasks" / "briefs"
-from queryterms import GENERIC, STOP, expand, section, words   # moved out so search.py need not import this module (cycle ask <-> search)
+from knowledge.queryterms import GENERIC, STOP, expand, section, words   # moved out so search.py need not import this module (cycle ask <-> search)
 
 
 def docs():

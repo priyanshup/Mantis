@@ -2,7 +2,7 @@
 
     import datafile
     data = datafile.read(path, default)        # a missing file gives the default; an unreadable one RAISES
-    datafile.write(path, data)                 # atomic; keeps the previous version as <name>.bak; stamps "schema" on a dict
+    datafile.write(path, data)                 # atomic; keeps the previous version as mantis/state/bak/<path under mantis/>.bak; stamps "schema" on a dict
 
 Why it exists: every store used to catch a corrupt file and carry on with an empty default, and the next save then replaced the real file
 with the empty one. Now a file that exists but cannot be read stops the action with a sentence (DataFileError is an OSError, so the site
@@ -58,11 +58,28 @@ def write(path, data, indent=1, ensure_ascii=False):
         tmp.unlink(missing_ok=True)   # gone after the replace; after a failure, the file keeps its old text
 
 
+def bak_path(p):
+    """Where the one-step-undo copy of p goes: mantis/state/bak/<p's path under mantis/>.bak (mantis/tasks/tasks.json gives
+    mantis/state/bak/tasks/tasks.json.bak), so no copy sits beside the live file. A file not under a folder named mantis, or one that
+    is itself in state/bak, keeps its copy beside it as <name>.bak."""
+    p = Path(os.path.abspath(p))
+    beside = p.with_suffix(p.suffix + ".bak")
+    for parent in p.parents:
+        if parent.name == "mantis":
+            rel = p.relative_to(parent)
+            if rel.parts[:2] == ("state", "bak"):
+                return beside
+            return parent / "state" / "bak" / rel.parent / (rel.name + ".bak")
+    return beside
+
+
 def _write_via(tmp, p, text):
     tmp.write_text(text, encoding="utf-8")
     if p.exists():   # one step of undo: the version before this save
         try:
-            (p.with_suffix(p.suffix + ".bak")).write_bytes(p.read_bytes())
+            b = bak_path(p)
+            b.parent.mkdir(parents=True, exist_ok=True)
+            b.write_bytes(p.read_bytes())
         except OSError:   # a locked backup copy must not stop the save itself
             pass
     for attempt in range(6):   # Windows refuses a replace for a moment when a scanner or the sync client holds the file; a save that failed once and works on the next try is not an error

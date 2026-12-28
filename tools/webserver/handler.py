@@ -1,12 +1,12 @@
 """The request handler: the static files, the GET routes, and POST through webserver/routes.py (one plain function per route)."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import extra
+from daily import extra
 import growth
 import http.server
 import jobs
 import json
 import pull
-import tasks_store
+from daily import tasks_store
 from webserver import routes
 from webserver.cardlinks import card_redirect
 from webserver.config import PORT, host_allowed
@@ -18,7 +18,7 @@ HISTORY_MAX = 200
 
 def knowledge_history(path):
     """GET /api/knowledge-history?limit=N (1 to HISTORY_MAX, default 50): knowledge_log.read, which never raises and holds no file contents."""
-    import knowledge_log
+    from knowledge import knowledge_log
     from urllib.parse import parse_qs, urlsplit
     try:
         n = int((parse_qs(urlsplit(path).query).get("limit") or ["50"])[0])

@@ -12,6 +12,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 PACKAGES = ("pagebuild", "webserver", "pullkit")
+LIBS = ("knowledge", "daily", "sitebuild", "checks")   # library packages: the same checks except the line limit (codemap.py BUDGET applies)
 SHARED = {"paths", "text", "labels", "registry", "markup", "loaders", "frame", "day"}   # imported by any module
 PAGES = {"feature", "work", "topic", "people", "library", "decisions", "diagrams", "changes"}   # one per page type
 ALLOWED = {("topic", "feature"), ("library", "decisions"), ("library", "diagrams")}   # a page that shows another's pieces
@@ -37,7 +38,7 @@ def _names(tree):
 
 def check():
     problems = []
-    for pkg in PACKAGES:
+    for pkg in PACKAGES + LIBS:
         problems += _check(pkg)
     return problems
 
@@ -50,7 +51,7 @@ def _check(pkg):
         text = p.read_text(encoding="utf-8")
         tree = ast.parse(text)
         n_lines = len(text.splitlines())
-        if n_lines > MAX_LINES:
+        if n_lines > MAX_LINES and pkg in PACKAGES:
             problems.append(f"{pkg}/{p.name} has {n_lines} lines (limit {MAX_LINES}); split it by page type")
         bound, used = _names(tree)
         for n in sorted(u for u in used if u not in bound and u not in dir(builtins) and u != "__file__"):
@@ -82,6 +83,6 @@ def _check(pkg):
 
 if __name__ == "__main__":
     found = check()
-    counts = ", ".join(f"{k} {len(list((TOOLS / k).glob('*.py'))) - 1}" for k in PACKAGES)
+    counts = ", ".join(f"{k} {len(list((TOOLS / k).glob('*.py'))) - 1}" for k in PACKAGES + LIBS if (TOOLS / k).is_dir())
     print("\n".join(found) if found else f"Packages: ok ({counts} modules)")
     sys.exit(1 if found else 0)

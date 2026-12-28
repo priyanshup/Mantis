@@ -27,7 +27,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
-import datafile
+from daily import datafile
 DIR = ROOT / "mantis" / "growth"
 STORE, FRAME, LOCK = DIR / "growth.json", DIR / "framework.json", DIR / ".lock"
 KINDS = ("contribution", "learning", "recognition")
@@ -118,7 +118,7 @@ def clean(x, by="owner"):
 
 def _same(title, items):
     """An item with the same words (the task list's rule: tasks_store.SAME)."""
-    import tasks_store as T
+    from daily import tasks_store as T
     w = T._words(title)
     for it in items:
         o = T._words(it["title"])
@@ -225,7 +225,7 @@ def act(b):
 
 def add_step(iid, title):
     """A step toward an opportunity: an ordinary task on Today, in the owner's Growth group."""
-    import tasks_store as T
+    from daily import tasks_store as T
     title = " ".join(title.split())[:300]
     if not title:
         raise ValueError("a step needs a title")
@@ -247,13 +247,13 @@ def add_step(iid, title):
 
 
 def _archived():
-    import tasks_store as T
+    from daily import tasks_store as T
     a = T._read(T.ARCHIVE, [])
     return a.get("tasks", []) if isinstance(a, dict) else a
 
 
 def _tasks():
-    import tasks_store as T
+    from daily import tasks_store as T
     out = {t["id"]: t for t in _archived()}
     out.update({t["id"]: t for t in T.load()["tasks"]})
     return out
@@ -351,7 +351,7 @@ def context():
 def sweep():
     """Past work that may count as a contribution, from what the map already holds (no reading of sources):
     done steps owned by the owner, done tasks, published pages and epics, decisions the owner took."""
-    import people, steps, tasks_store as T
+    import people, steps; from daily import tasks_store as T
     def fm(p):
         head = p.read_text(encoding="utf-8").split("---", 2)
         return dict(re.findall(r"(?m)^(\w+):\s*\"?(.*?)\"?\s*$", head[1])) if len(head) > 2 else {}

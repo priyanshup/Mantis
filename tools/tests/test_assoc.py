@@ -1,4 +1,4 @@
-"""How open questions relate to feature cards, and what the card summary claims about its sources (tools/assoc.py, pagebuild/glance.py, frame.fresh).
+"""How open questions relate to feature cards, and what the card summary claims about its sources (tools/knowledge/assoc.py, pagebuild/glance.py, frame.fresh).
 
 The scenario that prompted these: the Atlas v2 migration question is linked to Distributor-led promotions and to Bulk stock upload only
 because their cards share a source document. No card lists it, so it must not be shown as either card's own question."""
@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.dont_write_bytecode = True
-import assoc
+from knowledge import assoc
 
 PROMO, BULK, ONB = "distributor-led-promotions", "bulk-stock-upload", "customer-onboarding"
 MIG = {"id": "TEST-GAP-1", "topic": "When does the Atlas v2 migration start?", "features": [BULK, PROMO]}     # shared sources only

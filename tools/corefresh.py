@@ -34,7 +34,7 @@ def _sha(data):
 
 
 def _names(root, pattern):
-    return sorted(p.relative_to(root).as_posix() for p in Path(root).glob(pattern) if not p.name.startswith(".") and p.name != "__pycache__")
+    return sorted(p.relative_to(root).as_posix() for p in Path(root).glob(pattern) if not p.name.startswith(".") and p.name not in ("__pycache__", "README.md"))
 
 
 def _fact(root, name):

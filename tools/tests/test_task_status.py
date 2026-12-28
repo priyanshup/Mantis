@@ -1,4 +1,4 @@
-"""Task statuses (tools/tasks_store.py): New, In progress, Blocked and Done are the owner's own choices, they persist, old tasks map onto them
+"""Task statuses (tools/daily/tasks_store.py): New, In progress, Blocked and Done are the owner's own choices, they persist, old tasks map onto them
 without being rewritten, and nothing outside the task list (Jira tickets, questions, knowledge) changes with them.
 Files live in a temp folder; dates are relative to today."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
@@ -7,7 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
-import tasks_store as T
+from daily import tasks_store as T
 
 
 def days_ago(n):
@@ -121,7 +121,7 @@ class Consumers(StatusCase):
 
     def test_every_reader_of_open_tasks_uses_the_one_list(self):
         root = Path(__file__).resolve().parent.parent
-        for name in ("away.py", "brief.py", "deadlines.py", "extra.py", "session_start.py", "tasks.py"):
+        for name in ("away.py", "brief.py", "deadlines.py", "daily/extra.py", "session_start.py", "tasks.py"):
             text = (root / name).read_text(encoding="utf-8")
             self.assertNotIn('("todo", "blocked")', text, name + " still lists the open statuses by hand")
 
@@ -139,7 +139,7 @@ class BlockedIsTheOwnersWord(StatusCase):
     def test_the_jira_blocked_view_does_not_touch_the_task_list(self):
         root = Path(__file__).resolve().parent.parent
         self.assertNotIn("tasks_store", (root / "blocked.py").read_text(encoding="utf-8"))
-        store = (root / "tasks_store.py").read_text(encoding="utf-8")
+        store = (root / "daily/tasks_store.py").read_text(encoding="utf-8")
         for module in ("import blocked", "atl", "mirror"):
             self.assertNotIn(module, store.split('"""', 2)[2], module)   # the store reads no Jira data, so it cannot set "blocked" from it
 

@@ -16,7 +16,7 @@ machine. Created 2026-10-09 after the owner approved the PM skills.
    skill listed is available." Claude lists anything missing.
 
 Claude's private memory does not move between machines. Everything it must know is in the
-repo: rules in `docs/rules/OUTPUTS_GUIDE.md`, `docs/rules/WORKFLOW.md` and `docs/rules/WRITING_STYLE.md`, terms in
+repo: rules in `docs/rules/OUTPUTS_GUIDE.md`, `docs/rules/workflow/README.md` and `docs/rules/WRITING_STYLE.md`, terms in
 `mantis/knowledge/glossary.md`.
 
 ## Project skills (in the repo, nothing to install)

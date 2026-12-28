@@ -8,7 +8,7 @@ Groups (an item is in exactly one, the first that fits):
   status        a ticket whose only change is its status (set aside as noise); a change to Done, Cancelled, Blocked or In Progress, or on a Feature or Epic, is marked important
   unmapped      pending, but no card owns it: it cannot be digested until the owner maps it or skips it
   substantive   pending with a card: a new item, a new description or comments, a page that changed in content
-  applied       text for this item was already written on a card by hand with the owner's approval (mantis/tasks/applied-by-hand.json);
+  applied       text for this item was already written on a card by hand with the owner's approval (mantis/state/applied-by-hand.json);
                 it stays pending, and a digest must not write it twice. A later change to the item shows as substantive again.
 
 Tiers (the order inside each group): 0 current work (a card the owner follows, changed within 45 days, not closed), 1 followed card or recent and open,
@@ -54,7 +54,7 @@ def following():
 
 def applied_ledger():
     try:
-        return json.loads((ROOT / "mantis" / "tasks" / "applied-by-hand.json").read_text(encoding="utf-8")).get("items", {})
+        return json.loads((ROOT / "mantis" / "state" / "applied-by-hand.json").read_text(encoding="utf-8")).get("items", {})
     except (OSError, ValueError):
         return {}
 

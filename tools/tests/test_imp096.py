@@ -9,7 +9,7 @@ from unittest import mock
 
 DOC = "MANTIS" + "-DOC-"   # built from parts so the test text holds no real-looking knowledge id
 from atlassian import atl_compare as ac
-import frontmatter
+from knowledge import frontmatter
 
 
 def digest(doc, page_id="", version=None, pages=None, snapshot="2026-10-31"):

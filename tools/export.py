@@ -7,7 +7,7 @@ The page stays the source of truth: edit the Markdown, export again. A Word file
 bullets, numbered steps, tables and bold or italic text. A deck makes the H1 the title slide and each H2 one slide
 (the kickoff template's rule), with tables as real tables. It reports slides too dense to read and anything that
 should not leave Mantis (Mantis IDs, repo paths, unfilled template placeholders); fix those in the page and export again.
-Default output is mantis/outputs/<page name>.docx or .pptx; an existing file is never overwritten without --force.
+Default output is mantis/outputs/files/<YYYY-MM>/<page name>.docx or .pptx; an existing file is never overwritten without --force.
 --template takes a .pptx whose master supplies the background, logo and theme: every slide uses its layout named by --layout
 (default Blank) and the content is drawn on top. Without it a plain 16:9 deck in the Mantis house style is made.
 Needs: python-docx (Word), python-pptx (decks). Images and diagrams are not carried; they are listed so none is lost silently.
@@ -19,7 +19,7 @@ from datetime import date
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTDIR = ROOT / "mantis" / "outputs"
+OUTDIR = ROOT / "mantis" / "outputs" / "files"   # one folder per month below it: nothing loose at the top of outputs/
 LEAK = re.compile(r"\b(MANTIS-[A-Z]+-\d+|IMP-\d+|AD-\d+)\b|(?:^|[\s(`])(?:mantis|docs|tools)/[\w./-]+")
 PLACEHOLDER = re.compile(r"<[A-Za-z][^<>\n]{2,60}>")
 INLINE = re.compile(r"(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))")
@@ -429,7 +429,7 @@ def main(argv):
 
     def opt(name):
         return Path(opts[opts.index(name) + 1]) if name in opts and opts.index(name) + 1 < len(opts) else None
-    out = opt("-o") or OUTDIR / (src.stem + "." + kind)
+    out = opt("-o") or OUTDIR / date.today().strftime("%Y-%m") / (src.stem + "." + kind)
     template = opt("--template")
     if not src.is_file():
         print(f"No such page: {src}"); return 2

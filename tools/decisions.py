@@ -16,13 +16,13 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import frontmatter
+from knowledge import frontmatter
 import textcache
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 K = M / "knowledge"
-SYNC = K / "decision-sync.json"
+SYNC = M / "state" / "decision-sync.json"
 OUT = K / "map" / "decision-watch.json"
 DEP = re.compile(r"MANTIS-(?:DOC-\d{4}|ASM-\d{3}|GAP-\d{3}|CFL-\d{3})")
 
@@ -108,6 +108,7 @@ def build():
             cards, outs = downstream(d["id"])
             flagged.append({"id": d["id"], "decision": d["decision"][:200], "changes": changes, "cards": cards, "outputs": outs,
                             "reviewed": sync.get(d["id"], {}).get("reviewed", "")})
+    SYNC.parent.mkdir(parents=True, exist_ok=True)
     textcache.write(SYNC, json.dumps(record(sync=sync), indent=1, ensure_ascii=False))   # unchanged: not rewritten, or the server's watcher
     textcache.write(OUT, json.dumps({"flagged": flagged}, indent=1, ensure_ascii=False))  # sees a change after every build
     return flagged
@@ -126,6 +127,7 @@ def main(argv):
         did = argv[1] if argv[1].startswith("MANTIS-") else "MANTIS-" + argv[1]
         if did not in {d["id"] for d in decisions()}:
             sys.exit(f"No decision {did}")
+        SYNC.parent.mkdir(parents=True, exist_ok=True)
         SYNC.write_text(json.dumps(record({did}), indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"{did}: recorded as still standing on what it rests on today.")
         return 0

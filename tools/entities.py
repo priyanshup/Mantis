@@ -114,7 +114,7 @@ def apply(src, dry=False):
         return
     ok = True
     if changed:
-        import knowledge_log
+        from knowledge import knowledge_log
         try:
             FILE.write_text("\n".join(lines), encoding="utf-8")
         except OSError as e:

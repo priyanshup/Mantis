@@ -23,7 +23,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import frontmatter
+from knowledge import frontmatter
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
@@ -327,7 +327,7 @@ def main(argv):
         print(f"{DB}: {n.get('source', 0)} source passages, {n.get('card', 0)} card lines, {n.get('relation', 0)} relations, "
               f"{con.execute('SELECT count(*) FROM files').fetchone()[0]} files; {DB.stat().st_size // 1024} KB")
     elif argv:
-        import queryterms
+        from knowledge import queryterms
         con = connect()
         update(con)
         q = " ".join(argv)

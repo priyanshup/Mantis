@@ -16,7 +16,7 @@ from pathlib import Path
 from unittest import mock
 
 import buildlock
-import knowledge_log
+from knowledge import knowledge_log
 from atlassian import atl_client, atl_store, atl_updates
 from pullkit import commands, grouping, state as pstate
 from webserver import handler, routes

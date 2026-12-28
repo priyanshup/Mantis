@@ -89,7 +89,7 @@ class Install(Fixture):
     def test_a_pinned_commit_is_fetched_and_checked(self):
         src = self.r / "remote"; make_skill(src, "g"); (src / "LICENSE").write_text("MIT", encoding="utf-8")
         good = skills.checksum(src)   # before git adds its own folder
-        run = lambda *a: subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True)
+        run = lambda *a: subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True, env=skills.git_env())
         try:
             run("init", "-q"); run("add", "."); run("commit", "-qm", "x"); commit = run("rev-parse", "HEAD").stdout.strip()
         except (OSError, subprocess.CalledProcessError):
@@ -100,6 +100,12 @@ class Install(Fixture):
         lines, failed = skills.install(); self.assertTrue(failed); self.assertIn("do not match", lines[0]); self.assertFalse((skills.USER / "g").exists())
         self.write([self.entry("g", "user", checksum=good, fetch={"repo": str(src), "commit": "0" * 40})])
         lines, failed = skills.install(); self.assertTrue(failed); self.assertIn("could not fetch", lines[0])
+
+    def test_git_children_do_not_inherit_a_hooks_repo(self):
+        from unittest import mock
+        with mock.patch.dict("os.environ", {"GIT_DIR": "x", "GIT_INDEX_FILE": "y", "GIT_WORK_TREE": "z", "PATH_KEEP": "1"}):
+            env = skills.git_env()
+        self.assertFalse([k for k in env if k.startswith("GIT_")]); self.assertEqual(env["PATH_KEEP"], "1")
 
     def test_a_missing_project_skill_is_reported_and_an_optional_user_skill_is_not_a_failure(self):
         self.write([self.entry("p"), self.entry("opt", "user", availability="optional", checksum="not recorded")])

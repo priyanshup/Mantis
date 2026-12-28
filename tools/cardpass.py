@@ -10,13 +10,13 @@
 Code does what code can (algorithms report, candidate 1): the card's linked sources not yet in its summary (cards.link "new"), each
 one's Summary, Business Rules, Known Gaps and dated sections, the dates and statuses they state, and a draft of which section each
 belongs in. One bare call (onecall.call, role "cardpass") turns that into edits {section, old_text, new_text, cites}. Every edit is
-checked by code (tools/cardpass_check.py) and a refused one is listed with its reason. The cited sources of accepted edits join the
+checked by code (tools/knowledge/cardpass_check.py) and a refused one is listed with its reason. The cited sources of accepted edits join the
 card's source_documents. Nothing new on the card: no call.
 
 How approval binds to bytes: the proposal stores the card's sha256 when it was made (base_sha), the exact proposed bytes and their
 sha256 (proposed_sha). apply needs the proposed sha as shown (16 characters at least), and refuses unless the card on disk still has
 base_sha and the bytes it would write hash to proposed_sha. So what is written is what the owner saw, or nothing. A backup comes first;
-the write is logged in the knowledge history (tools/knowledge_log.py). It is not a job: no button or schedule starts it.
+the write is logged in the knowledge history (tools/knowledge/knowledge_log.py). It is not a job: no button or schedule starts it.
 
 The same call may also propose, for this card only (pull.md 3.3 and 3.5): a Potential Resolution for one of the card's open questions,
 a suggestion for the owner, or a follow-up with someone. Each is checked by code (cardpass_check.check_question, check_todo) and a
@@ -31,8 +31,8 @@ from datetime import date, datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cards, cardpass_check as chk, frontmatter, onecall
-from queryterms import section
+import onecall; from knowledge import cards; from knowledge import cardpass_check as chk; from knowledge import frontmatter
+from knowledge.queryterms import section
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
@@ -66,7 +66,7 @@ def _set_status(rid, status):
 
 
 def _suggest(items):
-    import tasks, tasks_store
+    import tasks; from daily import tasks_store
     tmp = tasks_store.DIR / ".cardpass-suggest.json"
     tasks_store.DIR.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
@@ -400,7 +400,7 @@ def apply(target, given):
         if cur != a["was"]:
             sys.exit(f"Refused: {a['id']} changed since the proposal (now \"{cur[:80]}\"). Propose again. Nothing was written.")
         entries[a["id"]] = ep
-    import knowledge_log
+    from knowledge import knowledge_log
     done, files = [], []
     if data != now:
         BACKUP(path)

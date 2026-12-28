@@ -9,10 +9,9 @@ import hashlib
 import json
 import re
 from datetime import datetime
-from pathlib import Path
 
 import layout
-import site_chrome
+from sitebuild import site_chrome
 from pagebuild.paths import M
 from pagebuild.registry import FOCUS, OPEN, TOPICS, archived
 
@@ -74,7 +73,7 @@ def topics_json():
 
 def questions_json(features):
     from pagebuild.day import scope_of, topic_text
-    from assoc import card_gaps, classify
+    from knowledge.assoc import card_gaps, classify
     names = {f["slug"]: f["title"] for f in features} | {t["slug"]: t["title"] for t in TOPICS}
     gaps = card_gaps([*features, *TOPICS])
     out = []
@@ -113,7 +112,7 @@ def recent_json(features, n=6):
 
 # System health, organised around what the owner can do (site_app.health_view). Each warning of the health report (maintain.py) goes to one
 # section: "act" = something only the owner can decide or do; "later" = worth a look, not urgent; "engine" = upkeep of Mantis itself, kept
-# collapsed. The safety net and backups are not listed here: the page shows them live in "Backups and checks" (protect_status.py).
+# collapsed. The safety net and backups are not listed here: the page shows them live in "Backups and checks" (checks/protect_status.py).
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 HEALTH_ENGINE = {"Core files", "Commits", "Evaluation", "Skills", "Temp", "Tripwire", "Build", "Reconcile", "Classifier", "Digests", "Archive", "Reviews"}
 HEALTH_LATER = {"Jira mapping", "Deferred", "Diagrams", "Duplicates"}

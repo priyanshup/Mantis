@@ -1,7 +1,7 @@
-# WORKFLOW: index
+# Workflow: index
 
 Read this before any Mantis task. The full rules, definitions and examples are in
-`docs/rules/WORKFLOW_RULES.md`; open a named section there only when a step needs it. On what is
+`docs/rules/RULES_AND_TERMS.md`; open a named section there only when a step needs it. On what is
 allowed, the rules win. On how to do it, this checklist wins: registers are written with
 `tools/entry.py`, never by opening and editing the large files. Paths are relative to
 `mantis/` unless they start with `tools/` or `docs/`, or name a root file.
@@ -11,17 +11,17 @@ Read this index, then the one file for the task:
 
 | Task (section names other files refer to) | File |
 |---|---|
-| Pull: what changed in Jira, Confluence and the inbox since the last pull (the owner says "pull") | `workflow/pull.md` |
-| Before you start, For each document, End of batch, Estimation sheet | `workflow/ingest.md` |
-| Owner answers from the site, Decisions | `workflow/answers.md` |
-| Owner edits from the site, Exports of our own pages | `workflow/edits.md` |
-| Daily brief and the owner's tasks, People, follow-ups and next steps, Meeting briefs, Away planner and handover | `workflow/day.md` |
-| Answering a question (the Ask box, or a question in chat that needs the knowledge base) | `workflow/questions.md` |
-| The owner's growth record: opportunities to step up, wins, learnings, recognition, the appraisal record | `workflow/growth.md` |
-| Learning an unfamiliar tool, system or dataset, to a first useful result (the owner says "ramp me up on X") | `workflow/rampup.md` |
-| A file in the inbox: choosing its outcome (digest next pull, used as reference, not relevant, snoozed) | `workflow/inbox.md` |
-| Drafting anything for a reader (a skill such as weekly log, update, one-pager, PRD review, pre-mortem, stakeholder map, decision record, quarterly review; or a page, message, plan or slides) | `workflow/drafting.md` |
-| The owner explicitly asks Mantis to keep something ("remember this", "make this a rule"); nothing is filed without the owner's approval of that exact change | `workflow/learn.md` |
+| Pull: what changed in Jira, Confluence and the inbox since the last pull (the owner says "pull") | `pull.md` |
+| Before you start, For each document, End of batch, Estimation sheet | `ingest.md` |
+| Owner answers from the site, Decisions | `answers.md` |
+| Owner edits from the site, Exports of our own pages | `edits.md` |
+| Daily brief and the owner's tasks, People, follow-ups and next steps, Meeting briefs, Away planner and handover | `day.md` |
+| Answering a question (the Ask box, or a question in chat that needs the knowledge base) | `questions.md` |
+| The owner's growth record: opportunities to step up, wins, learnings, recognition, the appraisal record | `growth.md` |
+| Learning an unfamiliar tool, system or dataset, to a first useful result (the owner says "ramp me up on X") | `rampup.md` |
+| A file in the inbox: choosing its outcome (digest next pull, used as reference, not relevant, snoozed) | `inbox.md` |
+| Drafting anything for a reader (a skill such as weekly log, update, one-pager, PRD review, pre-mortem, stakeholder map, decision record, quarterly review; or a page, message, plan or slides) | `drafting.md` |
+| The owner explicitly asks Mantis to keep something ("remember this", "make this a rule"); nothing is filed without the owner's approval of that exact change | `learn.md` |
 
 ## Buttons on the site (background jobs)
 

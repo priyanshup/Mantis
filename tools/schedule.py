@@ -12,7 +12,7 @@
 DAY is Mon..Fri (weekly; --every 2 for fortnightly). Stored in mantis/tasks/meetings.json and
 mantis/tasks/away.json; the site edits the same files. Dates are YYYY-MM-DD.
 """
-import datafile
+from daily import datafile
 import json, os, re, sys, uuid
 from datetime import date, timedelta
 from pathlib import Path

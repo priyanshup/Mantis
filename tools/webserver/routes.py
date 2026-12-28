@@ -4,15 +4,15 @@ The handler only checks the origin, reads the body up to a limit, calls `post`, 
 server. A route may raise: the exceptions listed for it become the status and message the site has always answered with.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import edit_common
-import extra
+from sitebuild import edit_common
+from daily import extra
 import growth
 import inbox_outcomes
 import jobs
 import json
 import pull
 import re
-import tasks_store
+from daily import tasks_store
 import threading
 import time
 from webserver.config import OUTPUTS, ROOT
@@ -52,9 +52,9 @@ MAPPING_FILES = ["mantis/config/atlassian.json"]
 
 
 def _record_mapping(route, action, detail, files, outcome="ok"):
-    """The shared knowledge history (tools/knowledge_log.py). False when it could not be written: the answer then says so."""
+    """The shared knowledge history (tools/knowledge/knowledge_log.py). False when it could not be written: the answer then says so."""
     try:
-        import knowledge_log
+        from knowledge import knowledge_log
         return bool(knowledge_log.record(route, action, files=files, approval=None, detail=detail, outcome=outcome))
     except Exception:   # the contract says record never raises; a broken import must not turn a made change into an error
         return False

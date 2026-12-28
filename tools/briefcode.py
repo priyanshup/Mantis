@@ -22,7 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import onecall
-from cardpass_check import dates
+from knowledge.cardpass_check import dates
 
 ROOT = Path(__file__).resolve().parent.parent
 K = ROOT / "mantis" / "knowledge"
@@ -60,7 +60,7 @@ def number(sections):
 
 
 def daily_data(today):
-    import tasks_store, followups, schedule
+    import followups, schedule; from daily import tasks_store
     last = (_json(tasks_store.SUGGEST, {}) or {}).get("date") or ""
     return {"tasks": tasks_store.load()["tasks"], "followups": followups.grouped(),
             "meetings": [m for m in schedule.meetings() if schedule.next_date(m, today) == today],
@@ -229,7 +229,7 @@ def daily(model=None, allowed=True, today=None, data=None, out=None):
     if out:
         Path(out).write_text(json.dumps({"date": today.isoformat(), "items": items, **extra}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     else:
-        import tasks, tasks_store
+        import tasks; from daily import tasks_store
         tmp = tasks_store.DIR / ".briefcode-daily.json"
         tasks_store.DIR.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")

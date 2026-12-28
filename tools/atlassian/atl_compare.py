@@ -93,7 +93,7 @@ def page_owners(digests):
 
 def ours(folder=None, root=None):
     """{page id: path} for each page Mantis wrote and the owner published: its file records the Confluence page in `confluence_page_id` (atl.py link-page)."""
-    import frontmatter
+    from knowledge import frontmatter
     folder = Path(folder) if folder else ROOT / "mantis" / "outputs" / "confluence"
     out = {}
     for p in sorted(folder.glob("*.md")) if folder.exists() else []:
@@ -167,7 +167,7 @@ def backfill_ids(matches, index, digests, apply=False, folder=None):
 
 def load_digests():
     sys.path.insert(0, str(ROOT / "tools"))
-    import frontmatter
+    from knowledge import frontmatter
     out = {}
     for p in sorted(DIGESTS.glob("*.md")):
         fm = frontmatter.parse(p.read_text(encoding="utf-8"))

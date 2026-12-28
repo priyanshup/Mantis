@@ -1,4 +1,4 @@
-/* widgets-history.js: the knowledge history on Sources > History (review B19). It shows what tools/knowledge_log.py recorded, read from
+/* widgets-history.js: the knowledge history on Sources > History (review B19). It shows what tools/knowledge/knowledge_log.py recorded, read from
    GET api/knowledge-history: the newest 10, the rest one click away. It says what the history does not hold (changes before it started, files
    edited directly) and that a row names the route, not a verified person. A failed or unreadable record is shown as a warning, never hidden. */
 const KH = { data: null, at: 0, loading: false, err: "", all: false };

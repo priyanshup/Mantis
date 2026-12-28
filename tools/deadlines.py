@@ -49,7 +49,7 @@ def key(s):
 
 
 def compute(today=None):
-    import tasks_store, steps, schedule, people
+    import steps, schedule, people; from daily import tasks_store
     today = today or date.today()
     st = tasks_store.load()
     open_ = [t for t in st["tasks"] if t["status"] in tasks_store.OPEN and not t["due"]]
@@ -106,7 +106,7 @@ def add(task_id, d, why):
 
 def decide(task_id, action, d=""):
     """accept: set the task's due date (d or the suggested one); decline: never offer this one again."""
-    import tasks_store
+    from daily import tasks_store
     sug = next((s for s in compute() if s["task_id"] == task_id), None)
     data = _read()
     data["decided"][task_id] = {"key": sug["key"] if sug else "", "action": action, "on": date.today().isoformat()}

@@ -19,7 +19,7 @@ class Fixture(unittest.TestCase):
         self.state = Path(self.tmp.name) / "state"
         (self.root / "docs" / "rules").mkdir(parents=True)
         (self.root / "docs" / "project").mkdir(parents=True)
-        self.rules = self.root / "docs" / "rules" / "WORKFLOW_RULES.md"
+        self.rules = self.root / "docs" / "rules" / "RULES_AND_TERMS.md"
         self.rules.write_bytes(b"# Rules\n\n- Always show the owner the exact diff before changing a rule file.\n\n## Other\n\n- Something else.\n")
         self.guide = self.root / "docs" / "rules" / "DEVELOPMENT_GUIDELINES.md"
         self.guide.write_bytes(b"# Guidelines\r\n\r\n## 1. One\r\n\r\n- First.\r\n")
@@ -28,7 +28,7 @@ class Fixture(unittest.TestCase):
 
     def propose(self, kind="rule", text="Never run a paid job without the owner's written approval first.", **kw):
         kw.setdefault("said", SAID + text)
-        return learn.propose(kw.pop("said"), kind, text, kw.pop("target", "docs/rules/WORKFLOW_RULES.md" if kind == "rule" else None), root=self.root, state=self.state, **kw)
+        return learn.propose(kw.pop("said"), kind, text, kw.pop("target", "docs/rules/RULES_AND_TERMS.md" if kind == "rule" else None), root=self.root, state=self.state, **kw)
 
     def snapshot(self):
         return {p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}
@@ -64,7 +64,7 @@ class Propose(Fixture):
         before = self.snapshot()
         r = self.propose()
         self.assertEqual(self.snapshot(), before)
-        self.assertEqual(r["target"], "docs/rules/WORKFLOW_RULES.md")
+        self.assertEqual(r["target"], "docs/rules/RULES_AND_TERMS.md")
         self.assertIn("+- Never run a paid job without the owner's written approval first.", r["diff"])
         self.assertIn("## Rules you stated", r["diff"])
 
@@ -80,7 +80,7 @@ class Propose(Fixture):
     def test_a_contradiction_is_shown_with_its_source_and_apply_refuses_it(self):
         r = self.propose(text="Never show the owner the exact diff before changing a rule file; just change it.")
         self.assertEqual(r["status"], "proposed")
-        self.assertEqual(r["conflicts"][0]["where"], "docs/rules/WORKFLOW_RULES.md:3")
+        self.assertEqual(r["conflicts"][0]["where"], "docs/rules/RULES_AND_TERMS.md:3")
         before = self.snapshot()
         with self.assertRaises(SystemExit):
             self.apply(r["id"])
@@ -105,7 +105,7 @@ class Similar(Fixture):
     def test_a_rule_already_said_in_other_words_is_shown_and_not_added(self):
         r = self.propose(text="Show the owner the exact diff before changing a rule file.")
         self.assertEqual(r["status"], "duplicate")
-        self.assertIn("WORKFLOW_RULES.md:3", r["why"])
+        self.assertIn("RULES_AND_TERMS.md:3", r["why"])
         self.assertFalse((self.state / "pending.json").exists())
 
     def test_the_owner_can_say_it_is_a_different_rule(self):
@@ -155,11 +155,11 @@ class Apply(Fixture):
         r = self.propose()
         out = self.apply(r["id"])
         text = self.rules.read_text(encoding="utf-8")
-        self.assertEqual(out["wrote"], "docs/rules/WORKFLOW_RULES.md")
+        self.assertEqual(out["wrote"], "docs/rules/RULES_AND_TERMS.md")
         self.assertIn("## Rules you stated\n\n- Never run a paid job without the owner's written approval first. (stated by the owner,", text)
         self.assertIn("## Other", text)   # the existing sections stay
         e = json.loads((self.state / "log.jsonl").read_text(encoding="utf-8").splitlines()[0])
-        self.assertEqual((e["kind"], e["target"]), ("rule", "docs/rules/WORKFLOW_RULES.md"))
+        self.assertEqual((e["kind"], e["target"]), ("rule", "docs/rules/RULES_AND_TERMS.md"))
         self.assertNotIn("paid job", json.dumps(e))
         self.assertEqual(json.loads((self.state / "pending.json").read_text(encoding="utf-8")), {})
 

@@ -104,9 +104,9 @@ try:  # once a day: Claude prepares the owner's daily brief suggestions for the 
     from datetime import date as _d
     def _something_to_brief():   # MANTIS-IMP-060 and IMP-099: no Claude run for a brief that would repeat the last one
         sys.path.insert(0, str(ROOT / "tools"))
-        import tasks_store, followups, schedule, steps, people, readiness, briefcheck
+        import followups, schedule, steps, people, readiness; from daily import tasks_store; from daily import briefcheck
         today = _d.today()
-        pb = ROOT / "mantis" / "tasks" / "pull-brief.json"
+        pb = ROOT / "mantis" / "state" / "pull-brief.json"
         try:
             last_pull = briefcheck.parse(_j.loads(pb.read_text(encoding="utf-8")).get("last", {}).get("at"))
         except (OSError, ValueError):

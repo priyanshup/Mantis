@@ -50,6 +50,12 @@ JUNK = ("*.tmp", "~$*", "*.bak", ".~lock*", "Thumbs.db", ".DS_Store")
 TMP_GRACE = 3600   # seconds: a younger *.tmp may be a write in progress, which an atomic write renames into place a moment later
 
 
+def _in_state_bak(p):
+    """Nothing under mantis/state is junk: it holds the tools' own records and, in bak/, the one-step undo copies (datafile.bak_path)."""
+    parts = p.parts
+    return any(parts[i:i + 2] == ("mantis", "state") for i in range(len(parts) - 1))
+
+
 def junk_files(root=None, now=None):
     """Editor and system leftovers that cleanup() deletes: never under 01_sources, and never a *.tmp younger than TMP_GRACE
     (deleting one mid-write made that write fail; the next cleanup takes it if it is still there)."""
@@ -58,7 +64,7 @@ def junk_files(root=None, now=None):
     for pat in JUNK:
         for p in root.rglob(pat):
             try:
-                if not p.is_file() or "01_sources" in p.parts or (pat == "*.tmp" and now - p.stat().st_mtime < TMP_GRACE):
+                if not p.is_file() or "01_sources" in p.parts or _in_state_bak(p) or (pat == "*.tmp" and now - p.stat().st_mtime < TMP_GRACE):
                     continue
             except OSError:   # gone or held this instant
                 continue
@@ -80,7 +86,7 @@ def cleanup():
             removed.append(f"%TEMP%/{p.name}")
     try:   # task list: archive yesterday's done items, drop archive entries older than 7 days
         sys.path.insert(0, str(Path(__file__).parent))
-        import tasks_store
+        from daily import tasks_store
         tasks_store.load()
     except (ImportError, OSError, ValueError) as e:
         print(f"Task housekeeping skipped: {e}", file=sys.stderr)
@@ -158,10 +164,10 @@ def freshness_health(add, skipped, root=None):
 
 def report():
     sys.path.insert(0, str(Path(__file__).parent))
-    import entry, healthstate
+    import entry; from checks import healthstate
     items = []  # (level, area, message)
     add = lambda lvl, area, msg, key=None, **extra: items.append({"level": lvl, "area": area, "msg": msg, **({"key": key} if key else {}), **extra})
-    unverified_areas = set()   # areas whose check did not run: "nothing found" is not the same as "not checked" (tools/healthstate.py)
+    unverified_areas = set()   # areas whose check did not run: "nothing found" is not the same as "not checked" (tools/checks/healthstate.py)
 
     def skipped(area, msg):
         add("info", area, msg)
@@ -282,14 +288,12 @@ def report():
                                    "python tools/repeats.py --outputs shows where.")
     except Exception as e:
         skipped("Repeats", f"Repetition check skipped: {e}")
-    try:   # a review item left in docs/project/reviews/open for over 30 days: decide it, so open means open
+    try:   # folder upkeep: old open reviews, loose outputs, stray .bak files, unlisted folders, size of %LOCALAPPDATA%/Mantis (tools/folderguide.py)
         import folderguide
-        old = folderguide.old_open_reviews()
-        if old:
-            add("todo", "Reviews", f"{len(old)} review item(s) open for over {folderguide.REVIEW_DAYS} days: " + ", ".join(f"{n} ({a} days)" for n, a in old[:6]) +
-                ". Move each to reviews/done, or say why it stays open.")
+        for lvl, area, msg in folderguide.upkeep():
+            add(lvl, area, msg)
     except Exception as e:
-        skipped("Reviews", f"Review age check skipped: {e}")
+        skipped("Folders", f"Folder upkeep check skipped: {e}")
     add("info", "Archive", f"03_archive holds {size / 1e6:.1f} MB" + (f"; older than 90 days: {', '.join(oldest[:6])}. The owner decides what to delete." if oldest else "."))
 
     try:   # work that waits too long to be committed cannot be rolled back or bisected (IMP-112 item 2): warn after a day
@@ -314,7 +318,7 @@ def report():
     try:   # a card that lost a citation since the last build, or lists a source it never cites (IMP-093)
         alerts = json.loads(textcache.read(MAP / "cards-cited.json")).get("alerts", [])
         if alerts:   # an alert is kept 7 days; report it only while the card still lists the document and still does not cite it
-            import cards as cards_mod, frontmatter
+            from knowledge import cards as cards_mod; from knowledge import frontmatter
             now_cards = {c["slug"]: c for c in cards_mod.load(frontmatter.parse)}
             for al in alerts:
                 c = now_cards.get(al["slug"])
@@ -387,7 +391,7 @@ def report():
     order = {"warn": 0, "todo": 1, "info": 2}
     items.sort(key=lambda i: order[i["level"]])
     MAP.mkdir(parents=True, exist_ok=True)
-    # History (tools/healthstate.py): items stays the CURRENT findings; what stopped, and what could not be checked, are added beside it
+    # History (tools/checks/healthstate.py): items stays the CURRENT findings; what stopped, and what could not be checked, are added beside it
     today = TODAY.isoformat()
     prev, _status = healthstate.load_state(MAP / "health-state.json")
     state, split = healthstate.reconcile(prev, items, unverified_areas, today)

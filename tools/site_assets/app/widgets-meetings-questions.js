@@ -24,7 +24,7 @@ function meetListHtml(cur) {
   }).join("");
 }
 /* A meeting's agenda by section (Decide, Ask, Chase, ...): five items each, the rest behind "N more" in the page (DESIGN.md rule 8).
-   The section names and sizes come from the server's agenda (api/extra, tools/extra.py), which keeps every item; the rows are
+   The section names and sizes come from the server's agenda (api/extra, tools/daily/extra.py), which keeps every item; the rows are
    MEET[i].ag, flattened from the same sections in the same order, so the row index stays the key "Mark as raised" uses.
    If the two ever disagree, one list without headings is shown rather than wrong headings. */
 const AGENDA_SHOWN = 5;

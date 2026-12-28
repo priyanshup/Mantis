@@ -8,7 +8,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 K = ROOT / "mantis" / "knowledge"
 STOP = set("a an the and or of for to in on with by from is are was were be been it its this that these those what which who whom "
            "when where why how do does did can could should would will we our you your they them their there here about as at "

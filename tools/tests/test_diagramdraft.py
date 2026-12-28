@@ -2,6 +2,7 @@
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import copy, io, json, tempfile, types, unittest
 from contextlib import redirect_stdout
+from unittest import mock
 from pathlib import Path
 
 import diagramdraft as dd
@@ -86,12 +87,14 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.tmp, self.root = make_root()
         self.addCleanup(self.tmp.cleanup)
-        stub = types.ModuleType("diagramrender")
+        stub = types.ModuleType("sitebuild.diagramrender")
         stub.svg = lambda spec: "<svg xmlns='x'>\n\n  <g>one</g>\n\n</svg>\n"
         stub.mermaid = lambda spec: "flowchart LR\n  a --> b\n"
-        self._old = sys.modules.get("diagramrender")
-        sys.modules["diagramrender"] = stub
-        self.addCleanup(lambda: sys.modules.pop("diagramrender") if self._old is None else sys.modules.__setitem__("diagramrender", self._old))
+        import sitebuild   # diagramdraft says `from sitebuild import diagramrender`: the package attribute is read first, then sys.modules
+        patches = [mock.patch.dict(sys.modules, {"sitebuild.diagramrender": stub}), mock.patch.object(sitebuild, "diagramrender", stub, create=True)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
 
     def errs(self, spec):
         return dd.check(self.root, spec)[0]

@@ -1,10 +1,10 @@
-"""Owner data files (tools/datafile.py): a missing file is empty, an unreadable one stops the action and is never overwritten,
+"""Owner data files (tools/daily/datafile.py): a missing file is empty, an unreadable one stops the action and is never overwritten,
 a newer schema is refused, and a save is atomic and keeps one step of undo."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import json, os, tempfile, unittest
 from pathlib import Path
 
-import datafile
+from daily import datafile
 
 
 class DataFile(unittest.TestCase):
@@ -76,10 +76,10 @@ class Writing(DataFile):
                 raise PermissionError(5, "Access is denied")
             return real(a, b)
 
-        with mock.patch("datafile.os.replace", flaky), mock.patch("datafile.time.sleep"):
+        with mock.patch("daily.datafile.os.replace", flaky), mock.patch("daily.datafile.time.sleep"):
             datafile.write(self.path, {"rev": 1})
         self.assertEqual((calls["n"], json.loads(self.path.read_text(encoding="utf-8"))["rev"]), (3, 1))
-        with mock.patch("datafile.os.replace", side_effect=PermissionError(5, "Access is denied")), mock.patch("datafile.time.sleep"):
+        with mock.patch("daily.datafile.os.replace", side_effect=PermissionError(5, "Access is denied")), mock.patch("daily.datafile.time.sleep"):
             with self.assertRaises(PermissionError):
                 datafile.write(self.path, {"rev": 2})
         self.assertEqual(json.loads(self.path.read_text(encoding="utf-8"))["rev"], 1, "the saved copy is untouched")

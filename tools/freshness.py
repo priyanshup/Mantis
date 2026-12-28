@@ -35,9 +35,9 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cards
+from knowledge import cards
 import corefresh
-import frontmatter
+from knowledge import frontmatter
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE = "mantis/knowledge/map/freshness.json"

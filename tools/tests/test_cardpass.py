@@ -1,11 +1,11 @@
-"""Card pass (tools/cardpass.py, tools/cardpass_check.py): code drafts, one stubbed call proposes, code checks, apply writes only the bytes shown.
+"""Card pass (tools/cardpass.py, tools/knowledge/cardpass_check.py): code drafts, one stubbed call proposes, code checks, apply writes only the bytes shown.
 Synthetic fixtures in a temp folder; the model is always a stub (onecall.CALL), so nothing is sent."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import base64, json, os, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import cards, cardpass, cardpass_check as chk, knowledge_log, onecall
+import cardpass, onecall; from knowledge import cards; from knowledge import cardpass_check as chk; from knowledge import knowledge_log
 
 D = "MANTIS" + "-DOC-"
 A, B, U = D + "0001", D + "0011", D + "0021"   # two linked sources and one that is not linked

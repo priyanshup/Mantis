@@ -1,9 +1,9 @@
-"""Tests for tools/healthstate.py: disposable fixtures only, never the real mantis/knowledge/map."""
+"""Tests for tools/checks/healthstate.py: disposable fixtures only, never the real mantis/knowledge/map."""
 import sys, tempfile, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import healthstate as hs
+from checks import healthstate as hs
 
 
 def item(area, msg, level="warn", **kw):

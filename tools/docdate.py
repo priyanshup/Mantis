@@ -93,7 +93,7 @@ def main(argv):
     finally:
         ok = True
         if done:
-            import knowledge_log
+            from knowledge import knowledge_log
             ok = knowledge_log.record("docdate.apply", "added document dates to digests", [f"mantis/02_digests/{d}.md" for d in done],
                                       detail=f"{len(done)} digest(s)", outcome="ok" if len(done) == len(got) else "partial")
     print(f"{len(got)} digest(s) " + ("updated. Run python tools/build_map.py." if cmd == "apply" else "would be updated; run apply.") + ("" if ok else " Written, but not recorded in the history."))

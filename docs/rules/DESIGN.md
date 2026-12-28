@@ -97,9 +97,9 @@ only what is inside its card; the card, its id and the entrance stagger come fro
 Repeated pieces (card header, empty state, screen header) are `UI.cardHead`, `UI.empty`, `UI.head`.
 A function is defined in one script only: later scripts may extend an earlier one, never redefine it.
 The content pages (feature, topic, people, library, document, changes, work) are one shell plus per-type modules:
-`tools/site_shell.py` draws the frame; `tools/site_config/pages.json` lists, for each page type, its script modules
+`tools/sitebuild/site_shell.py` draws the frame; `tools/site_config/pages.json` lists, for each page type, its script modules
 (`assets/pages/js/`, each naming what it needs in its first line) and style modules (`assets/pages/css/`). A page builder returns its
 body and calls `shell(kind=...)`. To add a page type: add it to `pages.json`, write the builder, done. `python tools/site_pages.py` checks it.
-Style rules carry a `/*@n*/` cascade number; a new rule needs none. Shared header chrome (the theme switch, head links) is `tools/site_chrome.py` and `assets/chrome.css`; a plain margin or colour on one element is a utility class
+Style rules carry a `/*@n*/` cascade number; a new rule needs none. Shared header chrome (the theme switch, head links) is `tools/sitebuild/site_chrome.py` and `assets/chrome.css`; a plain margin or colour on one element is a utility class
 (`u-mt8`, `u-bg-accent` in `app.css`), not an inline style. `python tools/unusedcss.py --apply` removes CSS no page uses.
-`docs/system/CODEMAP.md` lists every file and what it does.
+`docs/system/generated/CODEMAP.md` lists every file and what it does.

@@ -26,12 +26,12 @@ shorter estimate; a group ranks as its best open task. `pin` (null or a slot, 0 
 dragged a task or group; it outranks priority, due date and estimate, and holds until the task leaves Today
 (done, parked, deleted, moved to another day) or changes group. A task's pin counts within its group, a group's and an ungrouped task's within the list.
 """
-import datafile
-import json, os, re, time, uuid
-from datetime import date, datetime, timedelta
+from daily import datafile
+import os, re, time, uuid
+from datetime import date, timedelta
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 DIR = ROOT / "mantis" / "tasks"
 TASKS, ARCHIVE, SUGGEST = DIR / "tasks.json", DIR / "archive.json", DIR / "suggestions.json"
 LOCK = DIR / ".lock"

@@ -4,7 +4,7 @@ import contextlib, io, json, os, threading, time
 from datetime import datetime
 
 from atlassian import atl_updates
-import knowledge_log
+from knowledge import knowledge_log
 from pullkit import apply as core
 from pullkit.apply import LOCK_STALE_S, M, _FETCH, _check_card, _load, _seal, _state, _t, _write, sha
 

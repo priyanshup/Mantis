@@ -26,7 +26,7 @@ function show(id){ id=id||"today"; const key=id==="promotions"?"features":id, id
   navMark(key);
   const render=()=>{ main.innerHTML=(S[id]||S.today)(); wire(id); scrollTo(0,0); main.removeAttribute("aria-busy"); window.__appReady=true; main.classList.remove("enter"); void main.offsetWidth; main.classList.add("enter"); UI.shown(id); };
   render(); }   /* a screen change is immediate: no cross-fade to wait for */
-/* The navigation is written once, grouped, by tools/site_chrome.py: screens of this page are links to "#id", the others are pages. This marks the current one and shows counts. */
+/* The navigation is written once, grouped, by tools/sitebuild/site_chrome.py: screens of this page are links to "#id", the others are pages. This marks the current one and shows counts. */
 function healthMark(){ const n=(LV.healthNeeds||0)+((LV.pullPhase==="fetch_failed"||LV.pullPhase==="fetch_partial")?1:0), s=$("#util > summary"), f=$("#u-health .uflag");
   if(s){ s.classList.toggle("has-alert",!!n); s.setAttribute("aria-label",n?`Theme, shortcuts and settings. ${n} in System health ${n===1?"needs":"need"} you`:"Theme, shortcuts and settings"); } if(f){ f.hidden=!n; f.textContent=n?`${n} ${n===1?"needs":"need"} you`:""; } }
 function navMark(key){ healthMark(); $$("#nav a[data-t], #menu a[data-t], .phonebar a[data-t]").forEach(a=>{ const on=a.dataset.t===key; if(on) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); a.classList.toggle("on",on);

@@ -31,7 +31,7 @@ class GuardBase(unittest.TestCase):
         self.digest = put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "digest text")
         put(self.root, "mantis/knowledge/registers/gaps/GAP-1.md", "- **Status:** Open")
         put(self.root, "mantis/knowledge/glossary.md", "glossary")
-        put(self.root, "docs/rules/WORKFLOW.md", "rules")
+        put(self.root, "docs/rules/workflow/README.md", "rules")
         put(self.root, "tools/classify.py", "code")
         put(self.root, "mantis/config/.env", "SECRET=1")
         put(self.root, "mantis/tasks/suggestions.json", "{}")                 # not protected: a job writes this
@@ -91,7 +91,7 @@ class Guard(GuardBase):
         self.assertEqual((self.root / "mantis/knowledge/glossary.md").read_text(encoding="utf-8"), "glossary")
 
     def test_rules_code_and_config_are_guarded_too(self):
-        for rel in ("docs/rules/WORKFLOW.md", "tools/classify.py", "mantis/config/.env"):
+        for rel in ("docs/rules/workflow/README.md", "tools/classify.py", "mantis/config/.env"):
             snap = jobguard.take(self.root)
             put(self.root, rel, "tampered")
             r = jobguard.finish(snap, "job-" + rel.replace("/", "-"))

@@ -1,4 +1,4 @@
-"""Write docs/system/CODEMAP.md: every tool and front-end file with its one-line purpose, size and neighbours (stdlib only).
+"""Write docs/system/generated/CODEMAP.md: every tool and front-end file with its one-line purpose, size and neighbours (stdlib only).
 
     python tools/codemap.py          rewrite the map (build_map.py does this on every build)
     python tools/codemap.py --check  exit 1 if a file has no docstring or is over the size budget
@@ -13,13 +13,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOOLS = ROOT / "tools"
-OUT = ROOT / "docs" / "system" / "CODEMAP.md"
+OUT = ROOT / "docs" / "system" / "generated" / "CODEMAP.md"
+PACKAGES = ("pagebuild", "webserver", "pullkit", "atlassian", "knowledge", "daily", "sitebuild", "checks")   # the page builders, the site server, the pull, Jira and Confluence, and the libraries
 BUDGET = 600   # lines; the long-term target is 300, tightened as files are split
 
 
 def _py():
     mods = {p.stem: p for p in sorted(TOOLS.glob("*.py"))}
-    for pkg in ("pagebuild", "webserver", "pullkit", "atlassian"):   # the page builders, the site server, the pull and Jira and Confluence
+    for pkg in PACKAGES:
         mods.update({pkg + "/" + p.stem: p for p in sorted((TOOLS / pkg).glob("*.py")) if p.stem != "__init__"})
     info = {}
     for name, p in mods.items():
@@ -31,7 +32,10 @@ def _py():
             if isinstance(n, ast.Import):
                 uses |= {a.name.split(".")[0] for a in n.names}
             elif isinstance(n, ast.ImportFrom) and n.module:
-                uses.add(n.module.replace(".", "/") if n.module.startswith(("pagebuild.", "webserver.", "pullkit.", "atlassian.")) else n.module.split(".")[0])
+                if n.module in PACKAGES:   # from knowledge import cards: a use of knowledge/cards
+                    uses |= {n.module + "/" + a.name for a in n.names}
+                else:
+                    uses.add(n.module.replace(".", "/") if n.module.startswith(tuple(k + "." for k in PACKAGES)) else n.module.split(".")[0])
         info[name] = {"doc": doc[0] if doc else "", "lines": text.count("\n") + 1, "uses": sorted(u for u in uses if u in mods and u != name)}
     for name, i in info.items():
         i["used_by"] = sorted(o for o, j in info.items() if name in j["uses"])

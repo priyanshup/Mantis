@@ -1,6 +1,6 @@
 # Learning: filing what the owner tells Mantis
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file only when
+Part of the workflow (index and the rules for every task: `README.md`). Use this file only when
 the owner explicitly asks Mantis to keep something ("remember this", "make this a rule", "lesson: ..."), or says yes to a repeated pattern Mantis offers (see below).
 A correction made in passing, a complaint or a preference voiced in chat does not start it. Nothing is
 filed automatically, and an unattended job never files anything.

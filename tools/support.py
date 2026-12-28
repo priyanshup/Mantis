@@ -18,7 +18,7 @@ closest ones, not the whole knowledge base (MANTIS-IMP-082), so finding nothing 
 Verdicts: supported, partially supported, unsupported (the source does not say it), contradicted
 (the source says otherwise), indeterminate (the passage is too thin to tell). Counterevidence: other
 sources that disagree, each with why. Word overlap is not support. An attributed statement ("Willem
-says X") supports "Willem says X", not X as fact. Results go to knowledge/support.json, keyed by the
+says X") supports "Willem says X", not X as fact. Results go to state/support.json, keyed by the
 claim and the hash of its sources, so a claim is checked again only when it or its source changes.
 Nothing is rewritten: findings surface on Health and Home for the owner and the next card refresh.
 
@@ -32,11 +32,11 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import frontmatter
+from knowledge import frontmatter
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
-STORE = M / "knowledge" / "support.json"
+STORE = M / "state" / "support.json"
 MARK = "<!-- GENERATED"
 VERDICTS = ("supported", "partially supported", "unsupported", "contradicted", "indeterminate")
 VERSION = 5   # raise when what the verifier sees or is told changes: older verdicts then count as unchecked
@@ -301,6 +301,7 @@ def record(items):
         st.setdefault(v["card"], {})[key(c)] = {"claim": v["claim"], "cites": v["cites"], "verdict": v["verdict"],
                                                  "reason": v.get("reason", ""), "counterevidence": v.get("counterevidence", []),
                                                  "checked": date.today().isoformat(), "version": VERSION}
+    STORE.parent.mkdir(parents=True, exist_ok=True)
     STORE.write_text(json.dumps(st, indent=1, ensure_ascii=False), encoding="utf-8")
     return st
 
@@ -320,7 +321,7 @@ def findings():
     return sorted(out, key=lambda v: (order.get(v["verdict"], 5), v["card"]))
 
 
-USAGE = M / "knowledge" / "support-runs.jsonl"
+USAGE = M / "state" / "support-runs.jsonl"
 
 
 def log_run(card, asked, answered, u):
@@ -330,6 +331,7 @@ def log_run(card, asked, answered, u):
            "tokens_in": total_in, "cache_read": u["cache_read"], "cache_write": u["cache_write"], "output": u["output"],
            "cache_hit": round(u["cache_read"] / total_in, 3) if total_in else 0, "seconds": u["wall"],
            "list_price_usd": u["cost_usd"], "model": u["model"], "version": VERSION}
+    USAGE.parent.mkdir(parents=True, exist_ok=True)
     with USAGE.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row) + "\n")
 

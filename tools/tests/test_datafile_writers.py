@@ -3,7 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import json, tempfile, threading, unittest
 from pathlib import Path
 
-import datafile
+from daily import datafile
 
 
 class TwoWriters(unittest.TestCase):

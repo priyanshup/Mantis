@@ -5,7 +5,7 @@ import re, unittest
 from pathlib import Path
 
 import layout
-import site_shell
+from sitebuild import site_shell
 
 
 class Menu(unittest.TestCase):
@@ -91,7 +91,7 @@ class Menu(unittest.TestCase):
                 self.assertEqual(html.count('aria-current="page"'), 3)   # sidebar, menu and phone bar
 
     def test_every_page_kind_marks_exactly_one_destination_in_each_of_sidebar_and_menu(self):
-        import site_shell
+        from sitebuild import site_shell
         for kind, active in (("people", "people"), ("library", "library"), ("feature", "features"), ("topic", "features"), ("work", "features"), ("changes", "sources")):
             with self.subTest(kind=kind):
                 html = site_shell.shell(kind, "T", "<p>x</p>", "", active, "now")

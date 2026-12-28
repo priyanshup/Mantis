@@ -206,7 +206,7 @@ const flows = {
     check(posted(posts, "api/growth", (b) => b.action === "hold" && b.id), "Growth: Later sets the selection aside (hold), it does not dismiss");
     ({ w, d, posts } = await load("growth")); await suggest(w);
     click(w, await waitFor(d, "[data-gv=Hidden]")); await sleep(300);
-    check(/set aside|Nothing is hidden/.test(d.querySelector("#glist").textContent), "Growth: a Hidden tab lists what was set aside or dismissed and says how long it is kept", d.querySelector("#glist").textContent.slice(0, 60));
+    check(/set aside|sets? (a suggestion |it )?aside|Nothing is hidden/.test(d.querySelector("#glist").textContent), "Growth: a Hidden tab lists what was set aside or dismissed and says how long it is kept", d.querySelector("#glist").textContent.slice(0, 60));
   },
   async growthAdd() {   // IMP-104: a learning to do is in progress, one already learnt is done
     const added = async (kindButton, title) => {

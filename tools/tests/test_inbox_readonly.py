@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import inbox_outcomes as io
-import knowledge_log
+from knowledge import knowledge_log
 
 APP = Path(__file__).resolve().parent.parent / "site_assets" / "app"
 

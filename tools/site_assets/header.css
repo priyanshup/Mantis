@@ -1,4 +1,4 @@
-/* header.css: the shared shell of the app and the content pages (tools/site_chrome.py writes the markup). Design 05, 2026-12-02.
+/* header.css: the shared shell of the app and the content pages (tools/sitebuild/site_chrome.py writes the markup). Design 05, 2026-12-02.
    Wide screens: a labelled navigation column (Work, Reference, Manage) and a white top bar with Search, Capture, Inbox and one utility menu.
    Narrow screens: the same destinations, grouped the same way, in the menu the burger opens. Colours and sizes are tokens from theme.json; no glass. */
 :root { --appnav-w: 224px; --top-h: 56px; }

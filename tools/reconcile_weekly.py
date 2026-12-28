@@ -10,8 +10,8 @@ edits knowledge or calls a paid model. A run counts as good only when the invent
 and nothing it tried to fetch failed; the exit code alone is not trusted.
 
 One run at a time: a lock file in %LOCALAPPDATA%\\Mantis (a lock older than 3 hours, or one whose process is gone, is taken over). A second start
-while one runs is logged as skipped, not as a failure. Up to 3 attempts, 5 minutes apart. The result goes to mantis/tasks/reconcile-weekly.json
-and the log to mantis/tasks/reconcile-weekly.log; maintain.py shows a failed or overdue run on the Health page (`problem()`), the one
+while one runs is logged as skipped, not as a failure. Up to 3 attempts, 5 minutes apart. The result goes to mantis/state/reconcile-weekly.json
+and the log to mantis/state/reconcile-weekly.log; maintain.py shows a failed or overdue run on the Health page (`problem()`), the one
 place failures are already read.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
@@ -24,7 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-STATUS = ROOT / "mantis" / "tasks" / "reconcile-weekly.json"
+STATUS = ROOT / "mantis" / "state" / "reconcile-weekly.json"
 LOG = STATUS.with_suffix(".log")
 LOCK = (Path(os.environ["LOCALAPPDATA"]) / "Mantis" if os.environ.get("LOCALAPPDATA") else ROOT) / "reconcile-weekly.lock"
 TASK = "Mantis weekly reconcile"
@@ -164,7 +164,7 @@ def problem():
     if not s:
         return ""
     if s.get("state") == "failed":
-        return f"The weekly reconcile failed on {s.get('last_end', '?')[:16]}: {s.get('summary', '')}. Log: mantis/tasks/reconcile-weekly.log. Run python tools/reconcile_weekly.py to retry."
+        return f"The weekly reconcile failed on {s.get('last_end', '?')[:16]}: {s.get('summary', '')}. Log: mantis/state/reconcile-weekly.log. Run python tools/reconcile_weekly.py to retry."
     if s.get("last_ok"):
         days = (datetime.now() - datetime.fromisoformat(s["last_ok"])).days
         if days >= OVERDUE_DAYS:

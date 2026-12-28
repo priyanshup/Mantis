@@ -2,7 +2,7 @@
 
 A short, hand-written picture of how Mantis fits together, drawn from the code as it stands on 2026-12-02. It does not replace
 `SYSTEM_ARCHITECTURE.md` (the rules and decisions). Two generated companions hold the detail and are never edited by hand:
-`CODEMAP.md` (every file, its purpose, what it imports) and `MODULE_GRAPH.md` (the imports drawn by layer).
+`generated/CODEMAP.md` (every file, its purpose, what it imports) and `generated/MODULE_GRAPH.md` (the imports drawn by layer).
 
 ## 1. System context
 
@@ -33,7 +33,7 @@ flowchart TB
   theme[site_config/theme.json] -->|theme.py| tokens[tokens.css]
   layout[site_config/layout.json<br/>tabs, groups, screens, widgets] --> app
   pages[site_config/pages.json] --> content
-  chrome[site_chrome.py<br/>top bar, navigation, icons, theme button] --> app
+  chrome[sitebuild/site_chrome.py<br/>top bar, navigation, icons, theme button] --> app
   chrome --> content
   subgraph app [App: index.html, hash routes]
     boot[boot.js<br/>loads data, then scripts] --> core[behaviour-*.js<br/>UI.widget and UI.place]
@@ -49,7 +49,7 @@ flowchart TB
   nav --> content
 ```
 
-- The app is a hash-routed page. `boot.js` downloads the scripts in parallel and runs them in the order of `SCRIPTS` in `site_app.py`;
+- The app is a hash-routed page. `boot.js` downloads the scripts in parallel and runs them in the order of `SCRIPTS` in `sitebuild/site_app.py`;
   they share one global scope, so a repeated top-level name breaks the load (`layout.py` checks this).
 - Content pages are plain generated HTML with a little script; they are fast because nothing is fetched to draw them.
 - Navigation icons are local Lucide SVGs (`site_assets/icons/`, ISC licence, source recorded in its README).
@@ -63,7 +63,7 @@ flowchart LR
   bm --> reg[registers, entities, graph,<br/>search index, health]
   bm --> bs[build_site.py]
   bs --> pb[pagebuild/*<br/>one builder per page type]
-  bs --> sa[site_app.py, site_shell.py]
+  bs --> sa[sitebuild/site_app.py, sitebuild/site_shell.py]
   pb --> out[(built site)]
   sa --> out
   bm --> cm[codemap.py, archgraph.py] --> docs[(docs/system/*.md)]

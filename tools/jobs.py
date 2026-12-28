@@ -29,7 +29,7 @@ ALLOWED_TOOLS = ["Read", "Glob", "Grep", "Edit", "Write", "Bash(python *)", "Bas
 UNATTENDED = """You are running unattended, started by the owner from a button on the Mantis site, as the job
 described below. Do only this job, then stop. Ignore session-start suggestions about other work
 (for example the daily brief) unless the job is that work. Never ask a question: nobody can answer.
-Follow CLAUDE.md, docs/rules/WORKFLOW.md (a short index) and the workflow file named below exactly. Wherever a rule says to stop and ask the
+Follow CLAUDE.md, docs/rules/workflow/README.md (a short index) and the workflow file named below exactly. Wherever a rule says to stop and ask the
 owner (an ambiguous classification, a new conflict, a new assumption below Moderate evidence, an
 edit to an existing digest, anything you are unsure about), do not guess and do not do that step:
 leave the item where it is and list it at the end under a line starting "NEEDS YOU:" with one
@@ -66,18 +66,18 @@ JOBS = {
         "section 4 items 1 and 2 for this card, then `python tools/build_map.py`. Do not run finish. If the "
         "packet shows nothing new, say so and stop.")},
     "daily-brief": {"label": "Prepare today's brief", "kind": "claude", "prompt": (
-        "Job: prepare today's daily brief per WORKFLOW 'Daily brief and the owner's tasks': run "
+        "Job: prepare today's daily brief per workflow/day.md 'Daily brief and the owner's tasks': run "
         "`python tools/tasks.py context`, write up to 5 suggestions and save them with "
         "`python tools/tasks.py suggest <file>`.")},
     "meeting-brief": {"label": "Prepare a meeting brief", "kind": "claude", "arg": "who", "prompt": (
-        "Job: prepare a meeting brief for '{arg}' per WORKFLOW 'Meeting briefs': run "
+        "Job: prepare a meeting brief for '{arg}' per workflow/day.md 'Meeting briefs': run "
         "`python tools/brief.py gather \"{arg}\"`, write the brief as JSON and save it with "
         "`python tools/brief.py save <file>`.")},
     "status-update": {"label": "Weekly status update", "kind": "claude", "prompt": (
-        "Job: write this week's status update per WORKFLOW 'Meeting briefs' (the status kind): run "
+        "Job: write this week's status update per workflow/day.md 'Meeting briefs' (the status kind): run "
         "`python tools/brief.py status`, write the update as JSON and save it with `python tools/brief.py save <file>`.")},
     "handover": {"label": "Prepare a handover", "kind": "claude", "arg": "who", "prompt": (
-        "Job: prepare the handover for '{arg}' for the owner's next away period, per WORKFLOW 'Away "
+        "Job: prepare the handover for '{arg}' for the owner's next away period, per workflow/day.md 'Away "
         "planner and handover': run `python tools/away.py gather \"{arg}\"`, write the handover and save it "
         "with `python tools/away.py save <file>`.")},
     # One step (MANTIS-IMP-085): code picks the passages and calls the model once, in-process; no agent, no prompt here
@@ -306,7 +306,7 @@ def run(job, on_done=None):
                        summary="Site, map and cards rebuilt." if ok else "The rebuild failed: " + r.stderr.strip().splitlines()[-1][:300])
         elif job["type"] == "skip-brief":
             sys.path.insert(0, str(ROOT / "tools"))
-            import tasks_store
+            from daily import tasks_store
             p = tasks_store.SUGGEST
             p.write_text(json.dumps({"date": date.today().isoformat(), "items": [], "skipped": True}, indent=1), encoding="utf-8")
             job.update(state="done", summary="Today's brief is skipped. It comes back tomorrow.")

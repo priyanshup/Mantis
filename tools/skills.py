@@ -18,6 +18,7 @@ import hashlib
 import json
 import re
 import shutil
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -127,11 +128,17 @@ def _copy(src, dst):
     shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__", ".git"))
 
 
+def git_env():
+    """The environment for a git child that works on its own folder: without the GIT_DIR, GIT_INDEX_FILE and
+    GIT_WORK_TREE a commit hook passes down, which would point it at the Mantis repo itself (it once set core.bare there)."""
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+
+
 def _fetch(e, tmp):
     f = e["fetch"]
     d = Path(tmp) / e["name"]
     for cmd in (["git", "clone", "--quiet", f["repo"], str(d)], ["git", "-C", str(d), "checkout", "--quiet", f["commit"]]):
-        r = subprocess.run(cmd, capture_output=True, text=True)
+        r = subprocess.run(cmd, capture_output=True, text=True, env=git_env())
         if r.returncode:
             raise RuntimeError(f"{e['name']}: could not fetch {f['repo']} at {f['commit']}: {(r.stderr or r.stdout).strip()[:200]}")
     src = d / f.get("path", "")

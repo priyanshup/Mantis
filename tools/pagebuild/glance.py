@@ -1,6 +1,6 @@
 """The top of a feature card's Overview and Evidence tab, and the one rule for counting a card's questions (scopes). Existing facts only."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-from assoc import tiers
+from knowledge.assoc import tiers
 from pagebuild.frame import fresh
 from pagebuild.text import esc
 

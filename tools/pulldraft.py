@@ -14,7 +14,7 @@ questions, the card's own claims and the headline.
 """
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re, shutil
-import knowledge_log
+from knowledge import knowledge_log
 from datetime import date as _date
 from pathlib import Path
 

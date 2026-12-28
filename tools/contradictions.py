@@ -8,7 +8,7 @@ cheaply: the source's Summary, Business Rules and Next Steps; the curated summar
 that links it; and the same parts of the three most similar sources. Dated statements (go-live,
 launch, pilot, deadline...) are listed first, because a moved date is the most common clash.
 
-What Claude does with it (docs/rules/WORKFLOW.md, ingest step 7 and "Refresh summary"): for each
+What Claude does with it (docs/rules/workflow/README.md, ingest step 7 and "Refresh summary"): for each
 statement that disagrees with the card or another source on a date, number, scope, owner or
 meaning, record an unconfirmed conflict with both statements and their sources, status
 "Unconfirmed (possible conflict found <date> by the contradiction check)". The owner settles it on

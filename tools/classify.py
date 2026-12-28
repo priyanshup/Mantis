@@ -8,7 +8,7 @@ Scores each existing digest by title, topic and entity overlap (0 to 1) and give
 using the cut-offs in tools/classify_config.json:
     score >= version  -> likely a NEW VERSION of the top match: proceed as a version, report it
     score <  new      -> NEW DOCUMENT: proceed without asking
-    otherwise         -> AMBIGUOUS: stop and ask the owner (WORKFLOW_RULES, Ingestion step 3)
+    otherwise         -> AMBIGUOUS: stop and ask the owner (RULES_AND_TERMS, Ingestion step 3)
 Entities are compared on canonical names, so a product and its registered alias count as one.
 """
 import argparse, json, re, sys
@@ -25,14 +25,14 @@ STOP = {"the", "a", "an", "and", "or", "of", "for", "to", "in", "on", "with", "b
 
 def front(text):
     sys.path.insert(0, str(Path(__file__).parent))
-    import frontmatter   # the one shared reader (MANTIS-IMP-063)
+    from knowledge import frontmatter   # the one shared reader (MANTIS-IMP-063)
     return frontmatter.parse(text)
 
 
 def aliases():
     try:
         sys.path.insert(0, str(Path(__file__).parent))
-        import kgraph
+        from knowledge import kgraph
         reg, _ = kgraph.register()
         out = {}
         for name, e in reg.items():

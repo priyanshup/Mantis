@@ -79,7 +79,7 @@ class WhatIsCopied(BackupCase):
         """The 2026-12-23 review: the waiting list (mirror/state.json), the inbox and the local project notes existed only in the OneDrive folder."""
         keep = ("mantis/00_inbox/meeting-notes.md", "mantis/mirror/state.json", "mantis/mirror/inventory.json", "mantis/mirror/jira/index.json",
                 "mantis/mirror/confluence/index.json", "mantis/knowledge/map/freshness.json", "mantis/knowledge/map/health-state.json",
-                "docs/project/IMPROVEMENT_BACKLOG.md", "docs/project/reviews/open/x/REVIEW.md", "docs/system/ARCHITECTURE_DECISIONS.md", "CLAUDE.local.md")
+                "docs/project/IMPROVEMENT_BACKLOG.md", "docs/project/reviews/open/x/REVIEW.md", "docs/system/DECISION_LOG.md", "CLAUDE.local.md")
         for rel in keep:
             put(self.root, rel)
         got = self.names(backup.make("2026-11-12")[0])

@@ -7,7 +7,7 @@ Checks, each one a failure that has happened before:
   code      every tool parses; every tool imports without running (a broken string once stopped the server)
   js        the site script parses (node --check), when Node is installed
   css       the stylesheet's braces balance
-  docs      every "rules: <Section>" in the workflow files names a real section of WORKFLOW_RULES.md;
+  docs      every "rules: <Section>" in the workflow files names a real section of RULES_AND_TERMS.md;
             every docs/ and tools/ path mentioned in the rules exists; the tool list in tools/README.md
             matches the tools on disk (python tools/toollist.py writes it)
   tools     read-only commands answer: entry.py check, answers.py, mishear.py, assets.py status,
@@ -26,6 +26,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 T = ROOT / "tools"
 sys.path.insert(0, str(T))
+LIBS = ("knowledge", "daily", "sitebuild", "checks")   # library packages: modules the commands import, none run by path (tools/README.md)
 NO_IMPORT = {"build_map", "selftest", "peek", "session_start"}   # scripts that act on import; this file is the test
 fails = []
 
@@ -36,7 +37,7 @@ def check(name, ok, detail=""):
 
 
 def code():
-    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py")), *sorted((T / "site_assets" / "pages" / "js").glob("*.js"))]:
+    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py")), *[p for k in LIBS for p in sorted((T / k).glob("*.py"))], *sorted((T / "site_assets" / "pages" / "js").glob("*.js"))]:
         bad = re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", p.read_text(encoding="utf-8"))
         if bad:   # a control character in code: the mark of a shell-quoting accident ("\b" becoming a backspace)
             line = p.read_text(encoding="utf-8")[:bad.start()].count("\n") + 1
@@ -44,7 +45,7 @@ def code():
     import pagecheck
     for problem in pagecheck.check():   # page builders: names resolve, nothing unused, no cycles, small modules
         check("pagebuild", False, problem)
-    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py"))]:
+    for p in [*sorted(T.glob("*.py")), *sorted((T / "pagebuild").glob("*.py")), *sorted((T / "webserver").glob("*.py")), *sorted((T / "pullkit").glob("*.py")), *sorted((T / "atlassian").glob("*.py")), *[p for k in LIBS for p in sorted((T / k).glob("*.py"))]]:
         try:
             ast.parse(p.read_text(encoding="utf-8"), filename=p.name)
         except SyntaxError as e:
@@ -52,7 +53,7 @@ def code():
             continue
         if p.stem not in NO_IMPORT:
             try:
-                importlib.import_module((p.parent.name + "." if p.parent.name in ("pagebuild", "webserver", "pullkit", "atlassian") else "") + p.stem)
+                importlib.import_module((p.parent.name + "." if p.parent.name in ("pagebuild", "webserver", "pullkit", "atlassian", *LIBS) else "") + p.stem)
             except SystemExit:
                 pass
             except Exception as e:
@@ -127,15 +128,15 @@ def _local_only(path):
 
 
 def docs():
-    rules = (ROOT / "docs" / "rules" / "WORKFLOW_RULES.md").read_text(encoding="utf-8")
+    rules = (ROOT / "docs" / "rules" / "RULES_AND_TERMS.md").read_text(encoding="utf-8")
     heads = {h.strip().lower() for h in re.findall(r"(?m)^#{2,4} (.+)$", rules)}
-    wf = [ROOT / "docs" / "rules" / "WORKFLOW.md", *sorted((ROOT / "docs" / "rules" / "workflow").glob("*.md"))]
+    wf = [ROOT / "docs" / "rules" / "workflow" / "README.md", *sorted((ROOT / "docs" / "rules" / "workflow").glob("*.md"))]
     for f in wf:
         for ref in re.findall(r"rules: ([^)\n;]+)", f.read_text(encoding="utf-8")):
             for name in re.split(r",| and ", ref):
                 name = name.strip().strip("`.").strip()
                 if name and not any(h.startswith(name.lower()) or name.lower() in h for h in heads):
-                    check("docs", False, f"{f.name} points to 'rules: {name}', not a section of WORKFLOW_RULES.md")
+                    check("docs", False, f"{f.name} points to 'rules: {name}', not a section of RULES_AND_TERMS.md")
     for f in [ROOT / "CLAUDE.md", ROOT / "AGENTS.md", *(ROOT / "docs").rglob("*.md")]:
         if "project" in f.parts:
             continue
@@ -180,9 +181,9 @@ def skills():
 def requirements():
     """Every third-party import in tools/ is listed in requirements.txt (IMP-112 item 3), so a fresh machine can build."""
     dist = {"PIL": "pillow", "docx": "python-docx", "markdown": "markdown", "markdownify": "markdownify", "pypdf": "pypdf", "openpyxl": "openpyxl", "pptx": "python-pptx"}
-    local = {p.stem for p in T.glob("*.py")} | {"pagebuild", "webserver", "pullkit", "atlassian"}
+    local = {p.stem for p in T.glob("*.py")} | {"pagebuild", "webserver", "pullkit", "atlassian", *LIBS}
     listed = {re.split(r"[=<>~! #]", l.strip(), maxsplit=1)[0].lower() for l in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")}
-    for p in [*T.glob("*.py"), *(T / "pagebuild").glob("*.py"), *(T / "webserver").glob("*.py")]:
+    for p in [*T.glob("*.py"), *(T / "pagebuild").glob("*.py"), *(T / "webserver").glob("*.py"), *[p for k in LIBS for p in (T / k).glob("*.py")]]:
         if p.stem == "guard_browser":   # runs under the Playwright tool's own interpreter (tools/uitest/README.md), not this one
             continue
         for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
@@ -195,7 +196,7 @@ def requirements():
 def broad_excepts():
     """A broad `except Exception` (or a bare except) hides a failure unless it reports it or says why not (IMP-112 item 4).
     Allowed: the handler uses the exception (prints, records or returns it), or the except line carries a comment saying why."""
-    for p in [*T.glob("*.py"), *(T / "pagebuild").glob("*.py"), *(T / "webserver").glob("*.py")]:
+    for p in [*T.glob("*.py"), *(T / "pagebuild").glob("*.py"), *(T / "webserver").glob("*.py"), *[p for k in LIBS for p in (T / k).glob("*.py")]]:
         src = p.read_text(encoding="utf-8")
         lines = src.splitlines()
         for n in ast.walk(ast.parse(src)):

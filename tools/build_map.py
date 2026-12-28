@@ -41,7 +41,7 @@ def lap(stage):
 
 
 def front_matter(text):
-    import frontmatter   # the one shared reader (MANTIS-IMP-063)
+    from knowledge import frontmatter   # the one shared reader (MANTIS-IMP-063)
     return frontmatter.parse(text)
 
 
@@ -149,7 +149,7 @@ def collect_edges(docs):
 
 def build_features(cards, card_of, epics, stories, gaps):
     """One record per roadmap feature (front matter "work": business, technical or both; features default to business)."""
-    import cards as cards_mod
+    from knowledge import cards as cards_mod
     features = []
     for slug, (p, fm) in cards.items():
         page = OUTP / "confluence" / f"{slug}.md"
@@ -173,7 +173,7 @@ def build_features(cards, card_of, epics, stories, gaps):
 
 def build_topics(all_cards):
     """One record per topic card."""
-    import cards as cards_mod
+    from knowledge import cards as cards_mod
     topics = [{"slug": c["slug"], "title": c["title"], "type": "topic", "kind": "topic", "card": c["path"].relative_to(M).as_posix(),
                "docs": c["linked"], "new_docs": c["new"], "covered": c["covered"], "updated": c["fm"].get("updated", ""),
                "match": c["fm"].get("match_topics", []), "work": cards_mod.card_work(c)}
@@ -317,7 +317,7 @@ def stage_assets(docs):
 
 def stage_cards_and_changes(docs, summaries, gaps, asms, cfls, all_cards, cards, epics, stories, features, kg, asset_list):
     """Regenerate the cards, the card-citation record, the topic and digest-health files and changes.json."""
-    import cards as cards_mod
+    from knowledge import cards as cards_mod
     _deferred = {rid: r for reg in (gaps, asms, cfls) for rid, r in reg.items() if r["status"].lower().startswith("deferred")}
     _c = cards_mod.write(all_cards, docs, summaries, gaps, kg["entities"], is_open, asset_list, _deferred)
     # A citation a card had last build and no longer has (a lost edit), or a source listed but never cited, is recorded for the Health page (IMP-093)
@@ -351,7 +351,7 @@ def stage_cards_and_changes(docs, summaries, gaps, asms, cfls, all_cards, cards,
 
 def write_cards_md(docs, all_cards):
     """cards.md: one line per card, suggested new cards and cards to split."""
-    import cards as cards_mod
+    from knowledge import cards as cards_mod
     suggest = cards_mod.uncovered_tags(all_cards, docs)
     rows = ["# Cards", "", "Generated. Read a subject's card before any digest: `mantis/knowledge/features/<slug>.md` or",
             "`mantis/knowledge/topics/<slug>.md`. new = linked sources the curated summary does not cover yet;",
@@ -473,13 +473,13 @@ def stage_health_and_codemap():
             print(f"Health report skipped: {e}")
 
     _sig = sitecache.stage_signature([ROOT / "tools"])
-    if sitecache.stage_unchanged("codemap", _sig, ROOT / "docs" / "system" / "CODEMAP.md"):
+    if sitecache.stage_unchanged("codemap", _sig, ROOT / "docs" / "system" / "generated" / "CODEMAP.md"):
         print("Code map: nothing changed, kept.")
     else:
         try:
-            import codemap   # docs/system/CODEMAP.md: which file does what (MANTIS-IMP-106)
+            import codemap   # docs/system/generated/CODEMAP.md: which file does what (MANTIS-IMP-106)
             codemap.main()
-            import archgraph   # docs/system/MODULE_GRAPH.md: the same imports, drawn by layer
+            import archgraph   # docs/system/generated/MODULE_GRAPH.md: the same imports, drawn by layer
             archgraph.main()
             sitecache.stage_done("codemap", _sig)
         except Exception as e:
@@ -489,7 +489,7 @@ def stage_health_and_codemap():
 def stage_folder_guide():
     """The folder guide, the folder tree in README.md and the README web page, all from their one source each. Cheap: they write only what changed."""
     try:
-        import folderguide, readme_html   # docs/system/FOLDER_GUIDE.md and the tree come from docs/system/FOLDERS.json; docs/mantis-readme.html from README.md
+        import folderguide, readme_html   # docs/system/generated/FOLDER_GUIDE.md and the tree come from docs/system/FOLDERS.json; docs/mantis-readme.html from README.md
         for p in folderguide.write():
             print(f"Folder guide: {p}")
         if readme_html.stale():
@@ -533,8 +533,8 @@ def main():
     write_topics_md(by_topic)
 
     # Features and work items: card front matter + outputs (pages, epics, stories)
-    # Cards (tools/cards.py): roadmap features in knowledge/features/, other subjects in knowledge/topics/.
-    import cards as cards_mod
+    # Cards (tools/knowledge/cards.py): roadmap features in knowledge/features/, other subjects in knowledge/topics/.
+    from knowledge import cards as cards_mod
     all_cards = cards_mod.link(cards_mod.load(front_matter), docs, summaries)
     import steps as steps_mod   # "Next steps" tables on cards -> map/steps.json (MANTIS-IMP-023)
     steps_mod.build()
@@ -549,8 +549,8 @@ def main():
     features = build_features(cards, card_of, epics, stories, gaps)
     topics = build_topics(all_cards)
     write_features_and_topics(features, epics, stories, topics)
-    # Entity graph (tools/kgraph.py): writes entities.json, entities.md, entity-graph.md, entity-candidates.md
-    import kgraph
+    # Entity graph (tools/knowledge/kgraph.py): writes entities.json, entities.md, entity-graph.md, entity-candidates.md
+    from knowledge import kgraph
     kg = kgraph.build(docs, features + topics)
 
     lap("graph and entities")

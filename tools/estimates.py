@@ -12,7 +12,7 @@ Each row is matched to a card by the words it shares with the card's title, slug
 weak matches are listed, never applied. `apply` writes `estimate_2027` (for example "High
 complexity, Extra large effort") and `estimate_source` (the sheet's document ID) into each
 matched card's front matter, so the Roadmap and the cards show it. Ingest the sheet as a document
-first (docs/rules/WORKFLOW.md), so the estimate is cited. Needs openpyxl for .xlsx.
+first (docs/rules/workflow/README.md), so the estimate is cited. Needs openpyxl for .xlsx.
 """
 import csv, re, sys
 from pathlib import Path

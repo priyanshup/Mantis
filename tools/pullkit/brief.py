@@ -128,7 +128,7 @@ def _reconcile():
 
 def _protection():
     try:
-        import protect_status
+        from checks import protect_status
         return protect_status.status()
     except Exception as e:   # the page says it could not be read; the pull status itself still answers
         return {"error": str(e)[:200]}

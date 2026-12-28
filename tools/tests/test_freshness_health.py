@@ -7,7 +7,7 @@ from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(TOOLS))
-import healthstate as hs
+from checks import healthstate as hs
 import maintain
 
 AREA = maintain.FRESH_AREA
@@ -158,7 +158,7 @@ class SessionLineTests(unittest.TestCase):
 class GroupRowTests(unittest.TestCase):
     def test_item_with_link_shows_in_things_to_do(self):
         import json, tempfile
-        import site_app
+        from sitebuild import site_app
         items, _ = run_health(fake({"findings": [finding()], "gaps": ["g"]}))
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "health.json"

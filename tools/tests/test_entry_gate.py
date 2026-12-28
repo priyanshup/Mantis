@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import entry
-import knowledge_log
+from knowledge import knowledge_log
 
 GAP = "MANTIS-GAP-001"
 CFL = "MANTIS-CFL-001"

@@ -4,9 +4,9 @@ import os, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import cards
+from knowledge import cards
 import cardreview
-import frontmatter
+from knowledge import frontmatter
 
 D = "MANTIS" + "-DOC-"
 

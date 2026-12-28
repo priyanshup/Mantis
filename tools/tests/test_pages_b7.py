@@ -114,9 +114,9 @@ class LibraryEngineDocs(unittest.TestCase):
 
 class SkipLink(unittest.TestCase):
     def test_every_content_page_starts_with_a_skip_link_to_main(self):
-        import site_shell
-        with mock.patch("site_chrome.head_links", return_value=""), mock.patch("site_chrome.sidebar", return_value="<aside><a href='x'>x</a></aside>"), \
-             mock.patch("site_chrome.topbar", return_value=""):
+        from sitebuild import site_shell
+        with mock.patch("sitebuild.site_chrome.head_links", return_value=""), mock.patch("sitebuild.site_chrome.sidebar", return_value="<aside><a href='x'>x</a></aside>"), \
+             mock.patch("sitebuild.site_chrome.topbar", return_value=""):
             html = site_shell.shell("library", "T", "<p>body</p>")
         body = html.split("<body>", 1)[1]
         self.assertTrue(body.lstrip().startswith('<a class="skip-link" href="#main">Skip to content</a>'))

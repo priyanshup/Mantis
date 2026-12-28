@@ -1,6 +1,6 @@
 """Page chrome both page shells share: head links, theme-colour meta tags and the theme switch (stdlib only; MANTIS-IMP-107).
 
-The app page (site_app.py) and the detail pages (site_common.shell) each build their own header, but anything that appears in
+The app page (sitebuild/site_app.py) and the detail pages (site_common.shell) each build their own header, but anything that appears in
 both comes from here, so it is written once. Colours come from site_config/theme.json, never from this file.
 """
 import functools
@@ -30,7 +30,7 @@ def stylesheets(base, page_css, header=True):
     return f'<link rel="stylesheet" href="{base}assets/tokens.css">{h}<link rel="stylesheet" href="{base}{page_css}"><link rel="stylesheet" href="{base}assets/chrome.css">'
 
 
-ICON_DIR = Path(__file__).resolve().parent / "site_assets" / "icons"   # Lucide (ISC licence): see icons/README.md for the source and the licence
+ICON_DIR = Path(__file__).resolve().parent.parent / "site_assets" / "icons"   # Lucide (ISC licence): see icons/README.md for the source and the licence
 NAV_ICONS = {"today": "calendar-check", "tasks": "list-checks", "meetings": "calendar-clock", "questions": "message-circle-question-mark", "features": "layers",
              "library": "library", "people": "users", "growth": "trending-up", "sources": "database", "health": "shield-check"}
 

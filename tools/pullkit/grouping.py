@@ -6,7 +6,7 @@ from atlassian import atl_client
 from atlassian import atl_store
 from atlassian import atl_updates
 import buildlock
-import frontmatter
+from knowledge import frontmatter
 import textcache
 from pullkit import skipundo
 from pullkit.state import NEW_ROW, ROOT, cards, cmd_skip, state

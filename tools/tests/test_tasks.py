@@ -1,4 +1,4 @@
-"""Task list rules (tools/tasks_store.py): what a task must have, what the daily rollover keeps and forgets, and when two titles are the same task.
+"""Task list rules (tools/daily/tasks_store.py): what a task must have, what the daily rollover keeps and forgets, and when two titles are the same task.
 Files live in a temp folder; dates are relative to today so the tests never go stale."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import json, tempfile, unittest
@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from unittest import mock
 
-import tasks_store as T
+from daily import tasks_store as T
 
 
 def days_ago(n):

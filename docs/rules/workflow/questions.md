@@ -1,6 +1,6 @@
 # Questions to Mantis
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: The owner asks Mantis a question, in chat or with the Ask box on the Today page (MANTIS-IMP-081).
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: The owner asks Mantis a question, in chat or with the Ask box on the Today page (MANTIS-IMP-081).
 
 ## Search Mantis first (every assistant, every entry point)
 

@@ -1,4 +1,4 @@
-"""The knowledge history (tools/knowledge_log.py, review B19): one whole line per change, no source content, safe with several writers, a torn line
+"""The knowledge history (tools/knowledge/knowledge_log.py, review B19): one whole line per change, no source content, safe with several writers, a torn line
 skipped and counted, a failure to log returned as False and said in the route's own output, and Sources > History stating what the history does not
 cover. Every write goes to a temp folder: knowledge_log.LOG is patched, and the routes run on made-up files."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
@@ -6,7 +6,7 @@ import contextlib, io, json, os, shutil, subprocess, tempfile, threading, unitte
 from pathlib import Path
 from unittest import mock
 
-import knowledge_log
+from knowledge import knowledge_log
 
 TOOLS = Path(__file__).resolve().parent.parent
 
@@ -95,7 +95,7 @@ class Concurrent(Temp):
         self.assertEqual((r["total"], r["unreadable"]), (200, 0))
 
     def test_processes_keep_every_line_whole(self):
-        code = ("import sys; sys.path.insert(0, sys.argv[1]); import knowledge_log\n"
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); from knowledge import knowledge_log\n"
                 "for i in range(30): assert knowledge_log.record('entry.note', 'proc note %d' % i, ['a.md'], detail='y' * 150)")
         env = {**os.environ, "MANTIS_KNOWLEDGE_LOG": str(self.log)}
         ps = [subprocess.Popen([sys.executable, "-c", code, str(TOOLS)], env=env) for _ in range(4)]
@@ -305,7 +305,7 @@ class Coverage(unittest.TestCase):
         out = set()
         for p in TOOLS.rglob("*.py"):
             rel = p.relative_to(TOOLS).as_posix()
-            if rel.startswith(("tests/", "uitest/")) or rel == "knowledge_log.py" or "node_modules" in rel:
+            if rel.startswith(("tests/", "uitest/")) or rel == "knowledge/knowledge_log.py" or "node_modules" in rel:
                 continue
             t = p.read_text(encoding="utf-8", errors="replace")
             if "knowledge_log.record(" in t:

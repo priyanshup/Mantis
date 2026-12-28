@@ -1,4 +1,4 @@
-"""Diagram rendering (tools/diagramrender.py): Mermaid source and inline SVG from a validated spec, pure and deterministic."""
+"""Diagram rendering (tools/sitebuild/diagramrender.py): Mermaid source and inline SVG from a validated spec, pure and deterministic."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 import time
@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import diagramrender as dr
+from sitebuild import diagramrender as dr
 
 KNOWLEDGE_ID = "MANTIS" + "-DOC-" + "0042"      # built from parts so the leak check does not flag the test file
 

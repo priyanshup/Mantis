@@ -7,7 +7,7 @@ import json, tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import frontmatter
+from knowledge import frontmatter
 import meetingnotes as mn
 
 MEETING = "Weekly sync"

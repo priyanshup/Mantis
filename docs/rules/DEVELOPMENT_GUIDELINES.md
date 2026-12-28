@@ -35,9 +35,9 @@ Look and layout rules are in `DESIGN.md`; this file is about how the code is org
 | Content pages: one Python module per page type | `tools/pagebuild/<type>.py` (feature, work, topic, people, library, decisions, diagrams, changes) | `pagecheck.py`, `site_pages.py`, `pagefn-check.js` |
 | The site server, by job | `tools/webserver/` (`config`, `watching`, `inbox`, `focus`, `lifecycle`, `routes`, `handler`); `serve.py` only starts and stops it | `pagecheck.py` |
 | What the pages share | `tools/pagebuild/` `paths`, `text`, `labels`, `registry`, `markup`, `loaders`, `frame`, `day` | `pagecheck.py` |
-| The page frame, scripts and styles | `site_shell.py`, `assets/pages/js`, `assets/pages/css` | `site_pages.py`, `pagefn-check.js` |
-| The header and the theme switch, shared | `header.css`, `chrome.css`, `site_chrome.py` | |
-| What each file is for | `docs/system/CODEMAP.md` (generated) | `codemap.py --check` |
+| The page frame, scripts and styles | `sitebuild/site_shell.py`, `assets/pages/js`, `assets/pages/css` | `site_pages.py`, `pagefn-check.js` |
+| The header and the theme switch, shared | `header.css`, `chrome.css`, `sitebuild/site_chrome.py` | |
+| What each file is for | `docs/system/generated/CODEMAP.md` (generated) | `codemap.py --check` |
 
 Find code by the code map and the file names, not by opening files.
 

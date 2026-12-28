@@ -19,8 +19,8 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import frontmatter
-from queryterms import expand
+from knowledge import frontmatter
+from knowledge.queryterms import expand
 
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"

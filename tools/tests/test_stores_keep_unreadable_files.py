@@ -5,7 +5,7 @@ import tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import datafile, followups, growth, pull, schedule, tasks_store
+import followups, growth, pull, schedule; from daily import datafile; from daily import tasks_store
 from atlassian import atl_client
 
 BAD = '{"rev": 4, "items": [ this is not json'

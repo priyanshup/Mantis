@@ -1,6 +1,6 @@
 # Pull: what changed since the last pull
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file when the
+Part of the workflow (index and the rules for every task: `README.md`). Use this file when the
 owner says "pull" or presses the Pull button. Only the owner starts a pull; never start one yourself.
 
 Code fetches, diffs and sorts. You read only the changes, once per card. Cards and the site are
@@ -17,7 +17,7 @@ no longer paused and a diff-before-apply step exists.
 request is worded. Approval is the owner writing "apply" (or "approve") after seeing the proposal. Then record it: `python tools/pull.py approve "<their words>"`.
 While `pull` is paused, `pull.py done`, `pull.py finish` and `pulldraft.py apply|cardnote|all` refuse without it. An approval covers the changes waiting when it was
 recorded; one queued or changed after it (a second fetch in the same pull, the weekly reconcile) makes them refuse again until the owner has seen it and written
-"apply" again. The owner's words are kept in `mantis/tasks/pull-approval.json`. Inbox digests, register entries and card edits made
+"apply" again. The owner's words are kept in `mantis/state/pull-approval.json`. Inbox digests, register entries and card edits made
 by hand are covered by the same rule. A write made without approval is reported to the owner, never quietly kept or reverted.
 
 **What the approval check does not do.** Keep this list true when the check changes (the same list is in `tools/pullkit/approval.py`):
@@ -37,7 +37,7 @@ in after the packet or preview stays waiting, and the command names it: run the 
 ## Two routes: the limited in-app route and the full pull in chat
 
 **Limited in-app route (Sources: Fetch and preview, then Apply).** Code only, no model, and `pull` and `refresh-card` stay paused as jobs. Fetch and preview reads Jira and
-Confluence and writes only the mirror, the pull state and one proposal file (`mantis/tasks/pull-proposal.json`). For each card with something waiting, a pull digest for
+Confluence and writes only the mirror, the pull state and one proposal file (`mantis/state/pull-proposal.json`). For each card with something waiting, a pull digest for
 this month and changes it can read, the proposal holds the exact bytes of: the digest's dated section (with its Summary sentence and Change Log line), the card's "Changes of
 <date>" paragraph, the copy of the source packet, and the digested mark. The owner ticks cards (or "Select all eligible") and presses Apply. Apply writes those saved bytes
 and nothing regenerated, after checking the proposal's id, seal and age (24 hours), the source packet, every destination's hash and that the items still wait unchanged; a card
@@ -100,11 +100,11 @@ Weekly: the Windows task "Mantis weekly reconcile" runs `python tools/reconcile_
 local (a missed start runs when the computer is next on). It runs `atl.py reconcile --fetch` once, under a lock so
 two runs never overlap, with 3 attempts 5 minutes apart. It fetches only into the mirror and the waiting list,
 never digests, edits knowledge or calls a paid model. A run counts as good only if the inventory it wrote is
-complete for both products with nothing failed. The result is in `mantis/tasks/reconcile-weekly.json` and the log
-in `mantis/tasks/reconcile-weekly.log`; a failed or 9-day-old run shows as a warning on the Health page.
+complete for both products with nothing failed. The result is in `mantis/state/reconcile-weekly.json` and the log
+in `mantis/state/reconcile-weekly.log`; a failed or 9-day-old run shows as a warning on the Health page.
 `python tools/reconcile_weekly.py status` shows the last run, `uninstall` removes the task.
 Text the owner approved and that was written on a card by hand, outside a digest, is listed in
-`mantis/tasks/applied-by-hand.json`. `python tools/pullkit/backlog.py applied` shows those items: they stay in the
+`mantis/state/applied-by-hand.json`. `python tools/pullkit/backlog.py applied` shows those items: they stay in the
 queue, and the card pass must not write them again unless the ticket changed after the hand edit. Nothing is
 cleared automatically.
 

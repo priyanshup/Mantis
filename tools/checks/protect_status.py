@@ -76,7 +76,7 @@ def collect():
     except Exception as e:
         out["drill"] = {"error": str(e)[:200]}
     try:
-        import knowledge_log
+        from knowledge import knowledge_log
         h = knowledge_log.read(1)   # times and counts only: no entry text reaches the page from here
         f = h.get("failure") or None
         out["history"] = {"failure": None if not f else {"time": f.get("time", ""), "count": f.get("count", 1)},

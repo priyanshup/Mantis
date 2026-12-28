@@ -24,7 +24,7 @@ from pagebuild.people import page_people, people_data
 from pagebuild.registry import ASSETS, CHANGES, DRAFTS, FOCUS, GRAPH, OPEN, READY, TOPICS
 from pagebuild.topic import page_topic
 from pagebuild.work import page_loose, page_work
-from site_app import page_app, static_json
+from sitebuild.site_app import page_app, static_json
 
 
 # ---------- Build ----------

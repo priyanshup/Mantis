@@ -13,7 +13,7 @@ Contract (fixed; other modules call it):
 
     read(limit=10) -> {"entries": newest first, "total", "unreadable", "failure", "started", "log"}   for Sources > History and Health
 
-Where it lives: mantis/tasks/knowledge-history.jsonl, one JSON object per line. mantis/ is ignored by git except its README (the .gitignore
+Where it lives: mantis/state/knowledge-history.jsonl, one JSON object per line. mantis/ is ignored by git except its README (the .gitignore
 allow-list), and mantis/tasks/ is in the daily backup (backup.py INCLUDE), so the history stays on this machine and is restored with the rest.
 
 What it is and is not (keep this true; the Sources > History widget says the same):
@@ -31,8 +31,8 @@ import json, os, threading
 from datetime import datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-LOG = Path(os.environ["MANTIS_KNOWLEDGE_LOG"]) if os.environ.get("MANTIS_KNOWLEDGE_LOG") else ROOT / "mantis" / "tasks" / "knowledge-history.jsonl"   # tests point it elsewhere
+ROOT = Path(__file__).resolve().parent.parent.parent
+LOG = Path(os.environ["MANTIS_KNOWLEDGE_LOG"]) if os.environ.get("MANTIS_KNOWLEDGE_LOG") else ROOT / "mantis" / "state" / "knowledge-history.jsonl"   # tests point it elsewhere
 NOT_RECORDED = "written, but not recorded in the history"
 # What the history records and what it does not, shown on Sources > History. tests/test_knowledge_log.py checks it against the code: every module
 # that writes an entry is named under COVERED, and no module under NOT_COVERED writes one. (module, what it covers or leaves out)
@@ -45,6 +45,7 @@ COVERED = [
     ("inbox_outcomes.py", "inbox decisions and their undo, on Sources or the command line"),
     ("webserver/routes.py", "Map, Skip and their Undo on Sources"),
     ("cardpass.py", "applying a card pass proposal, only as the bytes whose sha the owner gave"),
+    ("folder_moves.py", "the one-off move of data files to state/, transcripts/ and outputs/files/ (names only)"),
 ]
 NOT_COVERED = [
     (None, "files edited directly, by hand or by an assistant, including the steps of a chat ingest that edit files"),
@@ -56,7 +57,7 @@ NOT_COVERED = [
     ("atl.py", "settings and mirror writes outside Map and Skip (filters, atl.py issue and page)"),
     ("webserver/focus.py", "follow, roadmap and archive choices on Features (the focus file)"),
     ("assets.py", "image ignore decisions and the image register"), ("support.py", "the source-support verdicts and their run log"),
-    ("cards.py", "the generated part of each card, rewritten by every rebuild"), ("index_gen.py", "the generated document index pages"),
+    ("knowledge/cards.py", "the generated part of each card, rewritten by every rebuild"), ("index_gen.py", "the generated document index pages"),
     ("changes.py", "the change log and output sync files the rebuild keeps"), ("diagramdraft.py", "diagram drafts saved under outputs"),
     ("jobguard.py", "putting back files an unattended job changed, and its restore command"),
     ("backup.py", "restoring a file from a daily backup"),

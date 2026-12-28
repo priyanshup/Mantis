@@ -11,7 +11,7 @@ not closed in a meeting is still there for the next one. "raise": a topic the ow
 up; "wait": something the owner is waiting for from that person (chase on the chase date).
 Steps on cards that are waiting on someone are shown alongside, read from the cards (tools/steps.py).
 """
-import datafile
+from daily import datafile
 import json, os, sys, time, uuid
 from datetime import date
 from pathlib import Path

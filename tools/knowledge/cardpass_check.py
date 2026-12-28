@@ -24,7 +24,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import re
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 _MON = "|".join(m.capitalize() for m in MONTHS)
@@ -75,7 +75,7 @@ def quotes(text):
 def evidence_text(digest_text):
     """What a digest says, for these checks: its body without the Change Log, plus its document date (front matter dates such as
     generated_on are when Mantis processed it, not facts)."""
-    import frontmatter
+    from knowledge import frontmatter
     fm, body = frontmatter.split(digest_text)
     body = re.split(r"(?m)^##\s+Change Log\s*$", body)[0]
     return (f"document date {fm['document_date']}\n" if fm.get("document_date") else "") + body
@@ -106,7 +106,7 @@ def normalise_names(text, settings):
 
 def curated_span(card_text):
     """(start, end) of the curated part: after the front matter, before the generated marker."""
-    import frontmatter
+    from knowledge import frontmatter
     m = frontmatter.FRONT.match(card_text.lstrip("\ufeff"))
     start = (m.end() if m else 0) + (1 if card_text.startswith("\ufeff") else 0)
     end = card_text.find("<!-- GENERATED")

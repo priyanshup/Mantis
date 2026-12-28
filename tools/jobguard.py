@@ -89,7 +89,7 @@ def protected(root):
                 add(p, card=True)
     tools = root / "tools"
     if tools.is_dir():
-        for p in sorted(tools.glob("*.py")):
+        for p in sorted([*tools.glob("*.py"), *[p for k in ("knowledge", "daily", "sitebuild", "checks") for p in (tools / k).glob("*.py")]]):
             add(p)
     return out
 

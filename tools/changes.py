@@ -11,7 +11,7 @@ Called by build_map.py; writes map/changes.json for the site's What's new page:
 Most events come from dates the knowledge base already records (a digest's generated_on, an
 entry's Date raised, dated notes, a decision's Date). Changes that leave no date behind (a
 stage moving from Discovery to Build, a story moving to in-jira, an entry closing) are found by
-comparing with the state saved at the previous rebuild in mantis/knowledge/changelog.json and
+comparing with the state saved at the previous rebuild in mantis/state/changelog.json and
 logged with the day they were first seen. The log keeps 180 days.
 
     python tools/changes.py [DAYS]     print the last DAYS (default 7) of changes, for a status update
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 K = M / "knowledge"
-LOG = K / "changelog.json"
+LOG = M / "state" / "changelog.json"
 KEEP_DAYS = 180
 ID_RE = re.compile(r"\s*\(?MANTIS-[A-Z]+-\d+(?:\s*[,;/]\s*MANTIS-[A-Z]+-\d+)*\)?")
 DATED_NOTE = re.compile(r"(?m)^- \*\*([^*(]+?) \((\d{4}-\d{2}-\d{2})\):\*\*\s*(.*)")
@@ -153,6 +153,7 @@ def build(docs, all_cards, features, regs, work, assets, focus, today=None):
                                "detail": f"{WORK.get(was, was)} → {WORK.get(st, st)}", "href": x.get("href", ""),
                                "card": "", "card_href": "", "key": f"work:{f}:{st}"})
     if old != state or len(logged) != len(log.get("events", [])):
+        LOG.parent.mkdir(parents=True, exist_ok=True)
         LOG.write_text(json.dumps({"_note": "Written by tools/changes.py on every rebuild: the last state seen and the changes that left no date behind. Safe to delete; history then restarts.",
                                    "state": state, "events": logged}, indent=1, ensure_ascii=False), encoding="utf-8")
 
@@ -185,7 +186,7 @@ def build(docs, all_cards, features, regs, work, assets, focus, today=None):
             "behind": behind(all_cards, work, today)}
 
 
-SYNC = K / "output-sync.json"
+SYNC = M / "state" / "output-sync.json"
 
 
 def card_sections(text):
@@ -202,12 +203,12 @@ def behind(all_cards, work, today):
     """Pages, epics and stories whose card changed after they were written (MANTIS-IMP-070).
 
     When an output's `updated` date changes, the card's curated text is snapshotted with it
-    (knowledge/output-sync.json): the output is taken to be in step with the card at that moment.
+    (state/output-sync.json): the output is taken to be in step with the card at that moment.
     Later, if the card's curated text differs from the snapshot, the output is behind, and the
     card sections that changed are named so the update can be targeted. An output that copies
     someone else's text verbatim (front matter `track_card: false`) is never flagged. For outputs
     that had no snapshot before this existed, the first check compares dates and says so."""
-    import hashlib, frontmatter
+    import hashlib; from knowledge import frontmatter
     try:
         sync = json.loads(SYNC.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -251,6 +252,7 @@ def behind(all_cards, work, today):
         found.append({"file": x["file"], "title": x["title"], "kind": label, "href": x.get("href", ""), "card": c["title"],
                       "card_file": c["path"].relative_to(M).as_posix(), "why": why})
     if changed:
+        SYNC.parent.mkdir(parents=True, exist_ok=True)
         SYNC.write_text(json.dumps({"_note": "Written by tools/changes.py: each output's card as it was when the output was last updated.",
                                     **{k: v for k, v in sync.items() if k != "_note"}}, indent=1, ensure_ascii=False), encoding="utf-8")
     return found
@@ -338,6 +340,7 @@ if __name__ == "__main__":
                 print(f"{rel}: marked in step; the next rebuild records the card as it is now.")
             else:
                 print(f"{rel}: not a tracked output.")
+        SYNC.parent.mkdir(parents=True, exist_ok=True)
         SYNC.write_text(json.dumps(sync, indent=1, ensure_ascii=False), encoding="utf-8")
         sys.exit(0)
     if sys.argv[1:2] == ["behind"]:   # what to update after processing (docs/rules/workflow/answers.md, ingest.md)

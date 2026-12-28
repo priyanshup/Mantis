@@ -17,8 +17,8 @@ import re
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import cards
-import frontmatter
+from knowledge import cards
+from knowledge import frontmatter
 
 LINE = re.compile(r"(?m)^reviewed_documents:.*$")
 
@@ -134,7 +134,7 @@ def listing(slug=None):
 
 def _history(route, action, path, slug, doc, outcome="ok", why=""):
     """Log the front-matter write after it is made (the reason the owner typed is not copied: it may quote the source)."""
-    import knowledge_log
+    from knowledge import knowledge_log
     rel = Path(path).resolve().relative_to(cards.ROOT.resolve()).as_posix() if path and Path(path).resolve().is_relative_to(cards.ROOT.resolve()) else (Path(path).name if path else "")
     return knowledge_log.record(route, action, [rel] if rel else [], detail=f"{doc} on card {slug}" + (f" ({why})" if why else ""), outcome=outcome)
 

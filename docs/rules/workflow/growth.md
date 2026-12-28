@@ -1,6 +1,6 @@
 # The owner's growth record
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: the Growth tab,
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: the Growth tab,
 opportunities to step up, the owner's contributions, learnings and recognition, and the appraisal record.
 
 The owner wants to step up without being asked, and keep a record of it toward the next role and the yearly

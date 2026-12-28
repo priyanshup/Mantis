@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
-FILE = ROOT / "mantis" / "tasks" / "pull-approval.json"
+FILE = ROOT / "mantis" / "state" / "pull-approval.json"
 WORDS = re.compile(r"\b(apply|applied|approve|approved)\b", re.I)
 NOT_APPROVAL = {"digest", "pull", "go", "go on", "yes", "ok", "okay", "do it", "proceed", "continue", "pull and digest", "pull the changes and digest"}
 

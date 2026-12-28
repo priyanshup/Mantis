@@ -11,7 +11,7 @@ import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import extra  # noqa: E402
+from daily import extra  # noqa: E402
 import brief  # noqa: E402
 
 BOSS = "Zed Synthetic"   # a name no people file holds, so _who() keeps it as written

@@ -18,7 +18,7 @@ AtlassianError, which a pull records as an incomplete run, never a crash. `calls
 import base64, contextlib, http.client, json, os, ssl, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 
-import datafile
+from daily import datafile
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent.parent

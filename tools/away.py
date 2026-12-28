@@ -31,7 +31,7 @@ def working_days_until(start, today):
 
 
 def scan(today=None, quiet=False):
-    import schedule, steps, followups, tasks_store, people
+    import schedule, steps, followups, people; from daily import tasks_store
     today = today or date.today()
     p = schedule.next_away(today)
     if not p:

@@ -22,11 +22,11 @@ RULES = [
     (r"^tools/uitest/snapshots/", {"build"}),
     (r"^tools/uitest/browser-baseline\.json$", {"browser-all"}),
     (r"^tools/uitest/", {"flows", "pagefn", "detail", "smoke"}),
-    (r"^tools/site_config/theme\.json$|^tools/(theme|csskit|stylelint|unusedcss)\.py$|^tools/site_assets/(chrome|header)\.css$", {"build", "pagefn", "smoke", "browser-all"}),
-    (r"^tools/site_assets/app/|^tools/site_config/layout\.json$|^tools/(site_app|layout|wiring)\.py$", {"build", "flows", "smoke", "browser-app"}),
-    (r"^tools/site_assets/pages/|^tools/site_config/pages\.json$|^tools/(site_pages|site_shell|site_chrome)\.py$", {"build", "pagefn", "detail", "browser-pages"}),
+    (r"^tools/site_config/theme\.json$|^tools/(theme|sitebuild/csskit|stylelint|unusedcss)\.py$|^tools/site_assets/(chrome|header)\.css$", {"build", "pagefn", "smoke", "browser-all"}),
+    (r"^tools/site_assets/app/|^tools/site_config/layout\.json$|^tools/(sitebuild/site_app|layout|wiring)\.py$", {"build", "flows", "smoke", "browser-app"}),
+    (r"^tools/site_assets/pages/|^tools/site_config/pages\.json$|^tools/(site_pages|sitebuild/site_shell|sitebuild/site_chrome)\.py$", {"build", "pagefn", "detail", "browser-pages"}),
     (r"^tools/pagebuild/|^tools/(build_site|sitecache|snapshots)\.py$", {"build", "pagefn", "detail", "browser-pages"}),
-    (r"^tools/(webserver/|serve\.py|jobs\.py|extra\.py|tasks_store\.py|followups\.py|schedule\.py|growth\.py|datafile\.py)", {"flows"}),
+    (r"^tools/(webserver/|serve\.py|jobs\.py|daily/extra\.py|daily/tasks_store\.py|followups\.py|schedule\.py|growth\.py|daily/datafile\.py)", {"flows"}),
     (r"^tools/(guard|guard_browser|affected|backup|skillscan|selftest|maintain|session_start|codemap|toollist|leakcheck|build_map|local_config)\.py$", set()),
     (r"^tools/[\w/]+\.py$", set()),   # the other command-line tools: the quick set (self-test, rule tests) covers their imports and rules
     (r"^mantis/", set()),
@@ -44,7 +44,7 @@ FLOWS_OF = [
 ]
 
 
-SHARED_FLOW_INPUTS = r"^tools/(site_assets/app/|site_config/layout\.json|uitest/|webserver/|(jobs|extra|tasks_store|followups|schedule|growth|datafile)\.py$)"
+SHARED_FLOW_INPUTS = r"^tools/(site_assets/app/|site_config/layout\.json|uitest/|webserver/|(jobs|daily/extra|daily/tasks_store|followups|schedule|growth|daily/datafile)\.py$)"
 
 
 def flows_scope(files):

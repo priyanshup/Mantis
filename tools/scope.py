@@ -127,7 +127,7 @@ def candidates(region, cfg):
 
 
 def run_candidates(argv):
-    import frontmatter
+    from knowledge import frontmatter
     path = argv[argv.index("--markets") + 1] if "--markets" in argv else None
     if path:
         os.environ["MANTIS_MARKETS_FILE"] = path
@@ -161,7 +161,7 @@ def main(argv):
         if not cfg:
             print(f"No markets file ({config_path()}): scope is off and retrieval is unchanged.")
             return 0
-        import frontmatter
+        from knowledge import frontmatter
         n = {"known": 0, "unknown": 0}
         for p in (ROOT / "mantis" / "02_digests").glob("MANTIS-DOC-*.md"):
             fm, _ = frontmatter.split(p.read_text(encoding="utf-8"))

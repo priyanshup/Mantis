@@ -1,7 +1,7 @@
 """Where a pull keeps things, the pull state and the cards it can pass."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 from atlassian import atl_updates
-import frontmatter
+from knowledge import frontmatter
 import json
 import re
 import textcache
@@ -17,7 +17,7 @@ K = ROOT / "mantis" / "knowledge"
 INBOX = ROOT / "mantis" / "00_inbox"
 
 
-BRIEF = ROOT / "mantis" / "tasks" / "pull-brief.json"
+BRIEF = ROOT / "mantis" / "state" / "pull-brief.json"
 
 
 PACKETS = "packets"            # under mantis/mirror/

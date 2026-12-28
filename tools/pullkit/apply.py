@@ -5,7 +5,7 @@ paragraph, the copy of the source packet, and the "digested" mark on the items t
 to-dos, new pages, cards with no digest this month) is left for the full pull in chat (docs/rules/workflow/pull.md).
 
 Preview computes the exact bytes of each write with the same functions the chat route uses (pulldraft.digest_after, card_after) and saves them in
-mantis/tasks/pull-proposal.json with the hash of every destination as it is now. It writes nothing else. Apply writes those saved bytes, never a regenerated draft,
+mantis/state/pull-proposal.json with the hash of every destination as it is now. It writes nothing else. Apply writes those saved bytes, never a regenerated draft,
 and only after checking: the proposal's id and seal, its age, the source packet, each destination's hash, and that the items still wait unchanged. A card that fails a
 check is refused and nothing of it is written. A backup is taken before any write; items are marked digested only after all of a card's writes are verified,
 and only those still exactly as the preview showed them: a change a fetch merged into an item during the apply keeps it waiting for the next pull, named in
@@ -29,7 +29,7 @@ MARK = lambda ids, expect=None: atl_updates.mark_digested(ids, expect=expect)   
 
 
 def _t(name):
-    return M / "tasks" / name
+    return M / "state" / name
 
 
 def sha(b):

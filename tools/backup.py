@@ -13,7 +13,7 @@ What is copied: everything the owner writes or that cannot be fetched again: tas
 settings (not the .env credentials), the knowledge (cards, registers, glossary), the digests, the archive, the outputs and the evaluation cases, runs and
 verdicts; the inbox (files and answers waiting for the next pull); the pull state (mirror/state.json with the waiting list, inventory.json, the two
 mirror indexes and skip-undo.json, the record of what each skip on Sources cleared); the review state among the generated files (knowledge/map/freshness.json, health-state.json); the local project notes (docs/project,
-without browser profiles or files over 25 MB), docs/system/ARCHITECTURE_DECISIONS.md and CLAUDE.local.md. Not copied: the sources (tools/vault.py keeps
+without browser profiles or files over 25 MB), docs/system/DECISION_LOG.md and CLAUDE.local.md. Not copied: the sources (tools/vault.py keeps
 those: each daily run adds new ones to the vault, which never removes a file), the rest of the Atlassian mirror (it can be fetched again) and the other
 generated map files. One zip per day in %LOCALAPPDATA%/Mantis/backups, outside OneDrive so a sync mishap cannot touch it. Kept: the last 14 days, plus
 one per week for 8 weeks.
@@ -60,12 +60,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 M = ROOT / "mantis"
 DIR = (Path(os.environ["LOCALAPPDATA"]) / "Mantis" / "backups") if os.environ.get("LOCALAPPDATA") else Path(tempfile.gettempdir()) / "Mantis" / "backups"
-INCLUDE = ["tasks", "growth", "config", "knowledge", "02_digests", "03_archive", "outputs", "eval", "00_inbox"]   # folders under mantis/
+INCLUDE = ["tasks", "state", "transcripts", "growth", "config", "knowledge", "02_digests", "03_archive", "outputs", "eval", "00_inbox"]   # folders under mantis/
 SKIP_NAMES = {".env", ".lock"}
 SKIP_SUFFIX = (".tmp", ".lock", ".bak", ".before-restore")
 SKIP_PARTS = {"map", "__pycache__"}   # knowledge/map is generated
 EXTRA_FILES = ["mantis/knowledge/map/freshness.json", "mantis/knowledge/map/health-state.json",   # review state, relative to the repository
-               "docs/system/ARCHITECTURE_DECISIONS.md", "CLAUDE.local.md"]
+               "docs/system/DECISION_LOG.md", "CLAUDE.local.md"]
 NOTES = "docs/project"                    # local project notes: plan, backlog, reviews
 PROFILE = re.compile(r"(?i)profile")      # a headless browser's profile folder (2026-12-02 review) is never copied
 NOTES_MAX = 25 * 2 ** 20
@@ -372,7 +372,7 @@ def _put(target, data):
 
 def restore_pull_state(day=None):
     """Put the whole pull state back from one copy, under the pull locks (module docstring). Returns (day, [what was put back or set aside])."""
-    import datafile
+    from daily import datafile
     when, path = _copy_for(day)
     with zipfile.ZipFile(path) as z:
         names = set(z.namelist())

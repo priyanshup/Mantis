@@ -15,7 +15,7 @@ const chaseText=n=>`Hi ${n.split(" ")[0]},\n\nA quick check on what I'm waiting 
 
 /* questions: expand for context, answer, store in the inbox */
 const QCTX=[];
-/* How the question reaches its feature (tools/assoc.py): direct = the card lists it; source/shared = only through source documents. The grouping name stays q.feat. */
+/* How the question reaches its feature (tools/knowledge/assoc.py): direct = the card lists it; source/shared = only through source documents. The grouping name stays q.feat. */
 const fassoc=q=>q.fa==="direct"?q.feat:q.fa==="shared"?"Shared sources: "+(q.fs||[]).length+" features":q.fa==="source"?"Through its sources: "+q.feat:"No feature linked";
 const FASSOC_WHY={direct:"The card lists this question itself.",shared:"Linked only because the question and these cards share a source document. It is not confirmed for any one of them.",source:"Linked only because the question and this card share a source document. The card does not list it.",general:"No card is linked to this question."};
 function ctxHtml(t){ const m=/^([\s\S]*?)\s*(?:—|-|–)\s*(Source[s]?:[\s\S]*)$/.exec(t||""); if(!m||!m[1]) return `<p class="ctx">${esc(t)}</p>`;
@@ -39,7 +39,7 @@ function qList(){ const f=QALL.map((q,i)=>[q,i]).filter(([q])=>(QF.who==="Anyone
    Order inside a group: priority, then the sooner meeting whose agenda holds it (the next meeting first), then the order the build gives
    (newest first). Nothing is hidden for good, answered or closed; a group stays open after a redraw (ST.qMore) or when it holds an open question. */
 const QSHOWN=5, QPRI={High:0,Medium:1,Low:2};
-const meetOrder=()=>{ const ms=(((window.__LIVE||{}).extra||{}).meetings||[]).map(m=>m.name), nm=(LV.nextM||{}).n; return n=>n===nm?-1:(ms.indexOf(n)+1||ms.length+1); };   // the next meeting first, then each meeting's next date (tools/extra.py sorts them), "Not on an agenda" last
+const meetOrder=()=>{ const ms=(((window.__LIVE||{}).extra||{}).meetings||[]).map(m=>m.name), nm=(LV.nextM||{}).n; return n=>n===nm?-1:(ms.indexOf(n)+1||ms.length+1); };   // the next meeting first, then each meeting's next date (tools/daily/extra.py sorts them), "Not on an agenda" last
 function qSorted(list){ const mo=meetOrder(); return list.map((x,k)=>[x,k]).sort((a,b)=>((QPRI[a[0][0].pri]??3)-(QPRI[b[0][0].pri]??3))||(mo(a[0][0].meet)-mo(b[0][0].meet))||(a[1]-b[1])).map(([x])=>x); }
 function qGroupOrder(entries){ if(ST.qGroup!=="Meeting") return entries.sort((a,b)=>b[1].length-a[1].length); const mo=meetOrder(); return entries.sort((a,b)=>mo(a[0])-mo(b[0])); }
 function qRowsHtml(list,qr,key){ if(list.length<=QSHOWN) return `<ul class="rows">${list.map(qr).join("")}</ul>`;

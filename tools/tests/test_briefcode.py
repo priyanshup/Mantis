@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import algomeasure, brief, briefcode, jobs, onecall, people
-import tasks_store as T
+from daily import tasks_store as T
 
 TODAY = date(2026, 12, 1)
 

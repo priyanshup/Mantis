@@ -1,6 +1,6 @@
 # Ingesting sources
 
-Part of the workflow (index and the rules for every task: `../WORKFLOW.md`). Use this file for: Adding any document, file or paste to Mantis.
+Part of the workflow (index and the rules for every task: `README.md`). Use this file for: Adding any document, file or paste to Mantis.
 
 ## Before you start
 

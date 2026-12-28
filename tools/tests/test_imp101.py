@@ -8,7 +8,7 @@ import tempfile, unittest
 from pathlib import Path
 from unittest import mock
 
-import atl, entry, frontmatter
+import atl, entry; from knowledge import frontmatter
 from atlassian import atl_updates
 from atlassian import atl_jira
 from pagebuild import feature

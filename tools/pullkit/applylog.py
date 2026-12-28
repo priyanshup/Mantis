@@ -1,6 +1,6 @@
 """Knowledge-history entries for the site's Apply (pullkit/apply.py): one per card written, with the proposal as the approval reference."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
-import knowledge_log
+from knowledge import knowledge_log
 
 
 HISTORY = {   # result state: (outcome, action) for the knowledge history; a refusal or a repeat wrote nothing and is not logged

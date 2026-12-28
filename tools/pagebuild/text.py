@@ -11,8 +11,8 @@ DROP_COLS = {"source", "sources", "doc", "docs", "source document", "source docu
 
 
 def front_matter(text):
-    """(front matter, body), every value as written: the site shows lists as text (tools/frontmatter.py)."""
-    import frontmatter
+    """(front matter, body), every value as written: the site shows lists as text (tools/knowledge/frontmatter.py)."""
+    from knowledge import frontmatter
     return frontmatter.split(text, lists=False)
 
 

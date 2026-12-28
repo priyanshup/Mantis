@@ -23,4 +23,4 @@ The files are used unmodified; the stroke width, size and colour are set in `too
 | Collapse and expand the navigation | `panel-left-close.svg`, `panel-left-open.svg` |
 
 `circle-question-mark.svg` was fetched while choosing the Questions icon; it was unused and was deleted on 2026-12-02 with the owner's approval.
-Icons are read at build time by `tools/site_chrome.py` (`lucide(name)`) and written inline, so a page makes no icon request.
+Icons are read at build time by `tools/sitebuild/site_chrome.py` (`lucide(name)`) and written inline, so a page makes no icon request.
