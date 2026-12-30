@@ -8,6 +8,7 @@
 6. Comments, attachments and page versions are seen as changes."""
 import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import json, tempfile, unittest
+from contextlib import ExitStack
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -605,6 +606,172 @@ class AdditionalScope(Sandbox):
         self.jira.issues = {i["key"]: i for i in (root, kid, other)}
         remote, _ = atl_reconcile.jira_remote(object(), self.conf, [{"id": "r", "value": "FILTER_R", "type": "jira", "active": True}])
         self.assertEqual(sorted(remote), ["CUD-5", "DOTEAZLE-1"])
+
+
+class ConfluenceWorld:
+    """A digested page (DOC-1 holds page 111 at version 3), outside every active tree, mirrored at version 3. 2026-12-29 bug hunt (H2, H3)."""
+    PID = "111"
+
+    def __init__(self, stack, comment_hit=True, search_gap=False, new_comment=True):
+        from atlassian import atl_compare, atl_confluence
+        d = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.calls, pid = [], self.PID
+        stack.enter_context(mock.patch.object(atl_store, "MIRROR", d / "mirror"))
+        stack.enter_context(mock.patch.object(atl_client, "CONFIG", d / "atlassian.json"))
+        stack.enter_context(mock.patch.object(atl_compare, "load_digests", lambda: {"MANTIS-DOC-0001": {"page_id": pid, "page_version": 3}}))
+        stack.enter_context(mock.patch.object(atl_compare, "ours", lambda: {}))
+        stack.enter_context(mock.patch.object(atl_updates, "roadmap_terms", lambda: {}))
+        atl_store.save_index("confluence", {pid: {"title": "Spec", "version": 3, "root": "elsewhere", "kind": "content"}})
+        atl_store.write(f"confluence/pages/{pid}.md", "# Spec\n\n---\n\nOld body line\n")
+        if search_gap:
+            atl_store.write("inventory.json", json.dumps({"confluence": {"lists": {"search_gap": [pid]}}}))
+        self.comment_hit, self.new_comment = comment_hit, new_comment
+
+        def search(c, path, params):
+            cql = params["cql"]
+            self.calls.append(cql)
+            if cql.startswith("type = comment") and self.comment_hit:
+                return [{"id": "c9", "container": {"type": "page", "id": pid}}]
+            if cql.startswith("id in (") and "lastmodified" in cql:
+                return [{"id": pid, "title": "Spec", "version": {"number": 4}}]   # the body really moved to version 4
+            return []
+        stack.enter_context(mock.patch.object(atl_confluence, "_all", search))
+
+        def fetch(c, p):
+            comments = [{"by": "X", "when": "2026-12-28", "text": "A new comment"}] if self.new_comment else []
+            meta = {"title": "Spec", "space": "S", "version": 4, "when": "2026-12-28", "by": "X", "path": [], "labels": [],
+                    "comments": comments, "attachments": [], "comment_sig": "", "attachment_sig": "", "read_at": None, "links": {}}
+            return "", "New body line that matters\n", meta
+        stack.enter_context(mock.patch.object(atl_confluence, "fetch", fetch))
+        stack.enter_context(mock.patch.object(atl_confluence, "body_at", lambda c, p, n: "Old body line\n"))
+        self.conf = {"scope": {"confluence_spaces": ["S"]}}
+        self.flts = [{"id": "tree", "label": "T", "type": "confluence", "value": "999", "active": True, "last_run": "2026-12-27T10:00"}]
+
+    def run(self):
+        s = atl_updates.load_state()
+        found = atl_updates.check_confluence(mock.Mock(), self.conf, self.flts, s, log=lambda *a: None, cutoff="2026-12-28T10:00",
+                                             persist=lambda rows: (atl_updates.queue(s, "confluence", rows), atl_updates.save_state(s)))
+        return found, s
+
+
+class TouchedDigestedPage(unittest.TestCase):
+    """H2: a digested page reached through the comment search or the search_gap list was handled at the index's old version, so a body edit
+    was mirrored but never diffed or queued."""
+
+    def test_comment_plus_body_edit_on_digested_page_outside_filters(self):
+        with ExitStack() as st:
+            w = ConfluenceWorld(st)
+            found, s = w.run()
+            row = dict(found).get(w.PID)
+            self.assertIsNotNone(row, "no row queued at all")
+            self.assertIn("New body line", atl_store.read(f"diffs/{w.PID}.md"), "the body change from version 3 to 4 is not in the diff")
+            self.assertEqual((row["held"], row["version"]), (3, 4))
+
+    def test_search_gap_page_body_edit_without_new_comment(self):
+        with ExitStack() as st:
+            w = ConfluenceWorld(st, comment_hit=False, search_gap=True, new_comment=False)
+            found, s = w.run()
+            self.assertIn(w.PID, dict(found), "body edit 3->4 of a digested search_gap page was not queued, but the mirror moved to version 4")
+            self.assertIn("New body line", atl_store.read(f"diffs/{w.PID}.md"))
+
+
+class CommentsAcrossTwoFetches(unittest.TestCase):
+    """H3: comments were worked out against the previous fetch, so a second fetch before the card pass replaced the first comment in the diff."""
+
+    def test_first_new_comment_still_in_packet_after_a_second_fetch(self):
+        from atlassian import atl_confluence
+        with ExitStack() as st:
+            w = ConfluenceWorld(st)
+            comments = [{"by": "X", "when": "2026-12-27", "text": "First comment: launch moves to March"}]
+
+            def fetch(c, pid):   # body unchanged at version 3; only comments move
+                meta = {"title": "Spec", "space": "S", "version": 3, "when": "2026-12-20", "by": "X", "path": [], "labels": [],
+                        "comments": list(comments), "attachments": [], "comment_sig": str(len(comments)), "attachment_sig": "", "read_at": None, "links": {}}
+                return "", "Old body line\n", meta
+            st.enter_context(mock.patch.object(atl_confluence, "fetch", fetch))
+            w.run()
+            comments.append({"by": "Y", "when": "2026-12-28", "text": "Second comment: agreed"})
+            found, s = w.run()
+            diff = atl_store.read(f"diffs/{w.PID}.md")
+            self.assertIn("launch moves to March", diff, "the first, still undigested comment is no longer in what the card pass sees")
+            self.assertIn("Second comment", diff)
+
+    def test_after_a_digest_the_next_comment_starts_from_the_digested_page(self):
+        from atlassian import atl_confluence
+        with ExitStack() as st:
+            w = ConfluenceWorld(st)
+            comments = [{"by": "X", "when": "2026-12-27", "text": "First comment"}]
+
+            def fetch(c, pid):
+                meta = {"title": "Spec", "space": "S", "version": 3, "when": "2026-12-20", "by": "X", "path": [], "labels": [],
+                        "comments": list(comments), "attachments": [], "comment_sig": str(len(comments)), "attachment_sig": "", "read_at": None, "links": {}}
+                return "", "Old body line\n", meta
+            st.enter_context(mock.patch.object(atl_confluence, "fetch", fetch))
+            w.run()
+            atl_updates.mark_digested([w.PID])
+            comments.append({"by": "Y", "when": "2026-12-28", "text": "Second comment"})
+            w.run()
+            diff = atl_store.read(f"diffs/{w.PID}.md")
+            self.assertIn("Second comment", diff)
+            self.assertNotIn("First comment", diff, "a comment already digested is shown again")
+
+
+def _always_failing_world(stack):
+    T = "2026-12-28T09:00:00.000+0000"
+
+    def issue(key):
+        return {"key": key, "fields": {"summary": "S " + key, "status": {"name": "Open"}, "issuetype": {"name": "Story"}, "parent": None,
+                                       "updated": T, "components": [], "description": "x", "issuelinks": [], "attachment": [],
+                                       "comment": {"comments": [], "total": 0}}}
+
+    def comments(c, i):
+        if i["key"] == "P-2":
+            raise atl_client.AtlassianError("403 forbidden")
+    d = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+    for target, name, value in ((atl_store, "MIRROR", d / "mirror"), (atl_client, "CONFIG", d / "atlassian.json"),
+                                (atl_jira, "search", lambda c, jql, f, limit=3000, strict=False: [issue("P-1"), issue("P-2")]),
+                                (atl_jira, "full_comments", comments), (atl_jira, "field_map", lambda c: {}),
+                                (atl_jira, "remote_pages", lambda c, k: []),
+                                (atl_updates, "card_of", lambda key, index, conf, extra=None: None),
+                                (atl_updates, "check_confluence", lambda *a, **k: []),
+                                (atl_client, "connect", lambda typ: mock.Mock(calls=0))):
+        stack.enter_context(mock.patch.object(target, name, value))
+    atl_client.save_config({"filters": [{"id": "a", "label": "A", "type": "jira", "value": "project = P", "active": True, "last_run": "", "last_counts": {}}]})
+
+
+class AlwaysFailing(unittest.TestCase):
+    """S1 (2026-12-29 bug hunt): one item that fails every run kept its product incomplete for good, so the window only grew. Now an item that
+    failed 3 runs in a row is stuck: it no longer holds the checkpoint, is named on every run, and is still retried."""
+
+    def test_checkpoint_moves_eventually(self):
+        with ExitStack() as st:
+            _always_failing_world(st)
+            runs = []
+            for _ in range(5):
+                atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+                s = atl_updates.load_state()
+                runs.append((atl_client.load_config()["filters"][0]["last_run"], s["jira"]["status"]["complete"]))
+            self.assertTrue(any(lr for lr, _ in runs), f"five runs, one always-failing item: the checkpoint never moved {runs}")
+            self.assertEqual([c for _, c in runs][:2], [False, False], "a new failure still holds the checkpoint")
+            s = atl_updates.load_state()
+            self.assertIn("P-2", s["jira"]["status"].get("stuck", {}), "the stuck item is named, not hidden")
+            self.assertTrue(any("P-2" in line for line in atl_updates.coverage_lines(s)))
+            self.assertIn("P-2", s["jira"]["failed"], "it is still tried every run")
+            from pullkit import brief
+            self.assertEqual(brief.per_source(s, [])["jira"]["run"]["stuck"], ["P-2"], "Sources and Today get the stuck item")
+
+    def test_an_item_that_reads_again_is_no_longer_stuck(self):
+        with ExitStack() as st:
+            _always_failing_world(st)
+            for _ in range(3):
+                atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+            with mock.patch.object(atl_jira, "full_comments", lambda c, i: None):
+                atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+            s = atl_updates.load_state()
+            self.assertEqual(s["jira"].get("failing", {}), {})
+            self.assertFalse(s["jira"]["status"].get("stuck"))
+            self.assertTrue(s["jira"]["status"]["complete"])
+            self.assertIn("P-2", atl_store.load_index("jira"))
 
 
 if __name__ == "__main__":

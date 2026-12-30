@@ -77,10 +77,28 @@ def add(person, topic, detail="", card="", kind="raise", chase="", source=""):
 
     def go():
         st = _read()
+        same = open_match(st["items"], item)
+        if same:   # already open: a re-saved brief or a repeated card pass never doubles it (M10)
+            return dict(same, duplicate=True)
         st["items"].append(item)
-        return _write(st)
-    _locked(go)
-    return item
+        _write(st)
+        return item
+    return _locked(go)
+
+
+def _norm(topic):
+    return " ".join(str(topic).split()).casefold()
+
+
+def open_match(items, f):
+    """The open follow-up with the same person, topic (case and spacing aside), card and kind as f, or None."""
+    return next((i for i in items if i.get("status") == "open" and i.get("person") == f["person"] and _norm(i.get("topic", "")) == _norm(f["topic"])
+                 and i.get("card", "") == f.get("card", "") and i.get("kind", "raise") == f.get("kind", "raise")), None)
+
+
+def is_open(person, topic, card="", kind="raise"):
+    """True when that follow-up is already open (cardpass refuses to propose it again)."""
+    return open_match(_read()["items"], {"person": canonical(person), "topic": topic, "card": str(card)[:80], "kind": kind}) is not None
 
 
 def update(fid, action, note="", **fields):
@@ -163,7 +181,7 @@ if __name__ == "__main__":
                 print(f"  step on {s['card']}: {s['step']} ({s['status'] or 'open'}" + (f", due {s['due']}" if s["due"] else "") + ")")
     elif a[0] == "add" and len(a) >= 3:
         i = add(a[1], a[2], arg(a, "--detail"), arg(a, "--card"), arg(a, "--kind", "raise"), arg(a, "--chase"), arg(a, "--source"))
-        print(f"Added for {i['person']}: {i['topic']} [{i['id']}]")
+        print(f"{'Already open' if i.get('duplicate') else 'Added'} for {i['person']}: {i['topic']} [{i['id']}]")
     elif a[0] in ("raised", "done", "reopen", "delete") and len(a) >= 2:
         update(a[1], a[0], arg(a, "--note"))
         print(f"{a[0].capitalize()}: {a[1]}")

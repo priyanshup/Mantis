@@ -73,6 +73,91 @@ class Race(unittest.TestCase):
         self.assertFalse(self.path.exists())
 
 
+class CardLock(unittest.TestCase):
+    """M8 (2026-12-29): a card writer's replace that landed between the build's read and write was lost, and the read-back guard passed.
+    Now the build and every card writer hold one card-write lock (cards.card_lock)."""
+
+    def setUp(self):
+        import buildlock
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "sample.md"
+        for obj, target, value in ((cards, "block", lambda *a, **k: "NEW GENERATED"), (cards, "doc_works", lambda cs, docs: {}),
+                                   (buildlock, "LOCK", Path(self.tmp.name) / "build.lock")):
+            p = mock.patch.object(obj, target, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_write_does_not_overwrite_edit_landing_mid_write(self):
+        import threading, time
+        text = card_text("Old summary.")
+        self.path.write_text(text, encoding="utf-8")
+        c = [{"path": self.path, "fm": frontmatter.parse(text), "curated": text.split(MARK)[0], "old": text, "slug": "sample"}]
+        real, started = Path.read_text, []
+
+        def writer():   # a card pass applying the owner's edit while the build is between its read and its write
+            cards.locked_update(self.path, lambda b: b.replace(b"Old summary.", b"Owner's NEW summary."))
+
+        def slow_read(p, *a, **k):
+            out = real(p, *a, **k)
+            if p == self.path and not started:
+                started.append(threading.Thread(target=writer))
+                started[0].start()
+                time.sleep(0.4)   # the writer tries to land now
+            return out
+
+        with mock.patch.object(Path, "read_text", slow_read):
+            cards.write(c, {}, {}, {}, [], lambda s: True)
+        started[0].join(10)
+        got = self.path.read_text(encoding="utf-8")
+        self.assertIn("Owner's NEW summary.", got)
+        self.assertIn("NEW GENERATED", got)
+
+    def test_card_lock_released_after_write_and_reentrant(self):
+        import buildlock
+        with cards.card_lock():
+            with cards.card_lock():
+                pass
+            self.assertTrue(buildlock.Lock(cards.card_lock_path()).held())
+        self.assertFalse(buildlock.Lock(cards.card_lock_path()).held())
+
+    def test_locked_update_writes_whole_and_leaves_unchanged_alone(self):
+        self.path.write_bytes(b"a\r\nb\r\n")
+        self.assertIsNone(cards.locked_update(self.path, lambda b: None))
+        self.assertEqual(cards.locked_update(self.path, lambda b: b + b"c\r\n"), b"a\r\nb\r\nc\r\n")
+        self.assertEqual(self.path.read_bytes(), b"a\r\nb\r\nc\r\n")
+        self.assertEqual([p.name for p in self.path.parent.iterdir() if p.name.endswith(".part")], [])
+
+
+class Unreadable(unittest.TestCase):
+    """S5 (2026-12-29): one card saved in another encoding, or held by another program, stopped the whole build."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        f = Path(self.tmp.name) / "features"
+        f.mkdir()
+        (f / "good.md").write_text("---\nfeature: good\n---\nok\n", encoding="utf-8")
+        self.bad = f / "bad.md"
+        self.bad.write_bytes("---\nfeature: bad\n---\ncaf\u00e9\n".encode("cp1252"))
+        p = mock.patch.object(cards, "FOLDERS", {"features": f})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def test_load_skips_non_utf8_card_and_reports_it(self):
+        got = cards.load(frontmatter.parse)
+        self.assertEqual([c["slug"] for c in got], ["good"])
+        self.assertEqual([(p.name, why) for p, why in cards.UNREADABLE], [("bad.md", "not saved as UTF-8")])
+
+    def test_write_skips_unreadable_card(self):
+        text = "---\nfeature: bad\n---\nok\n\n" + MARK + "\n\nold\n"
+        c = [{"path": self.bad, "fm": {}, "curated": "", "old": text, "slug": "bad"}]
+        before = self.bad.read_bytes()
+        with mock.patch.object(cards, "block", lambda *a, **k: "NEW"), mock.patch.object(cards, "doc_works", lambda cs, docs: {}):
+            self.assertEqual(cards.write(c, {}, {}, {}, [], lambda s: True), 0)
+        self.assertEqual(self.bad.read_bytes(), before, "an unreadable card is never written over")
+
+
 class UncitedSources(unittest.TestCase):
     def card(self, body, docs):
         text = card_text(body, docs)
@@ -146,6 +231,30 @@ class CitationChanges(unittest.TestCase):
         old = {"cited": {}, "listed": {}, "alerts": [{"slug": "a", "what": "x", "on": "2026-11-01"}, {"slug": "b", "what": "y", "on": "2026-11-10"}]}
         alerts, _ = cards.citation_changes([], old, self.TODAY)
         self.assertEqual([a["slug"] for a in alerts], ["b"])
+
+
+class CardHistory(unittest.TestCase):
+    """L9 (2026-12-29): pulldraft and cardpass write "Changes of 13 November 2026"; the page grouped only "Changes of 2026-11-13"."""
+
+    def fold(self, h):
+        return (h, "text", "", None)
+
+    def test_month_groups_groups_day_month_year_headings(self):
+        from pagebuild import cardview
+        folds = [self.fold(h) for h in ("Changes of 13 November 2026", "Changes of 20 November 2026", "Changes of 2 December 2026")]
+        rest, hist = cardview.month_groups(folds)
+        self.assertEqual(rest, [])
+        self.assertIn("card-hist", hist)
+        self.assertLess(hist.index("December 2026"), hist.index("November 2026"))
+        self.assertIn("2 changes", hist)
+
+    def test_month_groups_mixed_formats_sorted_by_date(self):
+        from pagebuild import cardview
+        folds = [self.fold("Summary"), self.fold("Changes of 2026-11-03"), self.fold("Changes of 9 November 2026"), self.fold("Changes of 1 October 2026")]
+        rest, hist = cardview.month_groups(folds)
+        self.assertEqual(rest, [self.fold("Summary")])
+        self.assertLess(hist.index("Changes of 9 November 2026"), hist.index("Changes of 2026-11-03"))
+        self.assertLess(hist.index("November 2026"), hist.index("October 2026"))
 
 
 if __name__ == "__main__":

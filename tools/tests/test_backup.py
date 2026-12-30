@@ -115,6 +115,15 @@ class Arguments(BackupCase):
         self.assertFalse(self.vault.exists())
 
 
+    def test_restore_with_a_date_flag_but_no_date_prints_usage(self):
+        """L16: `restore x --date` with no value raised IndexError."""
+        backup.make((date.today() - timedelta(days=1)).isoformat())
+        with mock.patch("builtins.print"):
+            for argv in (["restore", "tasks.json", "--date"], ["restore", "tasks.json", "--date", "2026-13-40"], ["restore", "--date", "2026-12-01"]):
+                self.assertEqual(backup.main(argv), 2, argv)
+            self.assertEqual(backup.main(["restore", "--date", (date.today() - timedelta(days=1)).isoformat(), "tasks.json"]), 0)
+
+
 class Vault(BackupCase):
     def test_the_daily_run_adds_new_sources_to_the_vault_even_when_today_s_copy_exists(self):
         """86 sources from 30 Nov to 21 Dec had no vault copy: nothing ran vault.add after 20 Nov."""
@@ -208,6 +217,71 @@ class Restoring(BackupCase):
         backup.restore("tasks.json", older.isoformat())
         self.assertEqual((self.root / "mantis/tasks/tasks.json").read_text(encoding="utf-8"), '{"tasks": ["a"]}')
 
+    def zip_of(self, day, entries):
+        """A synthetic copy for `day` holding {zip name: text}."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(backup.name_for(day), "w") as z:
+            for n, t in entries.items():
+                z.writestr(n, t)
+
+    def test_a_file_from_an_old_layout_copy_goes_back_to_its_new_place(self):
+        """M19: a copy made before the 2026-12-28 folder moves restored id_claims.json to mantis/knowledge/, which nothing reads."""
+        day = (date.today() - timedelta(days=5)).isoformat()
+        self.zip_of(day, {"mantis/knowledge/id_claims.json": '{"old": 1}', "mantis/03_archive/transcripts/t.md": "a transcript"})
+        hit, when = backup.restore("id_claims.json", day)
+        self.assertEqual(hit, "mantis/state/id_claims.json")
+        self.assertEqual((self.root / "mantis/state/id_claims.json").read_text(encoding="utf-8"), '{"old": 1}')
+        self.assertFalse((self.root / "mantis/knowledge/id_claims.json").exists())
+        self.assertEqual(backup.restore("mantis/transcripts/t.md", day)[0], "mantis/transcripts/t.md")
+        self.assertFalse((self.root / "mantis/03_archive/transcripts").exists())
+        self.assertEqual(backup.restore("mantis/state/id_claims.json", day)[0], "mantis/state/id_claims.json")   # asked by its new name
+
+    def test_a_file_missing_from_the_newest_copy_comes_from_the_one_before(self):
+        """L30: the newest copy left tasks.json out (another program held it); the restore stopped there."""
+        older, newer = (date.today() - timedelta(days=d) for d in (4, 2))
+        backup.make(older.isoformat())
+        target = self.root / "mantis/tasks/tasks.json"
+        target.unlink()
+        backup.make(newer.isoformat())
+        hit, when = backup.restore("mantis/tasks/tasks.json")
+        self.assertEqual((hit, when), ("mantis/tasks/tasks.json", older.isoformat()))
+        self.assertEqual(target.read_text(encoding="utf-8"), '{"tasks": ["a"]}')
+        with self.assertRaises(ValueError):   # a chosen date is that copy only
+            backup.restore("mantis/tasks/tasks.json", newer.isoformat())
+
+    def test_a_copy_with_the_same_damage_is_passed_over_for_an_older_good_one(self):
+        """M17: the advised restore brought back the same damaged bytes and said 'Restored'."""
+        older, newer = (date.today() - timedelta(days=d) for d in (4, 2))
+        backup.make(older.isoformat())
+        target = self.root / "mantis/tasks/tasks.json"
+        target.write_text('{"tasks": [', encoding="utf-8")   # damaged before the newer copy
+        backup.make(newer.isoformat())
+        hit, when = backup.restore("mantis/tasks/tasks.json")
+        self.assertEqual(when, older.isoformat())
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8")), {"tasks": ["a"]})
+
+    def test_a_chosen_date_whose_copy_is_damaged_is_refused(self):
+        day = (date.today() - timedelta(days=2)).isoformat()
+        target = self.root / "mantis/tasks/tasks.json"
+        target.write_text('{"tasks": [', encoding="utf-8")
+        backup.make(day)
+        target.write_text('{"tasks": ["now"]', encoding="utf-8")
+        with self.assertRaises(ValueError) as e:
+            backup.restore("mantis/tasks/tasks.json", day)
+        self.assertIn("cannot be read", str(e.exception))
+        self.assertEqual(target.read_text(encoding="utf-8"), '{"tasks": ["now"]')   # nothing changed
+
+    def test_restoring_a_file_that_was_gone_does_not_claim_a_kept_copy(self):
+        """L33: 'The file it replaced is kept as ...before-restore' was printed when there was no file to keep."""
+        backup.make((date.today() - timedelta(days=1)).isoformat())
+        (self.root / "mantis/growth/growth.json").unlink()
+        out = []
+        with mock.patch("builtins.print", side_effect=lambda *a, **k: out.append(" ".join(map(str, a)))):
+            self.assertEqual(backup.main(["restore", "mantis/growth/growth.json"]), 0)
+        self.assertNotIn("before-restore", " ".join(out))
+        self.assertIn("no file there before", " ".join(out))
+        self.assertFalse((self.root / "mantis/growth/growth.json.before-restore").exists())
+
 
 class AtTheSameTime(BackupCase):
     """The site server's daily copy, the session start's, an in-app apply's and a card review's can run at the same moment (final review, 2026-12-24)."""
@@ -295,6 +369,76 @@ class RestoringASource(BackupCase):
         self.assertEqual(vault.restore(rel, self.root, self.vault), src)
         self.assertEqual(src.read_text(encoding="utf-8"), "the source as it was vaulted")
         self.assertEqual(sorted(p.name for p in src.parent.iterdir()), [src.name])
+
+
+class HollowTree(BackupCase):
+    """H9: a session in a git worktree (mantis/ holds only README and TEMPLATES) wrote an 8-file zip as today's copy, so no real copy
+    was made that day, and Health said nothing."""
+
+    def test_a_tree_without_cards_makes_no_copy_and_today_stays_due(self):
+        (self.root / "mantis/knowledge/features/pricing.md").unlink()
+        put(self.root, "mantis/knowledge/README.md", "# Knowledge")   # a worktree has the README only
+        with self.assertRaises(backup.BackupRefused):
+            backup.make()
+        self.assertFalse(backup.name_for(date.today().isoformat()).exists())
+        self.assertIn("refused", backup.problem())
+        self.assertEqual(list(self.dir.glob("*.tmp")), [])
+
+    def test_a_copy_far_smaller_than_the_last_is_refused_unless_allowed(self):
+        earlier = backup.name_for((date.today() - timedelta(days=1)).isoformat())
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(earlier, "w") as z:
+            for i in range(100):
+                z.writestr(f"mantis/knowledge/features/c{i}.md", "x")
+        with self.assertRaises(backup.BackupRefused) as e:
+            backup.make()
+        self.assertIn("--allow-smaller", str(e.exception))
+        self.assertFalse(backup.name_for(date.today().isoformat()).exists())
+        self.assertEqual(len(zipfile.ZipFile(earlier).namelist()), 100)   # the earlier copy is untouched
+        with mock.patch("builtins.print"):
+            self.assertEqual(backup.main(["now"]), 1)
+            self.assertEqual(backup.main(["now", "--allow-smaller"]), 0)
+        self.assertTrue(backup.name_for(date.today().isoformat()).exists())
+
+    def test_a_refusal_waits_an_hour_before_the_next_try_from_the_same_folder(self):
+        (self.root / "mantis/knowledge/features/pricing.md").unlink()
+        with self.assertRaises(backup.BackupRefused):
+            backup.make()
+        self.assertFalse(backup.due())   # the server's watcher asks every 5 s
+        rec = self.dir / "last-refused.json"
+        data = json.loads(rec.read_text(encoding="utf-8"))
+        data["at"] -= 2 * 3600
+        rec.write_text(json.dumps(data), encoding="utf-8")
+        self.assertTrue(backup.due())
+        data["at"] += 2 * 3600
+        data["root"] = "C:/elsewhere"   # another folder's refusal never holds back this one's copy
+        rec.write_text(json.dumps(data), encoding="utf-8")
+        self.assertTrue(backup.due())
+
+
+class LeftOut(BackupCase):
+    def test_a_copy_that_left_a_file_out_exits_1_and_is_due_again_after_an_hour(self):
+        """M18: with tasks.json held, `backup.py now` printed success and exited 0, and due() stayed False all day, so Health's
+        'the next copy tries again' never happened."""
+        real = backup._read
+
+        def held(p):
+            if p.name == "tasks.json":
+                raise PermissionError(32, "held by another program")
+            return real(p)
+        out = []
+        with mock.patch.object(backup, "_read", held), mock.patch("builtins.print", side_effect=lambda *a, **k: out.append(" ".join(map(str, a)))):
+            self.assertEqual(backup.main(["now"]), 1)
+        self.assertIn("mantis/tasks/tasks.json", " ".join(out))
+        today = backup.name_for(date.today().isoformat())
+        self.assertEqual(backup.skipped_in(today), ["mantis/tasks/tasks.json"])
+        self.assertFalse(backup.due())   # not every 5 s
+        old = time.time() - 2 * 3600
+        os.utime(today, (old, old))
+        self.assertTrue(backup.due())
+        backup.make()   # the retry, with the file free again
+        os.utime(today, (old, old))
+        self.assertFalse(backup.due())
 
 
 class Health(BackupCase):

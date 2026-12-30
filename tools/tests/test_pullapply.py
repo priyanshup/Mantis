@@ -246,6 +246,208 @@ class Undo(Base):
         self.assertEqual(self.restored, [])   # the items stay marked digested
 
 
+def _fail_once(target, exc):
+    """A replacement for Path.write_bytes, os.replace and atl_store._win.replace that raises exc once for the file `target`, then behaves as before."""
+    import os
+    from pathlib import Path as P
+    state, real_wb, real_rep, real_win = {"n": 0}, P.write_bytes, os.replace, atl_store._win.replace
+
+    def hit(dst):
+        if os.path.abspath(str(dst)) == os.path.abspath(str(target)) and not state["n"]:
+            state["n"] += 1
+            raise exc
+    def wb(self, data):
+        hit(self)
+        return real_wb(self, data)
+    def rep(src, dst, *a, **k):
+        hit(dst)
+        return real_rep(src, dst, *a, **k)
+    def win(src, dst):
+        hit(dst)
+        return real_win(src, dst)
+    return state, (mock.patch.object(P, "write_bytes", wb), mock.patch("os.replace", rep), mock.patch.object(atl_store._win, "replace", win))
+
+
+class WriteRetry(Base):
+    """L20 (2026-12-29 bug hunt): apply's own writer had a fixed tmp name and no retry; a momentary hold (OneDrive, a scanner) failed the card."""
+
+    def test_a_momentary_permission_error_on_replace_is_retried(self):
+        self.proposal()
+        state, patches = _fail_once(self.card(), PermissionError(13, "held by another program"))
+        with patches[0], patches[1], patches[2]:
+            res = apply.apply_proposal("abc123", ["widgets"])["widgets"]
+        self.assertEqual(state["n"], 1, "the hold was hit")
+        self.assertEqual(res["state"], "applied", res.get("detail"))
+
+
+REAL_RESTORE = appview._restore_marks
+
+
+class ApplyInterrupted(Base):
+    """M1 (2026-12-29 bug hunt): the proposal recorded each card's result only after every card, so a kill or an escaped error after a card's
+    writes left no record: Undo found nothing and Apply refused ("now exists")."""
+
+    def kill_after_mark(self):
+        real_mark = apply.MARK
+
+        def killed(ids, expect=None):
+            real_mark(ids, expect)
+            raise KeyboardInterrupt   # the server stopped, or the PC slept or restarted, just after the marks
+        with mock.patch.object(apply, "MARK", killed):
+            with self.assertRaises(KeyboardInterrupt):
+                apply.apply_proposal("abc123", ["widgets"])
+
+    def test_a_process_killed_after_the_writes_leaves_no_undo_and_no_retry(self):
+        self.proposal()
+        before = (self.dig().read_bytes(), self.card().read_bytes())
+        self.kill_after_mark()
+        p = json.loads((self.M / "state" / "pull-proposal.json").read_text(encoding="utf-8"))
+        self.assertTrue(p["applied"].get("widgets"), "the card's files were written and its items marked, yet nothing records it")
+        res = appview.undo("abc123")
+        self.assertEqual(res.get("widgets", {}).get("state"), "undone", res)
+        self.assertEqual((self.dig().read_bytes(), self.card().read_bytes()), before)
+        self.assertFalse((self.M / "01_sources" / DOC / f"{DAY}.md").exists())
+        self.assertEqual(len(self.restored), 1)
+
+    def test_apply_again_after_a_kill_finishes_the_marks_without_writing_again(self):
+        self.proposal()
+        self.kill_after_mark()
+        again = apply.apply_proposal("abc123", ["widgets"])["widgets"]
+        self.assertEqual(again["state"], "applied", again)
+        self.assertEqual(self.card().read_bytes().count(b"Changes of"), 1)
+
+    def test_an_error_reading_the_state_after_the_writes_keeps_a_record(self):
+        self.proposal()
+        calls = []
+
+        def flaky():
+            calls.append(1)
+            if len(calls) > 1:   # the first read is the check before any write; the next is after the card's writes
+                raise OSError("state.json held")
+            return self.state
+        with mock.patch.object(apply, "_state", flaky):
+            try:
+                res = apply.apply_proposal("abc123", ["widgets"])["widgets"]
+            except OSError:
+                res = {}
+        p = json.loads((self.M / "state" / "pull-proposal.json").read_text(encoding="utf-8"))
+        self.assertEqual(p["applied"].get("widgets", {}).get("state"), "written_not_marked", (res, p["applied"]))
+
+
+class UndoInterrupted(Base):
+    """H4 (2026-12-29 bug hunt): an Undo stopped part way (a held file, a conflicting save of the pull state) could never be finished: the retry
+    saw files Undo itself had put back as "edited since" and left the items marked digested."""
+
+    def test_undo_whose_mark_restore_hits_a_conflict_can_never_restore_the_marks(self):
+        self.proposal()
+        self.assertEqual(apply.apply_proposal("abc123", ["widgets"])["widgets"]["state"], "applied")
+        calls = []
+
+        def conflict_once(marks):
+            calls.append(marks)
+            if len(calls) == 1:
+                raise atl_updates.StateConflict("another step saved")
+        with mock.patch.object(appview, "_restore_marks", conflict_once):
+            with self.assertRaises(atl_updates.StateConflict):
+                appview.undo("abc123")
+            res = appview.undo("abc123")   # the error says "run this step again"
+        self.assertEqual(res["widgets"]["state"], "undone", res)
+        self.assertEqual(len(calls), 2)
+
+    def test_undo_stopped_by_a_held_file_finishes_on_retry(self):
+        self.proposal()
+        before = (self.dig().read_bytes(), self.card().read_bytes())
+        apply.apply_proposal("abc123", ["widgets"])
+        state, patches = _fail_once(self.dig(), PermissionError(13, "held by another program"))
+        with patches[0], patches[1], patches[2], mock.patch.object(atl_store, "REPLACE_WAIT_S", 0.0):
+            with self.assertRaises(PermissionError):
+                appview.undo("abc123")   # the card is put back, then the digest is held
+            res = appview.undo("abc123")
+        self.assertEqual(res["widgets"]["state"], "undone", res)
+        self.assertEqual((self.dig().read_bytes(), self.card().read_bytes()), before)
+        self.assertEqual(len(self.restored), 1)
+
+    def test_restoring_the_marks_retries_a_conflict_and_puts_back_only_what_was_cleared(self):
+        mirror = self.M / "mirror"
+        with mock.patch.object(atl_store, "MIRROR", mirror), mock.patch.object(appview, "_state", atl_updates.load_state):
+            s = atl_updates.load_state()
+            s["pending"]["jira"] = {}
+            atl_updates.save_state(s)
+            real, n = atl_updates.save_state, []
+
+            def conflict_once(st):
+                n.append(1)
+                if len(n) == 1:
+                    raise atl_updates.StateConflict("a fetch saved meanwhile")
+                return real(st)
+            with mock.patch.object(atl_updates, "save_state", conflict_once):
+                REAL_RESTORE({"rows": {"AB-10": {"v": 1}, "AB-11": {"v": 1}}, "base": {}, "cleared": ["AB-10"]})
+            self.assertEqual(set(atl_updates.load_state()["pending"]["jira"]), {"AB-10"})
+
+
+class FetchAndApply(Base):
+    """L22 (2026-12-29 bug hunt): Apply, Undo and the site's fetch did not refuse each other, so the last to write pull-proposal.json won."""
+
+    def test_apply_is_refused_while_a_fetch_runs(self):
+        self.proposal()
+        apply._FETCH.acquire()
+        try:
+            before = tree(self.M)
+            with self.assertRaisesRegex(ValueError, "fetch"):
+                apply.apply_proposal("abc123", ["widgets"])
+            with self.assertRaisesRegex(ValueError, "fetch"):
+                appview.undo("abc123")
+            self.assertEqual(tree(self.M), before)
+        finally:
+            apply._FETCH.release()
+
+    def test_a_preview_is_refused_while_an_apply_runs(self):
+        p = self.proposal()
+        from pullkit import grouping, state as pstate
+        got = {}
+
+        def backup_during_which_a_fetch_previews(*a, **k):
+            with mock.patch.object(pstate, "state", lambda: self.state), mock.patch.object(pstate, "cards", lambda: {}), \
+                 mock.patch.object(grouping, "grouped", lambda s, cs: {}):
+                try:
+                    apply.make_preview()
+                    got["preview"] = "written"
+                except ValueError as e:
+                    got["preview"] = str(e)
+        with mock.patch("backup.make", backup_during_which_a_fetch_previews):
+            apply.apply_proposal("abc123", ["widgets"])
+        self.assertIn("apply", got["preview"])
+        on_disk = json.loads((self.M / "state" / "pull-proposal.json").read_text(encoding="utf-8"))
+        self.assertEqual(on_disk["id"], p["id"])
+        self.assertEqual(on_disk["applied"]["widgets"]["state"], "applied")
+
+
+class ViaAppSticks(unittest.TestCase):
+    """M3 (2026-12-29 bug hunt): the site's fetch marked the run via=app and nothing cleared it, so a later chat pull was not seen as open."""
+
+    def fetch(self, run, **kw):
+        from pullkit import commands
+        saved = {}
+        full = {"run": dict(run, noise={"jira": {}, "confluence": {}}), "pending": {"jira": {}, "confluence": {}}, "base": {}}
+        with mock.patch.object(commands, "state", lambda: full), \
+             mock.patch.object(atl_updates, "save_state", lambda s: saved.update(json.loads(json.dumps(s)))), \
+             mock.patch.object(atl_updates, "check", lambda conf, log=print: {}), \
+             mock.patch.object(commands, "cmd_plan", lambda *a, **k: None), \
+             mock.patch("atlassian.atl_client.load_config", lambda: {"filters": []}), \
+             mock.patch.object(atl_updates, "filters", lambda conf: []), mock.patch.object(commands, "say", lambda *a: None):
+            commands.cmd_fetch(**kw)
+        return saved.get("run", {})
+
+    def test_chat_pull_after_a_site_fetch_is_not_open(self):
+        run = self.fetch({"started": "2026-12-20T09:00", "via": "app"})   # the owner says "pull" in chat
+        self.assertNotEqual(run.get("via"), "app", run)
+        self.assertGreater(run.get("started", ""), "2026-12-20T09:00", "the chat pull starts its own span")
+        self.assertIn("noise", run)
+
+    def test_the_site_fetch_marks_its_own_run(self):
+        self.assertEqual(self.fetch({}, via="app").get("via"), "app")
+
+
 
 class Routes(Base):
     def test_the_routes_exist_and_a_field_claiming_a_click_is_not_approval(self):

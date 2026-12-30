@@ -81,5 +81,74 @@ class CachedAnswerTests(unittest.TestCase):
         self.assertIn("has not been run", r["summary"])
 
 
+class LivePack(unittest.TestCase):
+    """The pack built from a temporary index over temporary digests, cards and owner facts (bug hunt 2026-12-29, M7 and M13).
+    Nothing real is read: search.M/K/DB and ask.M/K point at a temp folder."""
+    D1, D2 = "MANTIS-" + "DOC-" + "9101", "MANTIS-" + "DOC-" + "9102"
+
+    def setUp(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import search
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        m = Path(self.tmp.name) / "mantis"
+        k = m / "knowledge"
+        for d in (m / "02_digests", k / "features", k / "topics", k / "map"):
+            d.mkdir(parents=True)
+        (m / "02_digests" / f"{self.D1}.md").write_text(
+            "---\noriginal_title: Widget rules\ndocument_date: 2026-05-01\ngenerated_on: 2026-05-03\n---\n## Summary\n\n"
+            "Widgets in the northern warehouse are painted blue before they are shipped to every distributor.\n", encoding="utf-8")
+        (m / "02_digests" / f"{self.D2}.md").write_text(
+            "---\noriginal_title: Widget notes\ngenerated_on: 2026-06-10\n---\n## Summary\n\n"
+            "Widgets for the southern distributors are painted green, according to the newer warehouse notes.\n", encoding="utf-8")
+        self.owner = k / "user_knowledge.md"
+        self.m = m
+        for obj, name, value in ((search, "M", m), (search, "K", k), (search, "DB", Path(self.tmp.name) / "s.db"), (ask, "M", m), (ask, "K", k)):
+            p = mock.patch.object(obj, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def pack(self):
+        return ask.evidence("What colour are widgets painted for distributors?")
+
+    def test_each_passage_label_carries_its_document_date(self):   # M13
+        pack = self.pack()
+        self.assertIn(f'[{self.D1} "Widget rules"] (dated 2026-05-01)', pack)
+
+    def test_a_source_with_no_document_date_says_processed(self):   # M13
+        self.assertIn(f'[{self.D2} "Widget notes"] (processed 2026-06-10)', self.pack())
+
+    def test_dates_do_not_change_the_saved_answer_key(self):   # M13, lead decision: no saved answer is invalidated
+        import re
+        pack = self.pack()
+        plain = re.sub(r'(?m)^(\[MANTIS-DOC-\d{4} "[^\n]*?"\]) \((?:dated|processed) \d{4}-\d{2}-\d{2}\)', r"\1", pack)
+        self.assertEqual(ask.evidence_key(pack), ask.evidence_key(plain))
+
+    def test_owner_stated_facts_are_in_the_pack(self):   # M7
+        self.owner.write_text("# User knowledge\n\nWhat the owner told Mantis.\n\n## Products\n\n"
+                              "- **Widgets for distributors are painted orange from this year.** (user knowledge: 2026-12-01, [widgets])\n", encoding="utf-8")
+        pack = self.pack()
+        self.assertIn("=== OWNER-STATED FACTS", pack)
+        self.assertIn("painted orange", pack)
+
+    def test_owner_facts_do_not_change_which_passages_are_picked(self):   # M7: a separate index, so no saved answer moves
+        import re
+        before = re.findall(r"(?m)^\[(MANTIS-DOC-\d{4})", self.pack())
+        self.owner.write_text("# User knowledge\n\n## Products\n\n- Widgets for distributors are painted orange; the blue and green rules are older.\n", encoding="utf-8")
+        self.assertEqual(re.findall(r"(?m)^\[(MANTIS-DOC-\d{4})", self.pack()), before)
+
+
+    def test_gather_lists_owner_facts_for_dig_deeper(self):   # M7: the chat and Dig deeper path
+        import io, contextlib
+        self.owner.write_text("# User knowledge\n\n## Products\n\n- Widgets for distributors are painted orange from this year on.\n", encoding="utf-8")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            ask.gather("What colour are widgets painted for distributors?")
+        self.assertIn("OWNER FACT", out.getvalue())
+        self.assertIn("painted orange", out.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

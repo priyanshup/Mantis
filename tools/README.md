@@ -121,6 +121,7 @@ Say what you want; the skill whose description matches runs. The drafting skills
 | `textcache.py` | Cached file reads for the rebuild. | standard library |
 | `local_config.py` | Read this instance's local settings (mantis/config/settings.json). Never committed. | standard library |
 | `onecall.py` | The one model call of a code-first route (the card pass, tools/cardpass.py; the code-first briefs, tools/briefcode.py). | standard library |
+| `proctree.py` | Processes the site server starts or stops: who a pid really is, and running a command whose whole process tree dies with it. | standard library |
 
 ## Other
 

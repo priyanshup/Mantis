@@ -33,7 +33,10 @@ def paused(settings=None):
     """True while the pull job is in the paused list: the proposal-before-write rule is in force."""
     if settings is None:
         import local_config
-        settings = local_config.load()
+        try:
+            settings = local_config.load_strict()
+        except local_config.SettingsUnreadable:   # fail closed (H1): the gate stays on; an approval recorded in chat still lets the pull finish
+            return True
     return "pull" in (settings.get("paused_jobs") or [])
 
 

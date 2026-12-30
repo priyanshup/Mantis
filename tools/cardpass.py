@@ -70,18 +70,28 @@ def _suggest(items):
     tmp = tasks_store.DIR / ".cardpass-suggest.json"
     tasks_store.DIR.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(items, ensure_ascii=False), encoding="utf-8")
-    try:
-        tasks.cmd_suggest(str(tmp), add=True)   # joins today's suggestions, where the owner adds or dismisses each one
+    try:   # joins today's suggestions, where the owner adds or dismisses each one; approved, so never dropped by the cap of 10 (L29)
+        saved = tasks.cmd_suggest(str(tmp), add=True, force=True) or []
     finally:
         tmp.unlink(missing_ok=True)
+    titles = {str(s.get("title", "")).lower() for s in saved}
+    return all(str(i.get("title", ""))[:200].lower() in titles for i in items)   # False: not on today's list
 
 
 def _followup(f):
     import followups
-    followups.add(f["person"], f["topic"], f["detail"], f["card"], f["kind"], "", f["source"])
+    return not followups.add(f["person"], f["topic"], f["detail"], f["card"], f["kind"], "", f["source"]).get("duplicate")   # False: it was already open
 
 
-ENTRY_STATUS, SET_STATUS, SUGGEST, FOLLOWUP = _entry_status, _set_status, _suggest, _followup
+def _followup_open(f):
+    import followups
+    try:
+        return followups.is_open(f["person"], f["topic"], f["card"], f["kind"])
+    except OSError:   # an unreadable list: apply still refuses a duplicate under the lock
+        return False
+
+
+ENTRY_STATUS, SET_STATUS, SUGGEST, FOLLOWUP, FOLLOWUP_OPEN = _entry_status, _set_status, _suggest, _followup, _followup_open
 
 
 def sha(b):
@@ -156,7 +166,9 @@ Return JSON only: {"edits": [at most 8 edits], "self_rating": {...}}. Each edit:
   "cites": ["the source ids this edit rests on"]}
 Rules: every fact comes from a cited source; quote only words that are in it; no date, status, number or name that a cited source does not
 state; keep every qualifier the card or the source has ("may", "planned", "proposed", "not yet"): a planned item stays planned; never mark a
-question answered or a decision made; do not repeat what the card already says. Code drafted the edits listed last: use, fix or drop them.
+question answered or a decision made; do not repeat what the card already says. When a source changes what the card says, never drop or
+overwrite the card's claim: keep the earlier claim's source id, write what changed ("earlier: X (id); now: Y (id)") and cite both.
+Code drafted the edits listed last: use, fix or drop them.
 When the sources change nothing on the card, return no edits and say why in the self-rating's reason.
 You may also return, in the same JSON object:
 "questions": [at most 6 of {"id": "an open question listed below", "strength": "Strong or Moderate", "evidence": "one plain sentence: what the
@@ -298,10 +310,21 @@ def propose(slug, model=None, out=None, settings=None):
             refused.append({"item": q, "reason": why})
     for t in todos[:MAX_TODOS]:
         ok, why, a = chk.check_todo(t, d["card"], d["linked"], source_text)
+        if ok and a["type"] == "followup" and FOLLOWUP_OPEN(a):   # M10: never the same follow-up twice
+            ok, why = False, "already an open follow-up with this person on this card"
         (actions.append(a) if ok else refused.append({"item": t, "reason": why}))
     refused += [{"item": x, "reason": f"more than {MAX_QUESTIONS} question statuses; only the first {MAX_QUESTIONS} are read"} for x in questions[MAX_QUESTIONS:]]
     refused += [{"item": x, "reason": f"more than {MAX_TODOS} to-dos; only the first {MAX_TODOS} are read"} for x in todos[MAX_TODOS:]]
     text = front(text, [c for e in accepted for c in e["cites"]])
+    marked = []
+    if r["ok"] and not r["error"]:   # M9: every source read and not cited becomes "reviewed" in the same approved bytes, so no pass reads it again
+        import cardreview
+        cited = {c for e in accepted for c in e["cites"]}
+        marked = [s["id"] for s in d["sources"] if s["id"] not in cited]
+        if marked:
+            entries = cards.reviewed_map(frontmatter.split(text)[0])
+            entries.update({doc: cards.doc_fingerprint(doc) for doc in marked})
+            text = cardreview.with_ids(text, entries, slug)
     nl = "\r\n" if b"\r\n" in d["raw"] else "\n"
     data = (text.replace("\n", nl) if nl != "\n" else text).encode("utf-8")
     prop = {"version": 1, "card": slug, "path": d["path"].resolve().relative_to(ROOT.resolve()).as_posix(),
@@ -309,8 +332,8 @@ def propose(slug, model=None, out=None, settings=None):
             "proposed_b64": base64.b64encode(data).decode("ascii"), "diff": diff(d["text"], text), "accepted": accepted, "rejected": rejected,
             "sources": [s["id"] for s in d["sources"]], "left_for_next_pass": d["left"], "open_not_shown": d.get("open_not_shown", 0), "calls": 1, "pack_chars": len(prompt),
             "model_error": r["error"], "usage": r["usage"], "self_rating": rated, "actions": actions, "refused_actions": refused,
-            "approval_sha": approval_sha(sha(data), actions),
-            "status": "edits proposed" if accepted or actions else "no edit passed the checks"}
+            "approval_sha": approval_sha(sha(data), actions), "marked_read": marked,
+            "status": "edits proposed" if accepted or actions else "sources read, nothing to add" if marked else "no edit passed the checks"}
     p = Path(out) if out else PROPOSALS / f"{slug}.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(prop, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
@@ -342,6 +365,8 @@ def report(prop):
     lines += [f"  renamed: {', '.join(e['normalised'])}" for e in prop["accepted"] if e.get("normalised")]
     if prop.get("open_not_shown"):
         lines.append(f"Open questions not shown to the model: {prop['open_not_shown']} (it saw the {MAX_OPEN} that share the most words with the new sources); judge the rest in chat if a source bears on them.")
+    if prop.get("marked_read"):
+        lines.append(f"Recorded as read, nothing more to take from them (reviewed_documents; undo with cardreview.py unmark): {', '.join(prop['marked_read'])}.")
     if prop.get("left_for_next_pass"):
         lines.append(f"Left for the next pass (more than {MAX_SOURCES} new sources): {', '.join(prop['left_for_next_pass'])}.")
     acts = prop.get("actions") or []
@@ -357,9 +382,9 @@ def report(prop):
                 lines.append(f"  suggestion for today: {a['title']}" + (f" ({a['who']})" if a["who"] else "") + f"  [{a['source']}]")
             else:
                 lines.append(f"  follow-up, {a['kind']} {a['person']}: {a['topic']}  [{a['source']}]")
-    if prop["accepted"] or acts:
+    if prop["accepted"] or acts or prop.get("marked_read"):
         code = prop.get("approval_sha") or prop["proposed_sha"]
-        lines += (["", prop["diff"]] if prop["accepted"] else ["", "The card itself does not change."])
+        lines += (["", prop["diff"]] if prop["accepted"] or prop.get("marked_read") else ["", "The card itself does not change."])
         lines += ["", f"sha256 of the proposed card: {prop['proposed_sha']}"] + ([f"sha256 of the card and the actions above: {code}"] if acts else [])
         lines.append(f"To do exactly this: python tools/cardpass.py apply {prop['card']} --sha {code[:16]}")
     return "\n".join(lines)
@@ -403,14 +428,21 @@ def apply(target, given):
     from knowledge import knowledge_log
     done, files = [], []
     if data != now:
-        BACKUP(path)
-        tmp = path.with_name(path.name + ".part")
-        tmp.write_bytes(data)
-        os.replace(tmp, path)
-        if sha(path.read_bytes()) != prop["proposed_sha"]:
-            path.write_bytes(now)
-            sys.exit("The written card did not read back as proposed, so the previous card was put back. Nothing else was done.")
-        done.append(f"{len(prop['accepted'])} card edit(s)")
+        BACKUP(path)   # before the lock: a backup can take seconds, the lock is held for milliseconds
+        import buildlock
+        try:
+            with cards.card_lock():   # a rebuild cannot write the card between this check and the replace (M8, 2026-12-29)
+                if (path.read_bytes() if path.exists() else b"") != now:
+                    sys.exit("Refused: the card changed since the proposal was made, so the diff shown is no longer what would change. Propose again. Nothing was written.")
+                tmp = path.with_name(path.name + ".part")
+                tmp.write_bytes(data)
+                os.replace(tmp, path)
+                if sha(path.read_bytes()) != prop["proposed_sha"]:
+                    path.write_bytes(now)
+                    sys.exit("The written card did not read back as proposed, so the previous card was put back. Nothing else was done.")
+        except buildlock.LockTimeout as e:
+            sys.exit(f"Refused: the card is busy ({e}). Nothing was written; try again in a moment.")
+        done.append(f"{len(prop['accepted'])} card edit(s)" + (f", {len(prop['marked_read'])} source(s) recorded as read" if prop.get("marked_read") else ""))
         files.append(prop["path"])
     for a in acts:   # after the card; each one said as it happens, so a failure part-way leaves a clear record of what was done
         try:
@@ -420,11 +452,11 @@ def apply(target, given):
                 files.append(_rel(entries[a["id"]]))
                 done.append(f"{a['id']}: Potential Resolution")
             elif a["type"] == "suggestion":
-                SUGGEST([{k: a[k] for k in ("title", "why", "who", "priority", "source")}])
-                done.append(f"suggestion: {a['title'][:60]}")
+                added = SUGGEST([{k: a[k] for k in ("title", "why", "who", "priority", "source")}])
+                done.append(f"suggestion: {a['title'][:60]}" if added is not False else f"suggestion NOT added (not on today's list): {a['title'][:60]}")
             else:
-                FOLLOWUP(a)
-                done.append(f"follow-up with {a['person']}")
+                added = FOLLOWUP(a)
+                done.append(f"follow-up with {a['person']}" if added is not False else f"follow-up with {a['person']} was already open (not added again)")
         except (Exception, SystemExit) as e:
             prop["applied_partly"] = {"at": datetime.now().isoformat(timespec="seconds"), "done": done, "stopped_at": a, "error": str(getattr(e, "code", e))[:300]}
             p.write_text(json.dumps(prop, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

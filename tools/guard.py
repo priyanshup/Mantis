@@ -1,6 +1,6 @@
 """The self-running safety net (IMP-112 item 1): runs the checks without anyone asking, records the result for the Health page.
 
-    python tools/guard.py quick      the self-test (quick), page structure snapshots, the rule tests          (about 20 s)
+    python tools/guard.py quick      the self-test (quick, without the unit suite), page structure snapshots, the rule tests (about 2 min)
     python tools/guard.py full       quick, plus the full self-test, the jsdom flow and page checks, and the real-browser checks
                                      (every page, desktop and phone, light and dark: errors, contrast, sideways scroll, touch targets)
     python tools/guard.py affected   quick, plus only the checks the changed files can affect (tools/affected.py): the quick cycle between edits
@@ -52,6 +52,17 @@ def _tail(text, n=3):
     return (more + " | ".join(lines[-n:]))[:400]
 
 
+def _jsdom_summary(text):
+    """A jsdom check prints every step in order ("ok   ..." or "FAIL ...") and ends with "errors: [...]". The failing steps and any
+    console errors come first, so a failure in the middle is never cut off by the tail (L21: Health once showed only "ok" lines)."""
+    lines = [l for l in text.splitlines() if l.strip()]
+    bad = [l for l in lines if l.startswith("FAIL") or (l.startswith("errors:") and l.strip() not in ("errors: []", 'errors: "[]"'))]
+    if not bad:
+        return _tail(text)
+    passed = sum(1 for l in lines if l.startswith("ok"))
+    return (" | ".join(bad) + f" | {passed} step(s) passed")[:400]
+
+
 def _snapshot_summary(text):
     """Every page type the snapshot check found changed, with its count, so Health and status never name only the last three."""
     import re
@@ -82,7 +93,7 @@ def jsdom_checks(scripts):
 
     def one(script, args):
         rc, o, secs = _run(["node", f"{script}.js", *args], 240, ui)
-        return rc == 0 and ("errors: []" in o or '"errors": []' in o), _tail(o), secs
+        return rc == 0 and ("errors: []" in o or '"errors": []' in o), _jsdom_summary(o), secs
     jobs = [(s, []) if isinstance(s, str) else s for s in scripts]
     return [(f"jsdom {s}" + (" (" + a[0][7:] + ")" if a else ""), lambda s=s, a=a: one(s, a)) for s, a in jobs]
 
@@ -104,7 +115,7 @@ def checks(level):
     def sub(name, cmd, timeout, cwd=None, summary=_tail):
         return (name, lambda: (lambda rc, out, s: (rc == 0, summary(out), s))(*_run(cmd, timeout, cwd)))
 
-    out = [sub("self-test (quick)", [py, str(TOOLS / "selftest.py"), "--quick"], 120),
+    out = [sub("self-test (quick)", [py, str(TOOLS / "selftest.py"), "--quick", "--no-rule-tests"], 120),
            sub("page structure snapshots", [py, str(TOOLS / "snapshots.py"), "check"], 60, summary=_snapshot_summary)]
     tests = TOOLS / "tests"
     if tests.exists():
@@ -142,21 +153,92 @@ def run(level="quick"):
             rows.append({"name": name, "ok": ok, "detail": "" if ok else detail, "seconds": secs})
         res = {"level": level, "ran_at": datetime.now().isoformat(timespec="seconds"), "seconds": round(time.time() - t0, 1), "checks": rows,
                "failed": [r["name"] for r in rows if r["ok"] is False], "skipped": [r["name"] for r in rows if r["ok"] is None]}
-        state = load()
-        state[level] = res
-        if level == "full":   # a full run also counts as a quick one
-            state["quick"] = res
-        STATE_DIR.mkdir(parents=True, exist_ok=True)
-        tmp = STATE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, STATE)
+        _save(level, res)
         return res
     finally:
         _lock.release()
 
 
+class _FileLock:
+    """One writer of guard.json at a time across processes (the site server's run and one from chat, S8): an OS lock on guard.lock,
+    released by Windows if the holder dies. Waits up to `wait` seconds, then raises TimeoutError."""
+
+    def __init__(self, path, wait=30):
+        self.path, self.wait, self.f = path, wait, None
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.f = open(self.path, "a+b")
+        end = time.time() + self.wait
+        while True:
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    self.f.seek(0)
+                    msvcrt.locking(self.f.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(self.f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except OSError:
+                if time.time() > end:
+                    self.f.close()
+                    raise TimeoutError(f"{self.path} stayed locked for {self.wait} s")
+                time.sleep(0.05)
+
+    def __exit__(self, *exc):
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.f.seek(0)
+                msvcrt.locking(self.f.fileno(), msvcrt.LK_UNLCK, 1)
+        except OSError:
+            pass   # closing the file releases the lock anyway
+        self.f.close()
+
+
+def _retry(fn, tries=40, wait=0.05):
+    """Windows refuses to replace or open a file another program has open (a reader of guard.json, OneDrive): retry briefly."""
+    for i in range(tries):
+        try:
+            return fn()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(wait)
+
+
+def _save(level, res):
+    """Load, change and replace guard.json under the cross-process lock, through a temp file of this process's own."""
+    with _FileLock(STATE_DIR / "guard.lock"):
+        def read():
+            try:
+                return json.loads(STATE.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                return {}
+            except ValueError:
+                return {}
+        state = _retry(read)
+        state[level] = res
+        if level == "full":   # a full run also counts as a quick one
+            state["quick"] = res
+        tmp = STATE_DIR / f"guard-{os.getpid()}-{threading.get_ident()}.tmp"
+        _retry(lambda: tmp.write_text(json.dumps(state, indent=1, ensure_ascii=False), encoding="utf-8"))
+        try:
+            _retry(lambda: os.replace(tmp, STATE))
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _run_logged(level):
+    try:
+        run(level)
+    except Exception as e:   # a background run must not vanish silently: the server's log says why its result is missing
+        print(time.strftime("%H:%M:%S"), f"Safety net run ({level}) not recorded: {type(e).__name__}: {e}", flush=True)
+
+
 def run_async(level="quick"):
-    threading.Thread(target=run, args=(level,), daemon=True).start()
+    threading.Thread(target=_run_logged, args=(level,), daemon=True).start()
 
 
 def load():

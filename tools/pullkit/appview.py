@@ -7,29 +7,62 @@ from atlassian import atl_updates
 from knowledge import knowledge_log
 from pullkit import apply as core
 from pullkit.apply import LOCK_STALE_S, M, _FETCH, _check_card, _load, _seal, _state, _t, _write, sha
+from pullkit import applymarks
+
+
+UNDOABLE = ("applied", "written_not_marked", "writing", "marking", "undo_marks_pending")
 
 
 def undo(pid, slugs=None):
-    """Put back what apply wrote, but only files still exactly as written; a file edited since is left alone and named."""
+    """Put back what apply wrote, but only files still exactly as written; a file edited since is left alone and named.
+    Safe to run again after it stopped part way: a file already holding its before-apply bytes counts as put back, then the marks are restored."""
+    if not core._APPLY.acquire(blocking=False):
+        raise ValueError("An apply or undo is running. Wait for it to finish.")
+    lock = None
+    try:
+        lock = core._lock()
+        if _FETCH.locked():
+            raise ValueError("A fetch is running. Wait for it to finish, then undo.")
+        return _undo(pid, slugs)
+    finally:
+        if lock:
+            lock.unlink(missing_ok=True)
+        core._APPLY.release()
+
+
+def _undo(pid, slugs):
     p = _load(_t("pull-proposal.json"))
     if not p or p.get("id") != pid:
         raise ValueError("That is not the saved proposal.")
     out = {}
     for slug, a in list(p["applied"].items()):
-        if (slugs and slug not in slugs) or a.get("state") not in ("applied", "written_not_marked"):
+        if (slugs and slug not in slugs) or a.get("state") not in UNDOABLE:
             continue
         c, kept, put = p["cards"][slug], [], []
         try:
             for i in reversed(range(len(c["writes"]))):
                 w, path = c["writes"][i], M / c["writes"][i]["path"]
-                if not path.exists() or sha(path.read_bytes()) != w["after_sha"]:
+                before = _t("pull-undo") / pid / slug / f"{i}.before"
+                cur = path.read_bytes() if path.exists() else None
+                if cur is not None and sha(cur) == w["after_sha"]:
+                    _write(path, before.read_bytes()) if before.exists() else path.unlink()
+                elif (cur is None and w["before_sha"] is None) or (cur is not None and before.exists() and cur == before.read_bytes()) \
+                        or (cur is not None and w["before_sha"] is not None and not before.exists() and sha(cur) == w["before_sha"]):
+                    pass   # already as before the apply: put back by an Undo that stopped part way, or never written by an apply that did
+                else:
                     kept.append(w["path"])
                     continue
-                before = _t("pull-undo") / pid / slug / f"{i}.before"
-                path.write_bytes(before.read_bytes()) if before.exists() else path.unlink()
                 put.append(w["path"])
             if not kept:
-                _restore_marks(a.get("marks") or {})
+                marks = dict(a.get("marks") or {})
+                if a.get("state") in ("writing", "marking"):   # an apply that stopped part way: put back only what its mark had cleared
+                    marks["cleared"] = applymarks.cleared_before(marks, _state())
+                    marks["rows"] = {k: v for k, v in (marks.get("rows") or {}).items() if k in marks["cleared"]}
+                    marks["base"] = {k: v for k, v in (marks.get("base") or {}).items() if k in marks["cleared"]}
+                p["applied"][slug] = {**a, "state": "undo_marks_pending", "marks": marks,
+                                      "detail": "Files put back; the digested marks are not restored yet. Undo again to finish."}
+                _write(_t("pull-proposal.json"), json.dumps(p, indent=1, ensure_ascii=False).encode("utf-8"))
+                _restore_marks(marks)
         except Exception as e:   # stopped part way: what was put back is logged, then the error goes to the site as before
             knowledge_log.record("site.undo", "undo stopped with an error", [f"mantis/{x}" for x in put], approval=f"proposal {pid}",
                                  detail=f"card {slug}: {type(e).__name__}", outcome="partial" if put else "failed")
@@ -48,16 +81,26 @@ def undo(pid, slugs=None):
 
 
 def _restore_marks(marks):
-    s = _state()
-    for k, row in (marks.get("rows") or {}).items():
-        src = "confluence" if k in (marks.get("base") or {}) else "jira"
-        s["pending"][src].setdefault(k, row)
-        if src == "confluence":
-            if marks["base"].get(k) is None:
-                s["base"].pop(k, None)
-            else:
-                s["base"][k] = marks["base"][k]
-    atl_updates.save_state(s)
+    """Put the rows this apply cleared back on the waiting list (only those: marks["cleared"]), with their pages' digested base.
+    A save another step made meanwhile is read again and the rows put back on top of it (save_state refuses to write over it)."""
+    cleared = marks.get("cleared")
+    rows = {k: v for k, v in (marks.get("rows") or {}).items() if cleared is None or k in cleared}
+    for attempt in range(3):
+        s = _state()
+        for k, row in rows.items():
+            src = "confluence" if k in (marks.get("base") or {}) else "jira"
+            s["pending"][src].setdefault(k, row)
+            if src == "confluence":
+                if marks["base"].get(k) is None:
+                    s["base"].pop(k, None)
+                else:
+                    s["base"][k] = marks["base"][k]
+        try:
+            atl_updates.save_state(s)
+            return
+        except atl_updates.StateConflict:
+            if attempt == 2:
+                raise
 
 
 # ------------------------------------------------------------------ fetch and the page's view
@@ -70,16 +113,16 @@ def start_fetch():
         raise ValueError("An apply is running. Wait for it to finish.")
     if not _FETCH.acquire(blocking=False):
         raise ValueError("A fetch is already running.")
+    if _t("pull-apply.lock").exists():   # an apply started between the check above and taking the fetch lock
+        _FETCH.release()
+        raise ValueError("An apply is running. Wait for it to finish.")
     _write(_t("pull-fetch.json"), json.dumps({"state": "running", "started": datetime.now().isoformat(timespec="seconds")}).encode("utf-8"))
 
     def job():
         try:
             from pullkit.commands import cmd_fetch
-            s = _state()
-            s.setdefault("run", {})["via"] = "app"
-            atl_updates.save_state(s)
             with contextlib.redirect_stdout(io.StringIO()):
-                cmd_fetch()
+                cmd_fetch(via="app")   # marks the run as the site's (pullkit/brief.py tells it from a pull open in chat)
             p = core.make_preview()
             res = {"state": "done", "cards": sum(1 for c in p["cards"].values() if c["eligible"])}
         except Exception as e:   # shown on Sources in these words

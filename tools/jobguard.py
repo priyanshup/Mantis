@@ -1,6 +1,7 @@
 """Tripwire for unattended jobs that must not change knowledge (improvement plan, IMP-120 step 3, hardened 2026-11-20). Stdlib only.
 
     snap = jobguard.take()                        before the job: read and hash every protected file, copy them all to a temp folder
+    snap = jobguard.take(keep=job_id)             the same, kept in LOCALAPPDATA/Mantis/tripwire-pending/<job> so a restart can check it
     report = jobguard.finish(snap, "20261120-x")  after the job: compare, keep the changed versions, put the originals back
     python tools/jobguard.py restore JOB [PATH]   bring a quarantined version back (never over a newer change)
 
@@ -140,13 +141,25 @@ def _sweep_old_temp():
             pass
 
 
-def take(root=None):
+def pending_dir():
+    """Snapshots kept for a job until it is checked: outside %TEMP%, beside the quarantine, so a server killed mid-job (taskkill, a
+    restart, a crash) leaves one the next start can check (H8, 2026-12-29). Before, finish() ran only in the dying server's thread."""
+    return QUARANTINE.parent / "tripwire-pending"
+
+
+def take(root=None, keep=None):
     """Before the job. Returns the snapshot; call finish() with it afterwards, whatever happens in between.
+    keep=<job id>: the snapshot goes to pending_dir()/<job id> with a record of itself, so load_pending() can rebuild it after a restart.
     Raises Unguardable (the job must not start) when a protected file cannot be read or the files are too big to copy."""
     root = Path(root) if root else ROOT
     t0 = time.time()
     _sweep_old_temp()
-    tmp = Path(tempfile.mkdtemp(prefix="mantis-jobguard-"))
+    if keep:
+        tmp = pending_dir() / str(keep)
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+    else:
+        tmp = Path(tempfile.mkdtemp(prefix="mantis-jobguard-"))
     files, copied, memory, cards = {}, set(), {}, set()
     unreadable, total = [], 0
     try:
@@ -172,11 +185,45 @@ def take(root=None):
             shown = ", ".join(unreadable[:4]) + (f" and {len(unreadable) - 4} more" if len(unreadable) > 4 else "")
             raise Unguardable(f"{len(unreadable)} protected file{'s are' if len(unreadable) != 1 else ' is'} open in another program and cannot be checked ({shown}), "
                               f"so the job did not start. Close {'them' if len(unreadable) != 1 else 'it'} and run the job again")
+        snap = {"root": str(root), "tmp": str(tmp), "files": files, "copied": copied, "memory": memory, "cards": cards, "skipped": [],
+                "seconds": round(time.time() - t0, 2), "started": t0}
+        if keep:   # the secrets held in memory are not written: after a restart they can be compared by hash, not put back
+            (tmp / SNAP_RECORD).write_text(json.dumps({k: (sorted(v) if isinstance(v, set) else v) for k, v in snap.items() if k != "memory"}),
+                                           encoding="utf-8")
+            beat(snap)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    return {"root": str(root), "tmp": str(tmp), "files": files, "copied": copied, "memory": memory, "cards": cards, "skipped": [],
-            "seconds": round(time.time() - t0, 2), "started": t0}
+    return snap
+
+
+SNAP_RECORD, HEARTBEAT = ".snapshot.json", ".heartbeat"   # inside a kept snapshot folder; no protected path is named like this
+
+
+def beat(snap):
+    """While the job runs (about every 10 s): the newest moment the job was known to be running. After a restart, a file changed later
+    than shortly after this is taken for someone else's edit and left alone, exactly as finish() treats an edit after a job's end."""
+    (Path(snap["tmp"]) / HEARTBEAT).write_text(str(time.time()), encoding="utf-8")
+
+
+def load_pending(job_id):
+    """The kept snapshot of a job, rebuilt from its folder, with "heartbeat" (a time) added; None when there is none."""
+    d = pending_dir() / str(job_id)
+    try:
+        rec = json.loads((d / SNAP_RECORD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    try:
+        rec["heartbeat"] = float((d / HEARTBEAT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        rec["heartbeat"] = float(rec.get("started") or 0)
+    rec.update(tmp=str(d), copied=set(rec.get("copied", [])), cards=set(rec.get("cards", [])), memory={})
+    return rec
+
+
+def pending_ids():
+    d = pending_dir()
+    return sorted(p.name for p in d.iterdir() if p.is_dir()) if d.exists() else []
 
 
 def _scan(snap, allowed=()):
@@ -227,12 +274,12 @@ def _newer_than(path, moment):
         return False
 
 
-def finish(snap, job_id, allowed=()):
+def finish(snap, job_id, allowed=(), ended=None):
     """After the job: compare, keep the changed versions in quarantine, put the originals back, delete the temp copies. Never raises.
     Returns {"status": "clean" | "reverted" | "unrestorable" | "unverified", "changed", "added", "removed", "unrestorable", "left_alone",
     "unverified", "sentence", "quarantine"}. Anything but "clean" must fail the job."""
     root = Path(snap["root"])
-    ended = time.time()
+    ended = time.time() if ended is None else ended   # after a restart: when the killed job was last known to run (see beat)
     empty = {"changed": [], "added": [], "removed": [], "unrestorable": [], "left_alone": [], "unverified": []}
     try:
         scan = _scan(snap, allowed)

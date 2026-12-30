@@ -341,6 +341,7 @@ class HookedIntoJobs(unittest.TestCase):
         self.root = Path(self.tmp.name) / "repo"
         self.digest = put(self.root, "mantis/02_digests/MANTIS-DOC-0001.md", "digest text")
         for obj, name, val in ((jobs, "ROOT", self.root), (jobguard, "ROOT", self.root), (jobguard, "QUARANTINE", Path(self.tmp.name) / "q"),
+                               (jobs, "DIR", Path(self.tmp.name) / "jobs"),   # _run_agent saves the record while it runs (H8): never into the live jobs folder
                                (jobs, "agent_command", lambda: ["claude"]), (jobs, "tripwire_on", lambda: True)):
             p = mock.patch.object(obj, name, val)
             p.start()
@@ -389,6 +390,62 @@ class HookedIntoJobs(unittest.TestCase):
         for setting, expected in (({}, True), ({"tripwire": True}, True), ({"tripwire": False}, False)):
             with mock.patch("local_config.load", return_value=setting):
                 self.assertEqual(REAL_TRIPWIRE_ON(), expected)
+
+
+class AfterAKill(GuardBase):
+    """H8 and L28 (2026-12-29): a server killed while a brief job ran never ran the tripwire's check, so the job's edits stayed, and its
+    snapshot was left in TEMP. The snapshot is now kept per job, and the next start checks it."""
+
+    def setUp(self):
+        super().setUp()
+        self.jobs_dir = Path(self.tmp.name) / "jobs"
+        for obj, name, val in ((jobguard, "ROOT", self.root), (jobs, "ROOT", self.root), (jobs, "DIR", self.jobs_dir)):
+            p = mock.patch.object(obj, name, val)
+            p.start()
+            self.addCleanup(p.stop)
+        self.glossary = self.root / "mantis" / "knowledge" / "glossary.md"
+
+    def killed_job(self, jid="20261229-000000-kill"):
+        snap = jobguard.take(self.root, keep=jid)      # what _run_agent does before the agent starts
+        jobs._write({"id": jid, "type": "meeting-brief", "arg": "x", "label": "x", "kind": "claude", "state": "running", "created": "2026-12-29T00:00:00",
+                     "started": "", "ended": "", "summary": "", "needs_you": [], "turns": 0, "tripwire_snap": snap["tmp"]})
+        return snap
+
+    def test_recover_reverts_a_killed_jobs_change(self):
+        self.killed_job()
+        self.glossary.write_text("AGENT EDIT", encoding="utf-8")   # then the server dies
+        jobs.recover()
+        self.assertEqual(self.glossary.read_text(encoding="utf-8"), "glossary")
+        j = jobs.load("20261229-000000-kill")
+        self.assertEqual((j["state"], j["tripwire"]), ("failed", "reverted"))
+        self.assertIn("Interrupted", j["summary"])
+        self.assertIn("mantis/knowledge/glossary.md", j["summary"])
+        self.assertEqual((self.quar / "20261229-000000-kill" / "kept" / "mantis/knowledge/glossary.md").read_text(encoding="utf-8"), "AGENT EDIT")
+
+    def test_an_edit_after_the_heartbeat_is_left_alone(self):
+        snap = self.killed_job()
+        self.glossary.write_text("YOUR EDIT AFTER THE KILL", encoding="utf-8")
+        later = jobguard.load_pending("20261229-000000-kill")["heartbeat"] + 60
+        os.utime(self.glossary, (later, later))
+        jobs.recover()
+        self.assertEqual(self.glossary.read_text(encoding="utf-8"), "YOUR EDIT AFTER THE KILL")
+        j = jobs.load("20261229-000000-kill")
+        self.assertEqual(j["tripwire"], "unrestorable")
+        self.assertIn("left as they are", j["summary"])
+
+    def test_recover_leaves_no_snapshot_behind(self):
+        self.killed_job()
+        orphan = jobguard.take(self.root, keep="20261229-000001-gone")   # a snapshot whose job record never got written
+        jobs.recover()
+        self.assertEqual(jobguard.pending_ids(), [])
+        self.assertFalse(Path(orphan["tmp"]).exists())
+
+    def test_a_clean_killed_job_says_only_interrupted(self):
+        self.killed_job()
+        jobs.recover()
+        j = jobs.load("20261229-000000-kill")
+        self.assertEqual(j["tripwire"], "clean")
+        self.assertEqual(j["summary"], "Interrupted: the site server stopped while this ran. Run it again.")
 
 
 REAL_TRIPWIRE_ON = jobs.tripwire_on   # kept before the stand-in replaces it

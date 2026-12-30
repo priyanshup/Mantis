@@ -49,7 +49,7 @@ function reopenTask(id, s) {
     });
   }
   const k = REAL.tasks.length, grp = (LV.base.groups || []).find((g) => g.id === t.group);
-  REAL.tasks.push({ t: t.title, p: t.priority || "none", g: (grp || {}).name || "Other tasks", due: t.due || "", ask: t.contact || "", n: (t.comments || []).map((c) => c.text).join(" ").slice(0, 420), est: t.estimate || 0, rem: t.remind_on || "", src: t.source || "", s: "done" });
+  REAL.tasks.push({ t: t.title, p: t.priority || "none", g: (grp || {}).name || "Other tasks", due: t.due || "", ask: t.contact || "", n: (t.comments || []).map((c) => c.text).join(" "), est: t.estimate || 0, rem: t.remind_on || "", src: t.source || "", s: "done" });
   LV.ids.push(id); ST.reopened.push(id); ST.status[k] = s; LV.doneRows = LV.doneRows.filter((r) => r.id !== id);
   rerenderPlan();
   return LV.saveNow().then((ok) => {

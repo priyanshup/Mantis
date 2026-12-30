@@ -1,7 +1,8 @@
 """Self-test for the Mantis engine (MANTIS-IMP-061). Run before every commit (the pre-commit hook does).
 
-    python tools/selftest.py           every check (about 20 seconds)
-    python tools/selftest.py --quick   code and document checks only, no tool runs (the pre-commit hook)
+    python tools/selftest.py           every check, the unit suite included (about 3 minutes)
+    python tools/selftest.py --quick   code and document checks and the unit suite, no tool runs (the pre-commit hook; about 2.5 minutes)
+    python tools/selftest.py --quick --no-rule-tests   the same without the unit suite (the safety net runs that as its own check)
 
 Checks, each one a failure that has happened before:
   code      every tool parses; every tool imports without running (a broken string once stopped the server)
@@ -353,12 +354,21 @@ def data():
             check("data", False, f"{f.name} is not valid JSON: {e}")
 
 
-if __name__ == "__main__":
-    quick = "--quick" in sys.argv
-    code(); js_css(); theme_and_style(); docs(); incremental(); skills(); requirements(); broad_excepts(); rule_tests(); readiness_rules(); decision_watch(); search_index(); pull_logic(); repeats_rule()
+def main(argv):
+    """Run the checks; exit 1 listing every failure. --no-rule-tests leaves the unit suite out: the safety net (tools/guard.py) runs it
+    as its own check, and running it here too pushed the quick self-test past guard's limit (H5, 2026-12-29)."""
+    quick = "--quick" in argv
+    code(); js_css(); theme_and_style(); docs(); incremental(); skills(); requirements(); broad_excepts()
+    if "--no-rule-tests" not in argv:
+        rule_tests()
+    readiness_rules(); decision_watch(); search_index(); pull_logic(); repeats_rule()
     if not quick:
         tools(); data()
     if fails:
         print(f"Self-test failed ({len(fails)}):\n" + "\n".join("  - " + f for f in fails))
         sys.exit(1)
     print("Self-test passed" + (" (quick)" if quick else "") + ".")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

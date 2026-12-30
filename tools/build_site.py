@@ -168,7 +168,18 @@ def build():
           + (f"  WARNING, IDs left in: {leaks}" if leaks else ""))
 
 
+def _utf8_output():
+    """On a pipe or a file Python here writes cp1252, and one printed name outside it (an arrow in an epic name) crashed the whole
+    build (H10, 2026-12-29). Write UTF-8, replacing anything unwritable, whoever runs the script."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):   # not a text stream that can change (a test's capture): leave it
+            pass
+
+
 if __name__ == "__main__":
+    _utf8_output()
     import buildlock   # never interleave with a full rebuild (MANTIS-IMP-063)
     try:
         buildlock.acquire()

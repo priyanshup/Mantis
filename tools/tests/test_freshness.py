@@ -95,6 +95,39 @@ class TestFreshness(Base):
         self.assertEqual(len(r["findings"]), 1)
         self.assertEqual(len(r["findings"][0]["changed"]), 1)
 
+    def test_changed_source_label_uses_original_title(self):
+        """L13 (2026-12-29): digests carry original_title, not title; the label named the bare id."""
+        self.put(f"mantis/02_digests/{D1}.md", "---\noriginal_title: Source one\n---\n\nThe pilot runs in three markets.\n")
+        self.card("alpha", "# Alpha\nAlpha summary.", [D1])
+        self.check()
+        self.put(f"mantis/02_digests/{D1}.md", "---\noriginal_title: Source one\n---\n\nThe pilot runs in five markets.\n")
+        r = self.check()
+        self.assertEqual(r["findings"][0]["changed"][0]["label"], f"{D1} Source one")
+
+    def rename_after_change(self):
+        self.world()
+        self.check()
+        self.digest(D1, "Source one now says something else.")
+        self.assertEqual(self.keys(self.check()), ["card:alpha"])
+        (self.root / "mantis/knowledge/features/alpha.md").unlink()
+        self.card("alpha-renamed", "# Alpha\nAlpha summary.", [D1])   # renamed; nothing was reviewed
+
+    def test_flag_kept_when_card_renamed(self):
+        """L8 (2026-12-29): only review clears a flag; a renamed or unlinked item keeps it, marked as gone."""
+        self.rename_after_change()
+        r = self.check()
+        self.assertIn("card:alpha", self.keys(r))
+        f = next(x for x in r["findings"] if x["item"] == "card:alpha")
+        self.assertTrue(f["gone"])
+        self.assertIn("renamed or no longer linked", f["reason"])
+
+    def test_review_clears_orphaned_flag(self):
+        self.rename_after_change()
+        self.check()
+        out = freshness.review("card:alpha", "no_change", self.root, today="2026-12-02")
+        self.assertEqual(out["cleared"], 1)
+        self.assertNotIn("card:alpha", self.keys(self.check()))
+
     def test_review_clears_until_dependency_changes_again(self):
         self.world()
         self.check()

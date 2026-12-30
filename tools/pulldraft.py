@@ -246,7 +246,9 @@ def cardnote(card, day, doc, mantis=M):
     cp = card_path(card, mantis)
     if not cp:
         raise ValueError(f"no card '{card}'")
-    cp.write_bytes(card_after(cp.read_bytes(), (mantis / "02_digests" / f"{doc}.md").read_bytes(), day, doc, cp.name))
+    from knowledge import cards
+    dig = (mantis / "02_digests" / f"{doc}.md").read_bytes()
+    cards.locked_update(cp, lambda now: card_after(now, dig, day, doc, cp.name))   # under the card-write lock: a rebuild cannot overwrite it (M8)
     WRITTEN.append(cp)
     return cp
 

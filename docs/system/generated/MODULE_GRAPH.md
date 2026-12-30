@@ -15,9 +15,9 @@ flowchart LR
   L3["Daily views<br/>10 modules"]
   L4["Knowledge data<br/>31 modules"]
   L5["Page builders<br/>27 modules"]
-  L6["Pull and ingest<br/>28 modules"]
+  L6["Pull and ingest<br/>29 modules"]
   L7["Server and jobs<br/>16 modules"]
-  L8["Shared helpers<br/>24 modules"]
+  L8["Shared helpers<br/>25 modules"]
   L0 -->|1| L3
   L0 -->|1| L4
   L0 -->|4| L5
@@ -26,7 +26,7 @@ flowchart LR
   L1 -->|5| L7
   L2 -->|5| L0
   L2 -->|1| L1
-  L2 -->|12| L4
+  L2 -->|13| L4
   L2 -->|5| L5
   L2 -->|1| L6
   L2 -->|9| L7
@@ -35,13 +35,13 @@ flowchart LR
   L3 -->|7| L2
   L3 -->|19| L4
   L3 -->|6| L6
-  L3 -->|12| L7
+  L3 -->|13| L7
   L3 -->|2| L8
   L4 -->|1| L2
   L4 -->|4| L3
   L4 -->|1| L5
   L4 -->|5| L6
-  L4 -->|10| L7
+  L4 -->|12| L7
   L4 -->|9| L8
   L5 -->|4| L0
   L5 -->|3| L1
@@ -51,24 +51,24 @@ flowchart LR
   L5 -->|3| L6
   L5 -->|5| L7
   L5 -->|3| L8
-  L6 -->|25| L1
+  L6 -->|27| L1
   L6 -->|10| L2
   L6 -->|1| L3
-  L6 -->|23| L4
+  L6 -->|27| L4
   L6 -->|1| L5
   L6 -->|14| L7
   L6 -->|20| L8
   L7 -->|1| L2
   L7 -->|3| L3
-  L7 -->|11| L4
+  L7 -->|12| L4
   L7 -->|8| L6
-  L7 -->|7| L8
+  L7 -->|10| L8
   L8 -->|3| L1
   L8 -->|1| L2
   L8 -->|1| L3
   L8 -->|21| L4
   L8 -->|5| L6
-  L8 -->|15| L7
+  L8 -->|16| L7
 ```
 
 ## Most depended on
@@ -77,11 +77,11 @@ module | layer | used by
 ---|---|---
 knowledge/frontmatter | Knowledge data | 25
 noconsole | Server and jobs | 24
+buildlock | Server and jobs | 18
 textcache | Knowledge data | 18
-atlassian/atl_updates | Atlassian | 17
+atlassian/atl_updates | Atlassian | 18
+atlassian/atl_store | Atlassian | 17
 local_config | Server and jobs | 16
-atlassian/atl_store | Atlassian | 16
-buildlock | Server and jobs | 15
 people | Knowledge data | 15
 pagebuild/registry | Page builders | 15
 atlassian/atl_client | Atlassian | 15
@@ -96,11 +96,12 @@ knowledge/knowledge_log | Shared helpers | 14
 - **Daily views**: away, blocked, brief, context, daily/extra, deadlines, focus_rank, peek, session_start, thinking
 - **Knowledge data**: answered, answers, cardkeys, cardreview, changes, citations, contradictions, daily/datafile, daily/tasks_store, decisions, docdate, entities, estimates, followups, glossary, graph, growth, index_gen, knowledge/assoc, knowledge/cards, knowledge/frontmatter, knowledge/kgraph, meetingnotes, people, repeats, search, sitecache, tasks, textcache, topicmap, vault
 - **Page builders**: archgraph, assets, build_map, build_site, codemap, diagramdraft, pagebuild/cardview, pagebuild/changes, pagebuild/day, pagebuild/decisions, pagebuild/diagrams, pagebuild/feature, pagebuild/frame, pagebuild/glance, pagebuild/labels, pagebuild/library, pagebuild/loaders, pagebuild/markup, pagebuild/paths, pagebuild/people, pagebuild/registry, pagebuild/text, pagebuild/topic, pagebuild/work, site_pages, sitebuild/diagramrender, toollist
-- **Pull and ingest**: apply_edits, ask, classify, consolidate, entry, evaluate, extract, learn, maintain, pilot, prune_sources, pull, pulldraft, pullkit/apply, pullkit/applylog, pullkit/approval, pullkit/appview, pullkit/backlog, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/report, pullkit/skipundo, pullkit/state, pullkit/unmapped_review, refresh_report, steps
+- **Pull and ingest**: apply_edits, ask, classify, consolidate, entry, evaluate, extract, learn, maintain, pilot, prune_sources, pull, pulldraft, pullkit/apply, pullkit/applylog, pullkit/applymarks, pullkit/approval, pullkit/appview, pullkit/backlog, pullkit/brief, pullkit/commands, pullkit/filters, pullkit/grouping, pullkit/report, pullkit/skipundo, pullkit/state, pullkit/unmapped_review, refresh_report, steps
 - **Server and jobs**: backup, buildlock, jobguard, jobs, local_config, noconsole, schedule, serve, webserver/cardlinks, webserver/config, webserver/focus, webserver/handler, webserver/inbox, webserver/lifecycle, webserver/routes, webserver/watching
-- **Shared helpers**: algomeasure, briefcode, cardpass, checks/protect_status, dupcheck, export, folder_moves, folderguide, history, inbox_outcomes, knowledge/cardpass_check, knowledge/knowledge_log, knowledge/queryterms, mishear, onecall, peopleview, readme_html, reconcile_weekly, scope, sitebuild/edit_common, skill_suggest, skills, support, tasksplit
+- **Shared helpers**: algomeasure, briefcode, cardpass, checks/protect_status, dupcheck, export, folder_moves, folderguide, history, inbox_outcomes, knowledge/cardpass_check, knowledge/knowledge_log, knowledge/queryterms, mishear, onecall, peopleview, proctree, readme_html, reconcile_weekly, scope, sitebuild/edit_common, skill_suggest, skills, support, tasksplit
 
 ## Two-way imports
 
 - backup <-> vault
 - brief <-> daily/extra
+- pullkit/apply <-> pullkit/applymarks

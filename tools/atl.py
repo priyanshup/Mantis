@@ -349,8 +349,8 @@ def load_matches():
     except ValueError:
         m = None
     if not isinstance(m, dict):
-        raise atl_store.Unreadable("mantis/mirror/confluence/matches.json cannot be read. Nothing was written. Restore it from a backup, "
-                                   "or move it aside and run `atl.py confluence` to rebuild it.")
+        raise atl_store.Unreadable("mantis/mirror/confluence/matches.json cannot be read. Nothing was written. It is not in the daily backup: "
+                                   "move it aside and run `atl.py confluence` to rebuild it.")
     return m
 
 

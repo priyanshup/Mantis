@@ -39,8 +39,7 @@ def read(path, default):
     try:
         data = json.loads(_read_text(p))
     except (OSError, ValueError) as e:
-        raise DataFileError(f"{p.name} exists but cannot be read ({e}). Nothing was changed. "
-                            f"To get the last saved copy back: python tools/backup.py restore {p.name}") from e
+        raise DataFileError(f"{p.name} exists but cannot be read ({e}). Nothing was changed. {_way_back(p)}") from e
     if isinstance(data, dict) and isinstance(data.get("schema"), int) and data["schema"] > SCHEMA:
         raise DataFileError(f"{p.name} was written by a newer Mantis (schema {data['schema']}, this one understands {SCHEMA}). Update the tools before using it.")
     return data
@@ -56,6 +55,27 @@ def write(path, data, indent=1, ensure_ascii=False):
         _write_via(tmp, p, json.dumps(data, indent=indent, ensure_ascii=ensure_ascii) + "\n")
     finally:
         tmp.unlink(missing_ok=True)   # gone after the replace; after a failure, the file keeps its old text
+
+
+def _repo_rel(p):
+    """p as a path from the repository (the folder above mantis/), or its bare name when it is not under a folder named mantis."""
+    p = Path(os.path.abspath(p))
+    for parent in p.parents:
+        if parent.name == "mantis":
+            return p.relative_to(parent.parent).as_posix()
+    return p.name
+
+
+def _way_back(p):
+    """How to get a readable copy of p back: the daily backup (backup.py restore passes over copies that cannot be read either), and the
+    one-step copy in state/bak when it exists and reads, which can be newer than the day's backup."""
+    msg = f"To get the last saved copy back: python tools/backup.py restore {_repo_rel(p)}"
+    b = bak_path(p)
+    try:
+        json.loads(_read_text(b))
+        return msg + f", or copy the previous version over it: {_repo_rel(b)}"
+    except (OSError, ValueError):
+        return msg
 
 
 def bak_path(p):

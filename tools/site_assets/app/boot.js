@@ -19,7 +19,8 @@
   addEventListener("unhandledrejection", (e) => { note(e.reason); failSoon(GRACE); });
   setTimeout(() => failSoon(0), DEADLINE);
 
-  const get = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const once = (u) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const get = async (u) => (await once(u)) || (/^https?:$/.test(location.protocol) ? (await new Promise((go) => setTimeout(go, 400)), once(u)) : null);   // a read the server refused for a moment (a file held by OneDrive) is tried once more
   // The scripts download now, in parallel with the data (they were fetched one after another, after it), at most six at a time like a browser's own limit, so a small server queue is never swamped.
   // They still run one at a time, in order, once the data is in.
   const names = ["data-stub.js", ...window.APP_SCRIPTS];
@@ -42,7 +43,9 @@
   const [tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat] = await Promise.all([
     get("api/tasks"), get("api/extra"), get("api/growth"), get("api/filters"), get("api/pull-brief"), get("api/jobs"), get("api/pull-status"), get("api/pull-preview"), get("api/answers/pending"), get("assets/app/static.json"),
   ]);
-  window.__LIVE = { tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat, served: !!tasks };
+  // served: the page was opened from the site server. failed: reads that came back empty although it was; the page says so and keeps trying (save-live.js).
+  const served = /^https?:$/.test(location.protocol), failed = served ? [["tasks", tasks], ["extra", extra], ["growth", growth]].filter((x) => !x[1]).map((x) => x[0]) : [];
+  window.__LIVE = { tasks, extra, growth, filters, brief, jobs, pullstatus, preview, pending, stat, served, failed };
   try {
     for (let i = 0; i < names.length; i++) {
       const code = await sources[i];

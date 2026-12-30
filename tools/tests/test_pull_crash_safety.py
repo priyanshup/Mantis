@@ -764,5 +764,119 @@ class AtomicWrite(unittest.TestCase):
             self.assertEqual((p.read_text(encoding="utf-8"), tmp.exists()), ("new", False))
 
 
+def _desc_issue(desc, updated):
+    return {"key": "PR-1", "fields": {"summary": "S", "status": {"name": "Open"}, "issuetype": {"name": "Task"}, "parent": None, "updated": updated,
+                                      "components": [], "description": desc, "issuelinks": [], "attachment": [], "comment": {"comments": [], "total": 0}}}
+
+
+class DescriptionDiffSinceDigest(unittest.TestCase):
+    """H3 (2026-12-29 bug hunt): the Jira description diff was taken against the previous fetch and overwritten, so a second edit before the card
+    pass hid the first. It now starts from the description as it was when the ticket started waiting."""
+
+    def world(self, st):
+        d = Path(st.enter_context(tempfile.TemporaryDirectory()))
+        self.cur = _desc_issue("Line one\nScope: ten outlets", "2026-12-01T09:00:00.000+0000")
+        for target, name, value in ((atl_store, "MIRROR", d / "mirror"), (atl_client, "CONFIG", d / "atlassian.json"),
+                                    (atl_jira, "search", lambda c, jql, fields, limit=3000, strict=False: [self.cur] if "PR-1" in jql or "project = PR" in jql else []),
+                                    (atl_jira, "full_comments", lambda c, i: None), (atl_jira, "field_map", lambda c: {}),
+                                    (atl_jira, "remote_pages", lambda c, k: []), (atl_updates, "card_of", lambda key, index, conf, extra=None: None),
+                                    (atl_updates, "check_confluence", lambda *a, **k: []), (atl_client, "connect", lambda typ: mock.Mock(calls=0))):
+            st.enter_context(mock.patch.object(target, name, value))
+        atl_client.save_config({"filters": [{"id": "a", "label": "A", "type": "jira", "value": "project = PR", "active": True, "last_run": "", "last_counts": {}}]})
+
+    def pull(self):
+        atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+        return atl_updates.load_state()
+
+    def test_two_undigested_description_changes_both_reach_the_packet(self):
+        with ExitStack() as st:
+            self.world(st)
+            self.pull()
+            atl_updates.mark_digested(["PR-1"])                     # digested as "ten outlets"
+            self.cur = _desc_issue("Line one\nScope: forty outlets", "2026-12-10T09:00:00.000+0000")
+            self.pull()                                             # change 1 waits
+            self.cur = _desc_issue("Line one\nScope: forty outlets\nOwner: team B", "2026-12-20T09:00:00.000+0000")
+            s = self.pull()                                         # change 2 lands before the card pass
+            diff = atl_store.read("diffs/PR-1.md")
+            self.assertIn("ten", diff, "the scope change ten -> forty outlets never reaches the packet")
+            self.assertIn("team B", diff)
+            self.assertEqual(sum(1 for c in s["pending"]["jira"]["PR-1"]["changes"] if c.startswith("description")), 2)
+
+    def test_after_a_digest_the_next_diff_starts_from_the_digested_text(self):
+        with ExitStack() as st:
+            self.world(st)
+            self.pull()
+            self.cur = _desc_issue("Line one\nScope: forty outlets", "2026-12-10T09:00:00.000+0000")
+            self.pull()
+            atl_updates.mark_digested(["PR-1"])                     # digested as "forty outlets"
+            self.cur = _desc_issue("Line one\nScope: fifty outlets", "2026-12-20T09:00:00.000+0000")
+            self.pull()
+            diff = atl_store.read("diffs/PR-1.md")
+            self.assertIn("forty", diff)
+            self.assertNotIn("ten", diff, "a change already digested is shown again")
+
+
+class FetchDiscardedByAnyOtherSave(unittest.TestCase):
+    """M2 (2026-12-29 bug hunt): any other save of the pull state during a fetch (a Sources skip, a done, a site apply's marks) made the fetch's own
+    save fail with StateConflict after all the network work, and nothing it fetched was kept."""
+
+    def test_a_skip_saved_during_the_fetch_throws_the_fetch_away(self):
+        from tests.test_pull_incomplete_runs import JiraWorld, issue
+        with ExitStack() as st:
+            w = JiraWorld(st)
+            w.pull()
+            real = w.search
+
+            def search(c, jql, fields, limit=3000, strict=False):
+                if jql.startswith("(project = A) AND updated"):
+                    s2 = atl_updates.load_state()       # another step saves the pull state now
+                    s2.setdefault("run", {})["skipped"] = ["X-1"]
+                    atl_updates.save_state(s2)
+                    return [issue("OLD-1", "2026-12-28T09:00:00.000+0000")]
+                return real(c, jql, fields, limit, strict)
+            with mock.patch("atlassian.atl_jira.search", search):
+                try:
+                    w.pull()
+                    err = None
+                except atl_updates.StateConflict as e:
+                    err = e
+            s = atl_updates.load_state()
+            self.assertIsNone(err, "the whole fetch failed because another step saved the state meanwhile")
+            self.assertEqual(s["run"]["skipped"], ["X-1"], "the other step's save is kept")
+            self.assertEqual(atl_store.load_index("jira")["OLD-1"]["updated"], "2026-12-28T09:00:00.000+0000")
+            self.assertTrue(s["jira"]["status"]["complete"])
+
+    def test_a_conflict_on_one_product_is_an_incomplete_run_and_the_other_product_still_runs(self):
+        from tests.test_pull_incomplete_runs import JiraWorld
+        with ExitStack() as st:
+            w = JiraWorld(st)
+            with mock.patch.object(atl_updates, "check_confluence", mock.Mock(side_effect=atl_updates.StateConflict("saved by another step"))):
+                try:
+                    atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+                    err = None
+                except atl_updates.StateConflict as e:
+                    err = e
+            s = atl_updates.load_state()
+            self.assertIsNone(err, "a conflict on Confluence stopped the Jira fetch too")
+            self.assertFalse(s["confluence"]["status"]["complete"])
+            self.assertIn("another step", s["confluence"]["status"]["reason"])
+            self.assertIn("OLD-1", atl_store.load_index("jira"))
+
+
+class UnreadableIndexAdvice(unittest.TestCase):
+    """L19 (2026-12-29 bug hunt): the advice for an unreadable index named a restore that backup.py refuses (one file of the pull-state set)."""
+
+    def test_an_unreadable_index_advises_the_whole_pull_state_restore(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(atl_store, "MIRROR", Path(d) / "mirror"):
+            p = Path(d) / "mirror" / "jira" / "index.json"
+            p.parent.mkdir(parents=True)
+            p.write_text("{not json", encoding="utf-8")
+            with self.assertRaises(atl_store.Unreadable) as e:
+                atl_store.load_index("jira")
+            whole = atl_store.rel(atl_store.MIRROR / "state.json")   # mantis/mirror/state.json on the live folder
+        self.assertIn(f"backup.py restore {whole}", str(e.exception))
+        self.assertNotIn("restore " + str(p), str(e.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

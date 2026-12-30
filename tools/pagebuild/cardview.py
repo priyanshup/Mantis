@@ -34,15 +34,28 @@ def facts_html(head, html):
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
 
+def _day(head):
+    """(year, month, day) of a "Changes of 2026-11-13" or "Changes of 13 November 2026" heading (pulldraft and cardpass write the second,
+    L9 2026-12-29), else None."""
+    m = re.match(r"Changes of (\d{4})-(\d{2})-(\d{2})$", head)
+    if m:
+        return int(m[1]), int(m[2]), int(m[3])
+    m = re.match(r"Changes of (\d{1,2}) ([A-Z][a-z]+) (\d{4})$", head)
+    if m and m[2] in MONTHS:
+        return int(m[3]), MONTHS.index(m[2]) + 1, int(m[1])
+    return None
+
+
 def month_groups(folds):
-    """The "Changes of YYYY-MM-DD" folds grouped by month, newest month first and open; every other fold keeps its place. Nothing is dropped:
+    """The "Changes of <date>" folds grouped by month, newest month first and open; every other fold keeps its place. Nothing is dropped:
     each day keeps its own fold inside its month."""
-    days = [f for f in folds if re.match(r"Changes of \d{4}-\d{2}-\d{2}$", f[0])]
+    days = [f for f in folds if _day(f[0])]
     if len(days) < 2:
         return folds, ""
     by = {}
-    for f in sorted(days, key=lambda f: f[0], reverse=True):
-        by.setdefault(f[0][11:18], []).append(f)
+    for f in sorted(days, key=lambda f: _day(f[0]), reverse=True):
+        y, mo, _ = _day(f[0])
+        by.setdefault(f"{y:04d}-{mo:02d}", []).append(f)
     rows = []
     for i, (ym, fs) in enumerate(by.items()):
         inner = "".join(f'<details class="fold-row"><summary><span class="pm" aria-hidden="true"></span><span class="fr-t">{esc(h)}</span><span class="fr-s">{esc(s)}</span></summary>'

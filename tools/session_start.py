@@ -11,6 +11,35 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 INBOX = ROOT / "mantis" / "00_inbox"
 
+import os as _os
+_STATE = Path(_os.environ["LOCALAPPDATA"]) / "Mantis" if _os.environ.get("LOCALAPPDATA") else ROOT
+sys.path.insert(0, str(ROOT / "tools"))
+try:   # a worktree or partial copy shares the live state in LOCALAPPDATA: it starts, stops and backs up nothing (M27)
+    from webserver.config import checkout_problem as _cp, main_checkout as _main
+    _not_main = "" if _main(ROOT) else (_cp(ROOT) or "not the main checkout")
+except Exception:   # the hook must never fail; without the check it behaves as before
+    _not_main = ""
+if _not_main:
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext":
+          f"This session runs in a worktree or partial copy ({_not_main}). The site, weekly maintenance and the daily backup were not "
+          "started: they share the live state in LOCALAPPDATA. Do not run serve.py, backup.py or session_start.py from here."}}))
+    sys.exit(0)
+
+
+def _detached(args, out=None):
+    """Start a tool and do not wait: maintenance (up to a minute) and the backup (up to two) ran inline under the hook's 30-second
+    limit, so the first session of the week lost its notes (H11, 2026-12-29). Output, if kept, goes to a file the next session reads."""
+    exe = Path(sys.executable).with_name("pythonw.exe")
+    sink = open(out, "w", encoding="utf-8") if out else subprocess.DEVNULL
+    try:
+        subprocess.Popen([str(exe if exe.exists() else sys.executable), *args], cwd=str(ROOT), stdin=subprocess.DEVNULL, stdout=sink,
+                         stderr=subprocess.STDOUT if out else subprocess.DEVNULL, close_fds=True,
+                         creationflags=getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+    finally:
+        if out:
+            sink.close()
+
+
 try:
     subprocess.run([sys.executable, str(ROOT / "tools" / "serve.py"), "--background"], capture_output=True, timeout=20)
     _site_note = ""
@@ -18,12 +47,20 @@ except Exception as e:   # the hook must never fail; the owner is told below
     _site_note = f"The site could not be started ({e}). Tell the owner in one line; python tools/serve.py --background retries."
 
 notes = [_site_note] if _site_note else []
-try:  # weekly housekeeping (MANTIS-IMP-015): runs only if the last run was 7+ days ago
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "maintain.py"), "--if-due"], capture_output=True, text=True, timeout=60)
-    if r.stdout.strip():
-        notes.append("Weekly maintenance ran: " + r.stdout.strip() + " Mention anything marked 'to fix' to the owner.")
+_MAINT = _STATE / "maintain-last.txt"
+_said = ""
+try:   # what the last weekly maintenance printed (it runs detached, so its result is told one session later), once
+    _said = _MAINT.read_text(encoding="utf-8", errors="replace").strip() if _MAINT.exists() else ""
+    if _said:
+        notes.append("Weekly maintenance ran: " + _said[:1500] + " Mention anything marked 'to fix' to the owner.")
+        _MAINT.write_text("", encoding="utf-8")
 except Exception as e:   # the hook must never fail
-    notes.append(f"Weekly maintenance could not run ({e}).")
+    notes.append(f"Weekly maintenance result could not be read ({e}).")
+try:  # weekly housekeeping (MANTIS-IMP-015): runs only if the last run was 7+ days ago; detached, it never holds the hook
+    _STATE.mkdir(parents=True, exist_ok=True)
+    _detached([str(ROOT / "tools" / "maintain.py"), "--if-due"], out=_MAINT)
+except Exception as e:   # the hook must never fail
+    notes.append(f"Weekly maintenance could not start ({e}).")
 try:   # what waits is processed by the next pull, which only the owner starts (MANTIS-IMP-094): mention it, do not start it
     answers = sorted(INBOX.glob("answers-*.md"))
     edits = sorted(INBOX.glob("edit-*.md"))
@@ -62,10 +99,10 @@ try:   # items whose dependency changed (tools/freshness.py): reads recorded sta
 except Exception:   # the hook must never fail
     pass
 
-try:   # the owner's data is copied once a day (tools/backup.py); the site server does it too, this covers a day it was not running
-    subprocess.run([sys.executable, str(ROOT / "tools" / "backup.py")], capture_output=True, timeout=120)
+try:   # the owner's data is copied once a day (tools/backup.py); the site server does it too, this covers a day it was not running.
+    _detached([str(ROOT / "tools" / "backup.py")])   # detached (H11): the check below may still name yesterday's copy until it ends
 except Exception as e:   # the hook must never fail
-    notes.append(f"The daily backup could not run ({e}). Tell the owner in one line; python tools/backup.py retries.")
+    notes.append(f"The daily backup could not start ({e}). Tell the owner in one line; python tools/backup.py retries.")
 
 try:   # what the backup leaves uncovered (an old copy, sources missing from the vault) and a rebuild that could not get the build lock: read only
     import backup, buildlock
@@ -85,18 +122,12 @@ except Exception as e:
 
 # The daily brief and today's meeting briefs are prepared in the first session of a day only; after that the owner
 # asks for them (the owner's choice, 2026-10-27). The stamp lives outside OneDrive.
-import os as _os
 from datetime import date as _today
-_stamp = (Path(_os.environ["LOCALAPPDATA"]) / "Mantis" if _os.environ.get("LOCALAPPDATA") else ROOT) / "hook-day.txt"
+_stamp = _STATE / "hook-day.txt"
 try:
     first_today = _stamp.read_text(encoding="utf-8").strip() != _today.today().isoformat()
 except OSError:
     first_today = True
-try:
-    _stamp.parent.mkdir(parents=True, exist_ok=True)
-    _stamp.write_text(_today.today().isoformat(), encoding="utf-8")
-except OSError:
-    pass
 
 try:  # once a day: Claude prepares the owner's daily brief suggestions for the Today page
     import json as _j
@@ -112,7 +143,7 @@ try:  # once a day: Claude prepares the owner's daily brief suggestions for the 
         except (OSError, ValueError):
             last_pull = None
         try:
-            last_brief = briefcheck.parse(_j.loads(sug.read_text(encoding="utf-8")).get("date"))
+            last_brief = briefcheck.brief_time(_j.loads(sug.read_text(encoding="utf-8")))   # the brief's time, not the day an added suggestion touched the file (L1)
         except (OSError, ValueError):
             last_brief = None
         away = schedule.next_away(today)
@@ -124,7 +155,15 @@ try:  # once a day: Claude prepares the owner's daily brief suggestions for the 
             open_work=(any(t["status"] in tasks_store.OPEN for t in tasks_store.load()["tasks"])
                        or any(f["status"] == "open" for g in followups.grouped().values() for f in g["items"])
                        or any(not s["done"] and people.is_owner(s["who"]) for s in steps.load())))
-    if first_today and (not sug.exists() or _j.loads(sug.read_text(encoding="utf-8")).get("date") != _d.today().isoformat()) and _something_to_brief():
+    def _briefed_today():
+        try:
+            sys.path.insert(0, str(ROOT / "tools"))
+            from daily import briefcheck
+            t = briefcheck.brief_time(_j.loads(sug.read_text(encoding="utf-8")))
+            return bool(t and t.date() == _d.today())
+        except (OSError, ValueError):
+            return False
+    if first_today and not _briefed_today() and _something_to_brief():
         notes.append("Today's brief has no suggestions yet. Prepare them per docs/rules/workflow/day.md, 'Daily brief': run "
                      "`python tools/tasks.py context`, write up to 5 suggestions, save with `python tools/tasks.py suggest <file>`, "
                      "and tell the owner in one line that today's brief is ready on the Today page.")
@@ -150,6 +189,12 @@ try:   # a drafting skill that fits this moment is suggested, never run: one lin
         notes.append("Skill suggestions: offer each to the owner in one line and wait; do not run them. " + " ".join(f"{x['say']} (dismiss with: python tools/skill_suggest.py dismiss \"{x['key']}\")" for x in _s))
 except Exception as e:   # the hook must never fail
     notes.append(f"Skill suggestions failed ({e}).")
+
+try:   # written last, so a hook cut off before this point asks for the day's briefs again next session instead of never
+    _stamp.parent.mkdir(parents=True, exist_ok=True)
+    _stamp.write_text(_today.today().isoformat(), encoding="utf-8")
+except OSError:
+    pass
 
 out ={"hookSpecificOutput": {"hookEventName": "SessionStart", "additionalContext": " ".join(notes)}} if notes else {}
 print(json.dumps(out))

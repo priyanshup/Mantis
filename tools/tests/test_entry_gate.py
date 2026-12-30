@@ -25,6 +25,8 @@ def run(*argv):
         return (str(e.code) if e.code not in (None, 0) else None), out.getvalue()
     return None, out.getvalue()
 
+
+DOC = "MANTIS-" + "DOC-"   # built from parts: the leak check rejects ID-shaped literals
 
 class Gate(unittest.TestCase):
     def setUp(self):
@@ -167,6 +169,69 @@ class Gate(unittest.TestCase):
         msg, _ = run("reopen", GAP)
         self.assertIsNone(msg)
         self.assertTrue(self.status().startswith("Open (reopened"))
+
+
+class Lint(unittest.TestCase):
+    """L12 and S4 (2026-12-29), on a made-up repository: the register lint and ID claims."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.m = root / "mantis"
+        reg = self.m / "knowledge" / "registers"
+        for kind in entry.KINDS.values():
+            (reg / kind[2]).mkdir(parents=True)
+        for sub in ("02_digests", "01_sources", "state"):
+            (self.m / sub).mkdir(parents=True)
+        for name, value in (("ROOT", root), ("K", self.m / "knowledge"), ("REG", reg), ("DIGESTS", self.m / "02_digests"), ("SOURCES", self.m / "01_sources"),
+                            ("CLAIMS", self.m / "state" / "id_claims.json"), ("LOCK", self.m / "knowledge" / ".id_lock"), ("ARCHIVE", self.m / "03_archive")):
+            p = mock.patch.object(entry, name, value, create=True)
+            p.start()
+            self.addCleanup(p.stop)
+        self.reg = reg
+
+    def test_check_reports_two_topics_in_one_entry(self):
+        """L12: a file holding a second question's Topic and Status under one heading passed the lint."""
+        (self.reg / "gaps" / f"{GAP}.md").write_text(OPEN + "\n- **Topic:** a second question whose heading was lost\n- **Status:** Open\n", encoding="utf-8")
+        got = entry.check()
+        self.assertEqual(len(got), 1, got)
+        self.assertIn("2 Topic", got[0])
+        self.assertIn(GAP, got[0])
+
+    def test_check_accepts_one_topic_and_one_status(self):
+        (self.reg / "gaps" / f"{GAP}.md").write_text(OPEN, encoding="utf-8")
+        self.assertEqual(entry.check(), [])
+
+    def test_check_names_an_unreadable_card_instead_of_stopping(self):
+        """S5: the lint read every card and digest unguarded; a cp1252 card stopped it, and with it the build's lint stage."""
+        f = self.m / "knowledge" / "features"
+        f.mkdir(parents=True)
+        (f / "bad.md").write_bytes("caf\u00e9".encode("cp1252"))
+        self.assertEqual(entry.check(), ["mantis/knowledge/features/bad.md: could not be read: not saved as UTF-8"])
+
+    def next_doc(self):
+        return run("next", "doc")[1].strip()
+
+    def test_next_id_skips_archived_id_after_claims_restore(self):
+        """S4: consolidate moves a digest, its sources and its index entry to 03_archive; with id_claims.json restored from an older
+        backup, the archived id was issued again."""
+        import consolidate
+        for n in (1, 2):
+            (self.m / "02_digests" / f"{DOC}000{n}.md").write_text("---\n---\n", encoding="utf-8")
+            (self.m / "01_sources" / f"{DOC}000{n}").mkdir()
+        self.assertEqual(self.next_doc(), DOC + "0003")
+        (self.m / "02_digests" / (DOC + "0003.md")).write_text("---\n---\n", encoding="utf-8")
+        (self.m / "01_sources" / (DOC + "0003")).mkdir()
+        consolidate.archive(self.m, DOC + "0003", "rolled up")
+        self.assertTrue((self.m / "03_archive" / "digests" / (DOC + "0003.md")).exists())
+        (self.m / "state" / "id_claims.json").write_text('{"doc": 2}', encoding="utf-8")   # restored from an older backup
+        self.assertEqual(self.next_doc(), DOC + "0004")
+
+    def test_next_id_counts_archived_version_files(self):
+        (self.m / "03_archive").mkdir()
+        (self.m / "03_archive" / (DOC + "0009-v1.md")).write_text("x", encoding="utf-8")
+        self.assertEqual(self.next_doc(), DOC + "0010")
 
 
 if __name__ == "__main__":

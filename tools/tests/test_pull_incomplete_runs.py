@@ -250,5 +250,48 @@ class LastDigest(unittest.TestCase):
             self.assertNotIn("last_digest", s["jira"])
 
 
+class GrandchildUnderUnmirroredEpic(unittest.TestCase):
+    """M4 (2026-12-29 bug hunt): children "at any depth" were linked to a filter only through the mirror's parent chain, so a story under an epic
+    the mirror never held was dropped while the run said complete. The missing ancestors are now fetched."""
+
+    def test_story_change_under_stale_epic_is_queued(self):
+        T_OLD, T_NEW = "2026-10-01T09:00:00.000+0000", "2026-12-28T09:00:00.000+0000"
+
+        def it(key, typ, parent, updated):
+            return {"key": key, "fields": {"summary": "S " + key, "status": {"name": "Open"}, "issuetype": {"name": typ},
+                                           "parent": {"key": parent} if parent else None, "updated": updated, "components": [],
+                                           "description": "text", "issuelinks": [], "attachment": [], "comment": {"comments": [], "total": 0}}}
+        changed = {"story": False}
+
+        def search(c, jql, fields, limit=3000, strict=False):
+            feat, epic = it("PP-1", "Feature", None, T_OLD), it("PP-2", "Epic", "PP-1", T_OLD)
+            story = it("PP-3", "Story", "PP-2", T_NEW if changed["story"] else T_OLD)
+            if jql == "project = PP AND issuetype = Feature":
+                return [feat]
+            if jql.startswith("key in ("):
+                return [i for i in (feat, epic, story) if i["key"] in jql]
+            if jql.startswith("project in (PP)") and changed["story"]:
+                return [story]
+            return []
+        with ExitStack() as st:
+            d = Path(st.enter_context(tempfile.TemporaryDirectory()))
+            for target, name, value in ((atl_store, "MIRROR", d / "mirror"), (atl_client, "CONFIG", d / "atlassian.json"),
+                                        (atl_jira, "search", search), (atl_jira, "full_comments", lambda c, i: None),
+                                        (atl_jira, "field_map", lambda c: {}), (atl_jira, "remote_pages", lambda c, k: []),
+                                        (atl_updates, "card_of", lambda key, index, conf, extra=None: None),
+                                        (atl_updates, "check_confluence", lambda *a, **k: []),
+                                        (atl_client, "connect", lambda typ: mock.Mock(calls=0))):
+                st.enter_context(mock.patch.object(target, name, value))
+            atl_client.save_config({"filters": [{"id": "a", "label": "A", "type": "jira", "value": "project = PP AND issuetype = Feature",
+                                                 "active": True, "last_run": "", "last_counts": {}}]})
+            atl_updates.check(atl_client.load_config(), log=lambda *a: None)   # first run: the Feature is mirrored, the Epic is not
+            changed["story"] = True
+            atl_updates.check(atl_client.load_config(), log=lambda *a: None)
+            s = atl_updates.load_state()
+            self.assertIn("PP-3", s["pending"]["jira"], "the story's change was dropped although the run says complete")
+            self.assertEqual(s["pending"]["jira"]["PP-3"]["filter"], "a")
+            self.assertIn("PP-2", atl_store.load_index("jira"), "the epic between them is mirrored now")
+
+
 if __name__ == "__main__":
     unittest.main()

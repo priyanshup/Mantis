@@ -96,6 +96,14 @@ class Statuses(unittest.TestCase):
         self.assertEqual(status, 400)
         self.assertLessEqual(len(answer["error"]), 300)
 
+    def test_pull_undo_permission_error_is_a_409(self):   # L27 (2026-12-29 bug hunt): a held file during Undo was a 500 with no usable message
+        from pullkit import appview, apply
+        for path, target in (("/api/pull-undo", (appview, "undo")), ("/api/pull-apply", (apply, "apply_proposal"))):
+            with mock.patch.object(*target, mock.Mock(side_effect=PermissionError(13, "mantis/02_digests/x.md could not be replaced: another program held it"))):
+                status, answer = post(path, {"proposal": "p1", "cards": ["c"]})
+            self.assertEqual(status, 409, path)
+            self.assertIn("another program held it", answer["error"])
+
     def test_a_failure_no_route_lists_is_raised_not_hidden(self):
         with mock.patch.object(routes.jobs, "submit", mock.Mock(side_effect=ZeroDivisionError)):
             with self.assertRaises(ZeroDivisionError):

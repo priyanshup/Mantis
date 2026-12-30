@@ -68,7 +68,8 @@ def parse(path):
 def collect():
     out = []
     for d in ("features", "topics"):
-        for p in sorted((K / d).glob("*.md")):
+        from knowledge import cards
+        for p in cards.readable(sorted((K / d).glob("*.md"))):   # an unreadable card is skipped and reported, never stops the build (S5)
             if p.name != "README.md":
                 out += parse(p)
     return out

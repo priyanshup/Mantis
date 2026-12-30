@@ -13,9 +13,21 @@ from pagebuild.registry import ASSETS, CHANGES, GRAPH, OPEN, TOPICS, on_roadmap
 from pagebuild.text import ID, esc, n_
 
 
-KIND_LABEL = {"Epic": "Epic", "Story": "Story", "Confluence page": "Confluence page", "Knowledge doc": "Notes and prep", "Mantis doc": "About Mantis"}
+KIND_LABEL = {"Epic": "Epic", "Story": "Story", "Confluence page": "Confluence page", "Knowledge doc": "Notes and prep", "Mantis doc": "About Mantis",
+              "Owner facts": "Owner-stated facts"}
 DELIVERABLE = ("Epic", "Story", "Confluence page")   # reusable, written for the company
-CATEGORY = {"Knowledge doc": "internal", "Mantis doc": "engine"}   # the owner's own notes and prep; documents about Mantis itself (loaders.is_engine_doc)
+CATEGORY = {"Knowledge doc": "internal", "Mantis doc": "engine", "Owner facts": "internal"}   # the owner's own notes and prep; documents about Mantis itself (loaders.is_engine_doc)
+
+
+def owner_facts_item(m=M):
+    """The owner's own stated facts (knowledge/user_knowledge.md) as one Library document, opened as its own page; None when there is no file.
+    Ask and search use the same file as owner-stated evidence (M7, 2026-12-29)."""
+    p = m / "knowledge" / "user_knowledge.md"
+    if not p.is_file():
+        return None
+    from datetime import date
+    return {"kind": "Owner facts", "title": "Owner-stated facts", "status": "", "updated": date.fromtimestamp(p.stat().st_mtime).isoformat(),
+            "where": "", "href": "pages/user-knowledge.html", "md": p.read_text(encoding="utf-8"), "file": "knowledge/user_knowledge.md"}
 
 
 def fresh(it, behind):
@@ -63,7 +75,7 @@ def page_library(items, built):
     docs = (grp("deliverable", "Company deliverables", "Pages, epics and stories written to be reused in Confluence and Jira.", deliver)
             + grp("internal", "Notes and prep", "Your meeting notes, prep and prompts kept in Mantis; not company deliverables.", internal)
             + grp("engine", "About Mantis", "How Mantis itself works and the plans for it; nothing here is about your work.", engine)) or '<p class="empty">Nothing written yet.</p>'
-    kinds = [k for k in ("Confluence page", "Epic", "Story", "Knowledge doc", "Mantis doc") if any(it["kind"] == k for it in items)]
+    kinds = [k for k in ("Confluence page", "Epic", "Story", "Knowledge doc", "Owner facts", "Mantis doc") if any(it["kind"] == k for it in items)]
     types = [KIND_LABEL[k] for k in kinds]
     pubs = [s for s in WORK if any(it["status"] == s for it in items)]
     feats = sorted({it["where"] for it in items if it.get("where")}, key=str.lower)
@@ -115,7 +127,7 @@ def inline_images(html_, rel):
 
 def page_single(it, built):
     body = f"""<div class="crumbs"><a href="../library.html">Library</a><span>›</span><span>{esc(it["title"])}</span></div>
-<div class="tab-panel">{copy_bar("Copy page", it.get("file"))}<article class="doc">{inline_images(render(it["md"]), it.get("file"))}</article></div>"""
+<div class="tab-panel">{copy_bar("Copy page", "" if it.get("kind") == "Owner facts" else it.get("file"))}<article class="doc">{inline_images(render(it["md"]), it.get("file"))}</article></div>"""
     return shell(it["title"], body, base="../", active="library", built=built, kind="document")
 
 

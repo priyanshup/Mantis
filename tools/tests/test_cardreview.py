@@ -56,6 +56,29 @@ class Marking(Base):
         c, *_ = self.linked()
         self.assertEqual(c["new"], [f"{D}0002", f"{D}0001"])
 
+    def test_mark_writes_under_the_card_lock(self):
+        """M8 (2026-12-29): reviewed_documents is read, changed and written while the card-write lock is held."""
+        import contextlib
+        state, seen, real_lock, real_replace = {"in": False}, [], cards.card_lock, os.replace
+
+        @contextlib.contextmanager
+        def spy(wait=30):
+            with real_lock(wait):
+                state["in"] = True
+                try:
+                    yield
+                finally:
+                    state["in"] = False
+
+        def replace(src, dst):
+            if Path(dst) == self.card_path:
+                seen.append(state["in"])
+            return real_replace(src, dst)
+
+        with mock.patch.object(cards, "card_lock", spy), mock.patch.object(os, "replace", replace):
+            self.mark(1)
+        self.assertEqual(seen, [True])
+
     def test_marked_doc_is_not_new_and_says_so(self):
         self.mark(1, "nothing changes")
         c, docs, summ = self.linked()

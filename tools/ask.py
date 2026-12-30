@@ -149,7 +149,21 @@ def collect(question, n_cards=2, n_docs=6, legacy=False):
     import decisions
     decs = [d for d in decisions.decisions() if len(qs & set(words(d["decision"]))) >= 3]
     return {"q": q, "cards": cs, "docs": ds, "top_c": top_c, "top_d": top_d, "open": opens, "glossary": gloss, "decisions": decs,
-            "problem": problem}
+            "problem": problem, "owner": owner_facts(q)}
+
+
+def owner_facts(q, n=3):
+    """The owner-stated facts (mantis/knowledge/user_knowledge.md) that match the question words, from the search index (M7)."""
+    try:
+        import search
+        con = search.connect()
+        try:
+            search.update(con)
+            return search.owner_lines(con, search.fts_query(q), n)
+        finally:
+            con.close()
+    except Exception:   # an unusable index: the rest of the evidence still stands
+        return []
 
 
 def gather(question, n_cards=2, n_docs=6):
@@ -164,6 +178,8 @@ def gather(question, n_cards=2, n_docs=6):
     for s, d in e["top_d"]:
         how = s if isinstance(s, str) else f"score {s}"
         print(f"--- SOURCE {d} \"{ds[d]['title']}\", {how} ---\n{ds[d]['summary'][:900]}\n")
+    for f in e.get("owner", []):
+        print(f"OWNER FACT (the owner told Mantis; cite as \"User knowledge, <date>\"): {f[:500]}")
     for o in e["open"]:
         print(f"OPEN QUESTION {o['id']} [{o['status']}]: {o['topic'][:200]}")
     for g in e["glossary"]:
@@ -199,7 +215,9 @@ matched is only a search hint: the source may use other words. Judge "enough" fr
 answer the question; false when they answer it only in part or not at all, and then name what is missing in "unknowns".
 Rules: every quote is copied character for character from a SOURCE passage below (join two pieces with "...").
 A fact that only a CARD line states with "owner answer, <date>" becomes a point with "source": "Owner answer, <date>"
-and no doc or quote. What no passage says goes in unknowns, never in points. No numbers, dates or names that are not
+and no doc or quote. A fact that only an OWNER-STATED line gives becomes a point with "source": "User knowledge, <date>" (the date in
+that line, if any) and no doc or quote. A passage label says "(dated <date>)", the date the document gives, or "(processed <date>)",
+when Mantis processed it and the document gives none: when two sources disagree, say which is newer and by which date. What no passage says goes in unknowns, never in points. No numbers, dates or names that are not
 in the evidence."""
 
 
@@ -263,6 +281,8 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
     parts += ["", "=== SOURCE PASSAGES (quote only from these) ==="]
     keys = [w[:5] for w in dict.fromkeys(q) if len(w) >= 4]
     marks, scope_note = scope_marks(con, question, picked)
+    dates = search.doc_dates(con, {d for d, _, _ in picked})
+    owner = search.owner_lines(con, search.fts_query(q), 3)
     con.close()
     parts += [f"[{doc} \"{title[:80]}\"]{marks.get(doc, '')} {excerpt(text, keys)}" for doc, title, text in sorted(picked, key=lambda x: x[0])]
     if scope_note:
@@ -272,12 +292,31 @@ def evidence(question, n_passages=6, card_lines=3, n_rel=4):
     hist = history.section(question, excerpt=excerpt)   # only a question that asks about the past; read from the archive, no index
     if hist:
         extra += ["", hist]
+    if owner:   # what the owner told Mantis (mantis/knowledge/user_knowledge.md, M7)
+        extra = ["", "=== OWNER-STATED FACTS (the owner told Mantis; cite as \"User knowledge, <date>\", with no doc or quote) ==="] + [o[:500] for o in owner] + extra
     seen = " ".join((parts + extra)[1:]).lower()   # without the QUESTION line, which holds every word of the question
     missing = [s for s in stems(q) if s not in seen]   # question words the pack does not contain: a retrieval hint for the model, not proof that evidence is missing
     if missing:
         extra += ["", "=== QUESTION WORDS NOT MATCHED ABOVE (a search hint only: the source may use other words, so the evidence can still answer) ===",
                   ", ".join(missing)]
-    return "\n".join(parts + extra)
+    return _dated("\n".join(parts + extra), dates)   # dates go in last, so the words above and the saved-answer key are as before (M13)
+
+
+_DATE_MARK = re.compile(r'(?m)^(\[MANTIS-DOC-\d{4} "[^\n]*?"\]) \((?:dated|processed) \d{4}-\d{2}-\d{2}\)')
+
+
+def _dated(pack, dates):
+    """Each source passage's label with its date: "(dated <document date>)", else "(processed <date>)", else nothing."""
+    def mark(m):
+        when = dates.get(m.group(2), ("", ""))
+        return m.group(1) + (f" (dated {when[0]})" if when[0] else f" (processed {when[1]})" if when[1] else "")
+    return re.sub(r'(?m)^(\[(MANTIS-DOC-\d{4}) "[^\n]*?"\])', mark, pack)
+
+
+def evidence_key(pack):
+    """The saved-answer key: the pack without the passage dates added on 2026-12-29, so no answer saved before then is recomputed (M13)."""
+    import hashlib
+    return hashlib.sha1(_DATE_MARK.sub(r"\1", pack).encode("utf-8")).hexdigest()[:16]
 
 
 def scope_marks(con, question, picked):
@@ -353,7 +392,7 @@ def answer(question):
     usable answer (no reply, an error reply, a reply with no answer in it), so the job is reported as failed, never as done."""
     import hashlib, support
     pack = evidence(question)
-    key = hashlib.sha1(pack.encode("utf-8")).hexdigest()[:16]
+    key = evidence_key(pack)
     same = lambda t: re.sub(r"[^a-z0-9 ]", "", t.lower()).split()
     for p in sorted(BRIEFS.glob("*-answer.json"), reverse=True):
         try:
@@ -365,7 +404,7 @@ def answer(question):
             unk = [x["text"] for s in b["sections"] if s["name"] == "Not known" for x in s["bullets"]]
             note = pack_note(pack, b.get("enough", True), unk, first.get("detail", ""))   # counted from this pack, which is the saved one
             return {"summary": "Answered before from the same evidence; nothing has changed since, so it was reused (no AI used).\n\n"
-                    + first["text"] + "\n\n" + note, "usage": None, "reused": True, "failed": False}
+                    + first["text"] + "\n\n" + note + _saved_line(b), "usage": None, "reused": True, "failed": False}
     try:
         out, usage = support.run_model_text(ONE_STEP + "\n\n" + pack, role="ask", bare=True)
     except SystemExit as e:   # no reply the CLI could give as JSON (not signed in, a limit, no agent): said plainly, never a crash
@@ -385,10 +424,17 @@ def answer(question):
     tmp = BRIEFS / f".answer-{key}.json"
     BRIEFS.mkdir(parents=True, exist_ok=True)
     tmp.write_text(json.dumps(a, ensure_ascii=False), encoding="utf-8")
-    brief = save(tmp, extra={"evidence_key": key, "mode": "one step", "enough": a.get("enough", True), "usage": usage})
+    brief = save(tmp, extra={"evidence_key": key, "mode": ONE, "enough": a.get("enough", True), "usage": usage})
     tmp.unlink(missing_ok=True)
-    return {"summary": a["answer"] + "\n\n" + note + (f"\n\n{brief['quotes_not_found']} quote(s) not found in their source." if brief["quotes_not_found"] else ""),
-            "usage": usage, "reused": False, "failed": False}
+    return {"summary": a["answer"] + "\n\n" + note + _saved_line(brief), "usage": usage, "reused": False, "failed": False}
+
+
+def _saved_line(b):
+    """What a saved answer's checks found, said the same way for a fresh and a reused answer (L2, L3)."""
+    out = f"\n\n{b['quotes_not_found']} quote(s) not found in their source." if b.get("quotes_not_found") else ""
+    if b.get("points_dropped"):
+        out += f"\n\n{b['points_dropped']} point(s) in an unreadable shape were left out."
+    return out
 
 
 def norm(s):
@@ -406,13 +452,19 @@ def quote_found(doc, quote):
     return bool(parts) and all(x.strip(" .\"'") in body for x in parts)
 
 
+ONE, DEEP = "one step", "dig deeper"   # an answer's mode: a one-step answer never replaces a deeper one the same day
+
+
 def save(path, extra=None):
     a = json.loads(Path(path).read_text(encoding="utf-8"))
     if not a.get("question") or not a.get("answer"):
         sys.exit("An answer needs 'question' and 'answer'.")
     titles = json.loads((K / "map" / "titles.json").read_text(encoding="utf-8")) if (K / "map" / "titles.json").exists() else {}
     pts, bad = [], 0
-    for x in a.get("points", [])[:12]:
+    raw = a.get("points") if isinstance(a.get("points"), list) else []   # a reply in an odd shape still saves its answer (L3)
+    dropped = sum(1 for x in raw[:12] if not isinstance(x, dict)) + (1 if a.get("points") not in (None, []) and not isinstance(a.get("points"), list) else 0)
+    listed = lambda k: [x for x in a.get(k)] if isinstance(a.get(k), list) else ([a[k]] if isinstance(a.get(k), str) and a[k].strip() else [])
+    for x in [x for x in raw[:12] if isinstance(x, dict)]:
         if not x.get("doc"):   # the owner's own answer, or another source in words: nothing to quote-check
             pts.append({"text": x.get("text", "")[:400], "detail": "", "source": x.get("source", "") or "owner answer", "doc": "", "quote_ok": None})
             continue
@@ -423,24 +475,35 @@ def save(path, extra=None):
                     "source": titles.get(x["doc"], "") or (("Archived earlier version of " + titles.get(x["doc"].rsplit("-v", 1)[0], x["doc"])) if re.fullmatch(r"MANTIS-DOC-\d{4}-v\d+", x["doc"].strip()) and ok else "source not found"), "doc": x["doc"], "quote_ok": ok})
     sections = [{"name": "Answer", "bullets": [{"text": a["answer"][:900], "detail": a.get("strength", "")[:300], "source": ""}]},
                 {"name": "Evidence", "bullets": pts}]
-    if a.get("conflicts"):
-        sections.append({"name": "Conflicts and open questions", "bullets": [{"text": str(c)[:400], "detail": "", "source": ""} for c in a["conflicts"][:8]]})
-    if a.get("unknowns"):
-        sections.append({"name": "Not known", "bullets": [{"text": str(u)[:400], "detail": "", "source": ""} for u in a["unknowns"][:8]]})
+    if listed("conflicts"):
+        sections.append({"name": "Conflicts and open questions", "bullets": [{"text": str(c)[:400], "detail": "", "source": ""} for c in listed("conflicts")[:8]]})
+    if listed("unknowns"):
+        sections.append({"name": "Not known", "bullets": [{"text": str(u)[:400], "detail": "", "source": ""} for u in listed("unknowns")[:8]]})
     if a.get("note"):
         sections.append({"name": "About this answer", "bullets": [{"text": str(a["note"])[:700], "detail": "", "source": ""}]})
     brief = {"for": "Ask Mantis", "kind": "answer", "date": date.today().isoformat(), "title": a["question"][:120], "sections": sections,
-             "quotes_checked": len(pts), "quotes_not_found": bad, **(extra or {})}
+             "quotes_checked": len(pts), "quotes_not_found": bad, **({"points_dropped": dropped} if dropped else {}), **(extra or {})}
+    brief["mode"] = brief.get("mode") or DEEP   # saved from the command line: Dig deeper's agent, or an answer written in chat
     BRIEFS.mkdir(parents=True, exist_ok=True)
     same = lambda t: re.sub(r"[^a-z0-9 ]", "", t.lower()).split()
     for old in BRIEFS.glob(f"{brief['date']}-*-answer.json"):   # a re-save (after fixing a quote) replaces that day's earlier answer
         try:
-            if same(json.loads(old.read_text(encoding="utf-8")).get("title", "")) == same(brief["title"]):
-                old.unlink()
+            was = json.loads(old.read_text(encoding="utf-8"))
+            if same(was.get("title", "")) == same(brief["title"]) and not (brief["mode"] == ONE and was.get("mode", DEEP) != ONE):
+                old.unlink()   # a one-step answer never replaces a deeper one (M12)
         except (OSError, ValueError):
             pass
-    out = BRIEFS / f"{datetime.now().strftime('%Y-%m-%d-%H%M%S')}-answer.json"
-    out.write_text(json.dumps(brief, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    stem = datetime.now().strftime('%Y-%m-%d-%H%M%S')
+    for n in range(1, 100):   # two answers in one second each keep their own file (S6); the names still sort by time
+        out = BRIEFS / (f"{stem}-answer.json" if n == 1 else f"{stem}-{n}-answer.json")
+        try:
+            with open(out, "x", encoding="utf-8") as f:
+                f.write(json.dumps(brief, indent=1, ensure_ascii=False) + "\n")
+            break
+        except FileExistsError:
+            continue
+    else:
+        sys.exit("Could not find a free file name for the answer; nothing was saved.")
     print(f"Saved: {len(pts)} point(s), {bad} quote(s) not found in their source. It opens on the Today page (Ask Mantis).")
     return brief
 

@@ -10,7 +10,8 @@ An edit is {"section": heading, "old_text": exact text on the card ("" adds to t
 - old_text does not occur exactly once in the whole card file;
 - a quoted phrase is not found in any cited digest (case, spacing and quote marks ignored, as tools/ask.py quote_found);
 - it brings in a date or a status that neither old_text nor any cited digest holds (a digest's Change Log is not evidence);
-- it drops a hedge old_text had ("may", "planned", "not yet" ...): a qualifier is never removed by a fold-in.
+- it drops a hedge old_text had ("may", "planned", "not yet" ...): a qualifier is never removed by a fold-in;
+- it drops a source id old_text cited (neither new_text nor cites keeps it): a cited claim is never replaced silently (M6).
 Product names are normalised, not refused: local settings {"product_names": {"Canonical name": ["alias", ...]}} turn each alias
 into the canonical name and fix its case. When new_text carries none of its cited ids, they are added at its end in brackets.
 
@@ -164,6 +165,9 @@ def check(edit, card_text, linked, source_text, settings=None):
     named = set(DOC.findall(new)) - set(cites) - set(DOC.findall(old))
     if named:
         return no(f"names {', '.join(sorted(named))} without citing it")
+    dropped = set(DOC.findall(old)) - set(DOC.findall(new)) - set(cites)
+    if dropped:   # replacing a cited claim with another source's claim resolves a conflict silently (core rule 2; M6, 2026-12-29)
+        return no(f"drops the citation of {', '.join(sorted(dropped))} that the card had: keep it, or say what changed and cite both")
     body = {c: ask.norm(t) for c, t in texts.items()}
     for q in quotes(new):
         if q in old:

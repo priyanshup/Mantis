@@ -7,11 +7,17 @@ const vm = require("vm");
 const src = fs.readFileSync(path.join(__dirname, "..", "site_assets", "app", "live-data.js"), "utf8");
 const m = src.match(/\/\* status:start \*\/([\s\S]*?)\/\* status:end \*\//);
 if (!m) { console.error("status block not found in live-data.js"); process.exit(1); }
-const F = vm.runInNewContext(m[1] + "; ({ statusSource, statusHeadline, statusGuardFailure, statusProtect, statusDecide })");
+const F = vm.runInNewContext(m[1] + "; ({ statusSource, statusHeadline, statusGuardFailure, statusProtect, statusDecide, healthCount })");
 const when = (s) => (s ? String(s).slice(0, 16).replace("T", " ") : "?");
 
 let bad = 0;
 const ok = (name, cond, got) => { if (!cond) { bad++; console.log(`FAIL ${name}\n  got: ${JSON.stringify(got)}`); } else console.log(`ok   ${name}`); };
+
+// M23: one number for System health's things to do; a failed or partial fetch adds one, in the badge, the heading and the gear alike
+ok("health count: a failed fetch adds one", F.healthCount(7, 3, "fetch_failed") === 11, F.healthCount(7, 3, "fetch_failed"));
+ok("health count: a partial fetch adds one", F.healthCount(7, 3, "fetch_partial") === 11, F.healthCount(7, 3, "fetch_partial"));
+ok("health count: no failed fetch adds none", F.healthCount(7, 3, "idle") === 10, F.healthCount(7, 3, "idle"));
+ok("health count: the gear reads the same number (no phase term of its own)", !/fetch_failed/.test(fs.readFileSync(path.join(__dirname, "..", "site_assets", "app", "behaviour-core.js"), "utf8")));
 
 // per source: complete, incomplete, never; coverage is never called complete
 const rec = { state: "ok", last_ok: "2026-12-21T13:25" };
@@ -51,6 +57,16 @@ ok("all fine: nothing needs you", rows.every((r) => !r.need), rows.map((r) => [r
 ok("every row says what it does not prove", rows.every((r) => r.limit.length > 20), rows.map((r) => r.limit));
 ok("vault limitation names path and size", /path and size/.test(rows[2].limit));
 ok("drill limitation: restores nothing", /restores nothing/.test(rows[4].limit));
+// M16, L31: a hand-written drill record is read as what it says; a copy that left files out is a failed drill, said in words
+const P0 = { guard: null, backup: null, vault: { missing: 0 }, deep: { status: "passed", finished: "2026-12-20T09:00:00", problem: "" } };
+const drillRow = (d) => F.statusProtect({ ...P0, drill: d }, now, when).find((r) => r.label === "Last restore drill");
+let dr = drillRow({ when: "2026-12-23T10:00", passed: true, manual: true, summary: "restored the newest copy into a temporary folder", backup_day: "", digests: null });
+ok("manual drill that passed: says passed and manual, no digest count, no need", /^Passed/.test(dr.text) && /manual drill/.test(dr.text) && !/null|undefined|0 digests/.test(dr.text) && !dr.need, dr);
+dr = drillRow({ when: "2026-12-23T10:00", passed: false, manual: true, summary: "the copy did not open", backup_day: "", digests: null });
+ok("manual drill that failed: says failed with its summary and needs you", /^Failed/.test(dr.text) && /did not open/.test(dr.text) && dr.need && dr.tone === "bad", dr);
+dr = drillRow({ when: "2026-12-23T10:00", passed: false, backup_day: "2026-12-22", digests: 5, unresolved: 0, differs: 0, left_out: 2 });
+ok("drill on a copy that left files out: says how many, not '0 digests'", /2 files? (were )?left out/.test(dr.text) && dr.need, dr);
+
 rows = F.statusProtect({ guard: null, backup: null, vault: { missing: null, problem: "list unreadable" }, deep: { status: "failed", finished: "2026-12-20T09:00:00", problem: "2 damaged" }, drill: { error: "bad json" } }, now, when);
 ok("nothing recorded is not all fine", rows.filter((r) => r.need).length === 5, rows.map((r) => [r.label, r.need, r.text]));
 ok("unknown vault count is not called zero", /may have no copy/.test(rows[2].text), rows[2].text);
@@ -69,6 +85,13 @@ const d = F.statusDecide([{ question: "Q1", recommend: "A" }], [{ text: "W1", le
 ok("decide: order and budget", JSON.stringify(d.shown.map((r) => r.text)) === JSON.stringify(["Q1", "W1", "N1"]), d.shown);
 ok("decide: rest by place", d.total === 6 && d.restPull === 1 && d.restHealth === 2, d);
 ok("decide: empty hides", F.statusDecide([], [], [], 3).shown.length === 0);
+
+
+// S1: items that failed several runs in a row are named, never skipped silently
+s = F.statusSource("jira", { last_ok: "2026-12-17T12:28", waiting: 0, unmapped: 0, run: { at: "2026-12-18T09:00", complete: true, reason: "", found: 3, stuck: ["AB-1", "AB-2", "AB-3"] }, verified: "" }, rec, when);
+ok("stuck items: one line says how many, that they no longer hold the fetch, and which", s.parts.some((p) => /^3 items keep failing and no longer hold up the fetch; retried every run: AB-1, AB-2, AB-3$/.test(p)), s.parts);
+s = F.statusSource("confluence", { last_ok: "2026-12-17T12:28", waiting: 0, unmapped: 0, run: { at: "2026-12-18T09:00", complete: true, reason: "", found: 3, stuck: [] }, verified: "" }, rec, when);
+ok("no stuck items: no stuck line", !s.parts.some((p) => /keep failing|keeps failing/.test(p)), s.parts);
 
 console.log(bad ? `${bad} failed` : "all passed");
 process.exit(bad ? 1 : 0);

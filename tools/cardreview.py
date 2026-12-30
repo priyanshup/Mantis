@@ -50,27 +50,38 @@ def _refuse_unattended():
         sys.exit("Refused: an unattended job cannot mark a source as reviewed. Only the owner does, after reading it. Nothing was written.")
 
 
-def _write_ids(path, entries):
-    """Replace (or add, or drop when empty) the reviewed_documents line in the front matter; nothing else changes."""
-    raw = path.read_bytes().decode("utf-8")
-    nl = "\r\n" if "\r\n" in raw else "\n"
-    text = raw.replace("\r\n", "\n")
-    bom = "﻿" if text.startswith("﻿") else ""
+def with_ids(text, entries, name="the card"):
+    """text (with "\\n" line ends) with its reviewed_documents line replaced, added or dropped when entries is empty; nothing else changes.
+    Used by mark/unmark and by the card pass, whose proposal records the sources it read (bug hunt 2026-12-29, M9)."""
+    bom = "\ufeff" if text.startswith("\ufeff") else ""
     text = text[len(bom):]
     m = frontmatter.FRONT.match(text)
     if not m:
-        sys.exit(f"{path.name} has no front matter; nothing was written.")
+        sys.exit(f"{name} has no front matter; nothing was written.")
     block = m.group(1)
     line = f"reviewed_documents: [{', '.join(f'{d}@{h}' for d, h in sorted(entries.items()))}]" if entries else None
     if LINE.search(block):
         block = LINE.sub(lambda _: line, block, count=1) if line else LINE.sub("", block, count=1).replace("\n\n", "\n").strip("\n")
     elif line:
         block = block + "\n" + line
-    new = bom + text[:m.start(1)] + block + text[m.end(1):]
-    new = new.replace("\n", nl) if nl != "\n" else new
-    tmp = path.with_name(path.name + ".part")
-    tmp.write_bytes(new.encode("utf-8"))
-    os.replace(tmp, path)
+    return bom + text[:m.start(1)] + block + text[m.end(1):]
+
+
+def _write_ids(path, entries):
+    """Replace (or add, or drop when empty) the reviewed_documents line in the front matter; nothing else changes. Read, changed and written
+    under the card-write lock, so a rebuild cannot overwrite it (M8, 2026-12-29)."""
+    import buildlock
+    try:
+        with cards.card_lock():
+            raw = path.read_bytes().decode("utf-8")
+            nl = "\r\n" if "\r\n" in raw else "\n"
+            new = with_ids(raw.replace("\r\n", "\n"), entries, path.name)
+            new = new.replace("\n", nl) if nl != "\n" else new
+            tmp = path.with_name(path.name + ".part")
+            tmp.write_bytes(new.encode("utf-8"))
+            os.replace(tmp, path)
+    except buildlock.LockTimeout as e:
+        sys.exit(f"Refused: the card is busy ({e}). Nothing was written; try again in a moment.")
 
 
 def _backup(target=None):

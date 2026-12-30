@@ -400,6 +400,7 @@ def drill(root=None, vault=None):
         with zipfile.ZipFile(zpath) as z:
             z.extractall(tmp)
             names = z.namelist()
+            left_out = z.read(backup.SKIPPED).decode("utf-8").splitlines() if backup.SKIPPED in names else []   # files the copy could not read
         folders = {}
         for n in names:
             parts = n.split("/")
@@ -431,8 +432,8 @@ def drill(root=None, vault=None):
                 relocated.append(f"{d.name}: {m.group(1)} -> {hit.replace('mantis/', '', 1)}")
         report = {"backup": zpath.name, "backup_day": when, "files_in_backup": len(names), "folders_restored": folders,
                   "digests_with_a_source": checked, "resolved_exactly": exact, "resolved_through_the_archive": relocated,
-                  "unresolved": unresolved, "live_file_differs_from_vault": mismatch,
-                  "passed": not unresolved and not mismatch and all(f in folders for f in ("tasks", "growth", "config", "knowledge", "02_digests", "03_archive", "outputs"))}
+                  "unresolved": unresolved, "live_file_differs_from_vault": mismatch, "left_out": left_out,
+                  "passed": not unresolved and not mismatch and not left_out and all(f in folders for f in ("tasks", "growth", "config", "knowledge", "02_digests", "03_archive", "outputs"))}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     out = Path(vault or VAULT) / "last-drill.json"

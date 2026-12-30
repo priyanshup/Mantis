@@ -145,5 +145,59 @@ class Suggestions(TaskCase):
         self.assertEqual([x["task_id"] for x in got["items"]], ["a", ""])
 
 
+class SuggestSaves(TaskCase):
+    """tasks.py suggest: the daily brief and the --add path (a pull, an approved card pass) write the same file (bug hunt 2026-12-29)."""
+    def save(self, items, **kw):
+        import tasks
+        f = Path(self.tmp.name) / "in.json"
+        f.write_text(json.dumps(items), encoding="utf-8")
+        with mock.patch("builtins.print"):
+            return tasks.cmd_suggest(str(f), **kw)
+
+    def file(self):
+        return json.loads((Path(self.tmp.name) / "suggestions.json").read_text(encoding="utf-8"))
+
+    def test_a_daily_brief_keeps_suggestions_added_earlier_today(self):   # M14
+        self.save([{"title": "From the card pass, approved by the owner"}], add=True)
+        self.save([{"title": "Daily brief point"}])
+        titles = [s["title"] for s in self.file()["items"]]
+        self.assertEqual(sorted(titles), ["Daily brief point", "From the card pass, approved by the owner"])
+        self.assertEqual(len({s["id"] for s in self.file()["items"]}), 2)   # no two share an id
+
+    def test_an_added_suggestion_keeps_the_code_first_facts(self):   # M14
+        self.save([{"title": "Brief point"}], extra={"facts": [{"name": "Due"}]})
+        self.save([{"title": "Added later"}], add=True)
+        self.assertEqual(self.file().get("facts"), [{"name": "Due"}])
+
+    def test_suggest_returns_what_it_saved_and_drops_past_ten_unless_forced(self):   # L29
+        self.save([{"title": f"Existing {i}"} for i in range(10)], add=True)
+        saved = self.save([{"title": "One more"}], add=True)
+        self.assertNotIn("One more", [s["title"] for s in saved])
+        saved = self.save([{"title": "Approved by the owner"}], add=True, force=True)
+        self.assertIn("Approved by the owner", [s["title"] for s in saved])
+
+    def test_a_regenerated_brief_gives_the_same_suggestion_the_same_id(self):   # M15: a dismissed id never hides another suggestion
+        first = {s["title"]: s["id"] for s in self.save([{"title": "Ask Sam about X"}, {"title": "Plan Y"}])}
+        again = {s["title"]: s["id"] for s in self.save([{"title": "Plan Y"}, {"title": "Something new"}])}
+        self.assertEqual(again["Plan Y"], first["Plan Y"])
+        self.assertNotIn(first["Ask Sam about X"], again.values())
+
+    def test_an_added_suggestion_does_not_change_the_brief_time(self):   # L1
+        self.save([{"title": "Brief point"}])
+        at = self.file()["brief_at"]
+        self.save([{"title": "From a pull"}], add=True)
+        self.assertEqual(self.file()["brief_at"], at)
+
+    def test_an_added_suggestion_on_a_day_with_no_brief_keeps_the_last_brief_time(self):   # L1
+        (Path(self.tmp.name) / "suggestions.json").write_text(json.dumps({"date": days_ago(1), "brief_at": days_ago(1) + "T09:00:00", "items": []}), encoding="utf-8")
+        self.save([{"title": "From a pull"}], add=True)
+        self.assertEqual(self.file()["brief_at"], days_ago(1) + "T09:00:00")
+
+    def test_a_brief_point_with_the_title_of_an_added_one_is_not_listed_twice(self):   # M14
+        self.save([{"title": "Same thing"}], add=True)
+        self.save([{"title": "same thing"}, {"title": "Other"}])
+        self.assertEqual(sorted(s["title"].lower() for s in self.file()["items"]), ["other", "same thing"])
+
+
 if __name__ == "__main__":
     unittest.main()

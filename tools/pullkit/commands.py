@@ -13,10 +13,17 @@ from pullkit.state import BRIEF, CAP_ITEM, CAP_PACKET, INBOX, K, PACKETS, ROOT, 
 
 
 # ------------------------------------------------------------------ 1-3: fetch, set noise aside, plan
-def cmd_fetch():
+def cmd_fetch(via=None):
+    """via="app": the site's Fetch (pullkit/appview.py), whose run is marked as the site's. A chat fetch after one takes the run over: the mark goes
+    and the run starts now, so the site sees a pull open in chat and the brief's span is this pull's (the noise set aside is kept)."""
     conf = atl_client.load_config()
     active = [f for f in atl_updates.filters(conf) if f.get("active")]
     s = state()
+    if via:
+        s["run"]["via"] = via
+    elif s["run"].get("via") == "app":
+        s["run"].pop("via")
+        s["run"]["started"] = atl_updates.now()
     s["run"].setdefault("started", atl_updates.now())
     atl_updates.save_state(s)
     say(f"Fetching {len(active)} active filter(s): " + ", ".join(f"{f['label']} ({f['type']})" for f in active))
@@ -258,7 +265,7 @@ def cmd_next(text):
 # ------------------------------------------------------------------ 6: finish once
 def build():
     import jobs
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], cwd=ROOT, capture_output=True, text=True, **jobs.quiet())
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace", **jobs.quiet())
     say((r.stdout.strip().splitlines() or [""])[-1] if r.returncode == 0 else "Build failed:\n" + r.stderr[-1500:])
 
 

@@ -28,13 +28,23 @@ def guard_part(state, stale_hours):
 
 
 def drill_part(record):
-    """The last restore drill from last-drill.json's content: when, whether it passed, and what it checked."""
+    """The last restore drill from last-drill.json's content: when, whether it passed, and what it checked. vault.drill writes a "drill"
+    report; a manual drill is recorded by hand with "result" ("passed: ..." or "failed: ...") and "details.passed" (manual: True, with the
+    result as summary). Any other content is {"error"}, shown as unread: a record this cannot read is never reported as a failed drill."""
     if not record:
         return None
-    r = record.get("drill") or {}
-    return {"when": record.get("when", ""), "passed": bool(r.get("passed")), "backup_day": r.get("backup_day", ""),
-            "digests": int(r.get("digests_with_a_source") or 0), "unresolved": len(r.get("unresolved") or []),
-            "differs": len(r.get("live_file_differs_from_vault") or [])}
+    if isinstance(record.get("drill"), dict):
+        r = record["drill"]
+        return {"when": record.get("when", ""), "passed": bool(r.get("passed")), "backup_day": r.get("backup_day", ""),
+                "digests": int(r.get("digests_with_a_source") or 0), "unresolved": len(r.get("unresolved") or []),
+                "differs": len(r.get("live_file_differs_from_vault") or []), "left_out": len(r.get("left_out") or [])}
+    result = str(record.get("result") or "")
+    flag = (record.get("details") or {}).get("passed") if isinstance(record.get("details"), dict) else None
+    verdict = flag if isinstance(flag, bool) else (True if result.lower().startswith("passed") else False if result.lower().startswith("failed") else None)
+    if verdict is None:
+        return {"error": "last-drill.json is not in a drill format this reads; python tools/vault.py drill writes a new record"}
+    return {"when": record.get("when", ""), "passed": verdict, "manual": True, "summary": result[:200], "backup_day": "",
+            "digests": None, "unresolved": 0, "differs": 0, "left_out": 0}
 
 
 def vault_part(gap):

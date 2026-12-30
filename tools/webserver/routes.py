@@ -219,8 +219,8 @@ ROUTES = {
     "/api/schedule": Route(_extra(extra.act_schedule), 50_000, errors=[(_VK, 400, _plain)]),
     "/api/jobs": Route(jobs_submit, 10_000, errors=[((ValueError,), 400, _plain)]),
     "/api/pull-fetch": Route(pull_fetch, 2_000, errors=[((ValueError,), 409, _plain)]),
-    "/api/pull-apply": Route(pull_apply, 10_000, errors=[((ValueError,), 409, _plain)]),
-    "/api/pull-undo": Route(pull_undo, 10_000, errors=[((ValueError,), 409, _plain)]),
+    "/api/pull-apply": Route(pull_apply, 10_000, errors=[((ValueError, OSError), 409, _plain)]),   # OSError: a file another program held (its message names it)
+    "/api/pull-undo": Route(pull_undo, 10_000, errors=[((ValueError, OSError), 409, _plain)]),
     "/api/tasks": Route(tasks, 3_000_000, errors=[((ValueError, OSError, TypeError), 400, _plain)]),
     "/api/focus": Route(focus, 10_000, errors=[((ValueError, OSError), 400, _plain)]),
     "/api/edits": Route(edits, 2_000_000, too_large=(2_000_000, 413, "too large"), errors=[((ValueError, OSError), 400, _plain)]),

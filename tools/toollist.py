@@ -20,7 +20,7 @@ GROUPS = [
     ("Housekeeping and setup", ["maintain", "session_start", "init", "skills", "archgraph", "leakcheck", "selftest", "toollist", "codemap", "folderguide", "readme_html", "stylelint", "unusedcss", "citations", "repeats", "evaluate", "answered", "prune_sources", "refresh_report", "algomeasure"]),
     ("Jira and Confluence (read-only)", ["atl", "tasksplit", "atl_client", "atl_confluence", "atl_jira", "atl_compare", "atl_convert", "atl_media", "atl_store", "atl_updates"]),
     ("Modules (used by the commands)", ["build_site", "theme", "layout", "wiring", "pagecheck", "sitecache", "site_v3", "changes", "index_gen",
-                                        "buildlock", "textcache", "local_config", "onecall"]),
+                                        "buildlock", "textcache", "local_config", "onecall", "proctree"]),
 ]
 PACKAGES = {"pypdf": "pypdf", "PIL": "pillow", "markdown": "markdown", "openpyxl": "openpyxl", "markdownify": "markdownify", "docx": "python-docx", "pptx": "python-pptx"}
 HEAD = """# tools

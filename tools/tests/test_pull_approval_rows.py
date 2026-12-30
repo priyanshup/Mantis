@@ -87,5 +87,19 @@ class ThroughPullPy(ApprovalCase):
             self.assertEqual((done.call_count, finish.call_count), (1, 0))
 
 
+class SettingsUnreadable(ApprovalCase):
+    """H1 (bug hunt 2026-12-29): a settings file that exists but cannot be read keeps the approval gate on; a missing file means defaults."""
+    def test_the_gate_stays_on_when_settings_cannot_be_read(self):
+        import local_config
+        bad = Path(self.tmp.name) / "settings.json"
+        bad.write_text('{"paused_jobs": ["pull"],}', encoding="utf-8")
+        with mock.patch.object(local_config, "PATH", bad), mock.patch.object(local_config, "RETRY_SECONDS", 0, create=True):
+            self.assertTrue(approval.paused())
+            with self.assertRaises(ValueError):
+                approval.require("pull.py done", "2026-12-24T10:00")
+            bad.unlink()
+            self.assertFalse(approval.paused())   # no file: defaults, nothing paused
+
+
 if __name__ == "__main__":
     unittest.main()

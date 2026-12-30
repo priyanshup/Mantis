@@ -36,6 +36,7 @@ REG = K / "registers"
 DIGESTS = ROOT / "mantis" / "02_digests"
 SOURCES = ROOT / "mantis" / "01_sources"
 CLAIMS = ROOT / "mantis" / "state" / "id_claims.json"
+ARCHIVE = ROOT / "mantis" / "03_archive"   # consolidate moves digests, source folders and index entries here; their ids stay taken (S4)
 LOCK = K / ".id_lock"
 
 KINDS = {  # kind: (ID prefix, digits, folder)
@@ -81,17 +82,22 @@ def blocks(text):
         yield m.group(1), m.start(), end
 
 
-def ids_in(kind):
+def ids_in(kind, archived=False):
+    """Every id of this kind in use. archived=True adds those moved to 03_archive, so `next` never issues one again, even when
+    id_claims.json is restored from an older backup (S4, 2026-12-29); the citation check keeps to live ids."""
     prefix = KINDS[kind][0]
     found = [p.stem for p in folder(kind).glob(f"{prefix}*.md")]
     if kind == "doc":
         found += [p.stem for p in DIGESTS.glob("MANTIS-DOC-*.md")]
         found += [p.name for p in SOURCES.glob("MANTIS-DOC-*") if p.is_dir()]
+    if archived and ARCHIVE.is_dir():
+        pat = re.compile(rf"^{re.escape(prefix)}\d+")
+        found += [m.group(0) for p in ARCHIVE.rglob(f"{prefix}*") for m in [pat.match(p.name)] if m]
     return found
 
 
 def number(rid):
-    return int(rid.rsplit("-", 1)[1])
+    return int(re.match(r"MANTIS-[A-Z]+-(\d+)", rid).group(1))   # MANTIS-DOC-0001-v1 is 1
 
 
 def locked(fn):
@@ -117,7 +123,7 @@ def cmd_next(kind, n=1):
 
     def claim():
         claims = json.loads(CLAIMS.read_text(encoding="utf-8")) if CLAIMS.exists() else {}
-        top = max([number(i) for i in ids_in(kind)] + [claims.get(kind, 0)])
+        top = max([number(i) for i in ids_in(kind, archived=True)] + [claims.get(kind, 0)])
         new = [f"{prefix}{top + i:0{digits}d}" for i in range(1, n + 1)]
         claims[kind] = top + n
         CLAIMS.parent.mkdir(parents=True, exist_ok=True)
@@ -380,6 +386,13 @@ def files_with_bom(paths):
     return [p for p in paths if textcache.read(p).startswith("\ufeff")]
 
 
+def _relpath(p):
+    try:
+        return Path(p).relative_to(ROOT).as_posix()
+    except ValueError:
+        return Path(p).name
+
+
 def check():
     """Return a list of problems. Used by build_map.py as well."""
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -389,9 +402,14 @@ def check():
         for p in sorted(folder(kind).glob("*.md")):
             if p.name == "README.md":
                 continue
-            heads = [rid for rid, _, _ in blocks(textcache.read(p))]
+            text = textcache.read(p)
+            heads = [rid for rid, _, _ in blocks(text)]
             if heads != [p.stem]:
                 problems.append(f"registers/{name}/{p.name}: expected one entry '### {p.stem}', found {heads or 'none'}")
+            # One heading holding two Topic or Status lines: a second entry's history is inside it, and every tool reads only the first (L12)
+            nt, ns = len(re.findall(r"(?m)^- \*\*Topic:\*\*", text)), len(re.findall(r"(?m)^- \*\*Status:\*\*", text))
+            if nt > 1 or ns > 1:
+                problems.append(f"registers/{name}/{p.name}: one entry holds {nt} Topic and {ns} Status lines; another entry's history may be inside it")
     digests = {p.stem for p in DIGESTS.glob("MANTIS-DOC-*.md")}
     indexed = {p.stem for p in folder("doc").glob("MANTIS-DOC-*.md")}
     sources = {p.name for p in SOURCES.glob("MANTIS-DOC-*") if p.is_dir()}
@@ -400,6 +418,11 @@ def check():
     problems += [f"{d}: digest has no source folder" for d in sorted(digests - sources)]
     problems += [f"{d}: source folder has no digest" for d in sorted(sources - digests)]
     cards = [*sorted((ROOT / "mantis" / "knowledge" / "features").glob("*.md")), *sorted((ROOT / "mantis" / "knowledge" / "topics").glob("*.md")), *sorted(DIGESTS.glob("MANTIS-DOC-*.md"))]
+    from knowledge import cards as cards_mod
+    ok = cards_mod.readable(cards)   # a card or digest that is not UTF-8, or is held open, is named here instead of stopping the lint (S5)
+    why = dict(cards_mod.UNREADABLE)
+    problems += [f"{_relpath(p)}: could not be read: {why.get(p, 'unreadable')}" for p in cards if p not in ok]
+    cards = ok
     problems += [f"{p.relative_to(ROOT).as_posix()}: starts with a byte-order mark; save it as UTF-8 without one" for p in files_with_bom(cards)]
     known = {r for kind in ("gap", "asm", "cfl") for r in ids_in(kind)}
     for p in sorted(DIGESTS.glob("MANTIS-DOC-*.md")):

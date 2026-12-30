@@ -53,6 +53,18 @@ class MatchesFile(unittest.TestCase):
             atl.save_matches({"2": {"verdict": "new"}})
         self.assertEqual(self.file.read_text(encoding="utf-8"), "{not json")
 
+    def test_unreadable_matches_and_attachment_index_advice_does_not_offer_a_restore(self):
+        """L18: both said "Restore it from a backup", but neither file is in the daily backup; moving it aside and rebuilding works."""
+        from atlassian import atl_media
+        self.file.write_text("{not json", encoding="utf-8")
+        (self.mirror / "attachments").mkdir()
+        (self.mirror / "attachments" / "index.json").write_text("{not json", encoding="utf-8")
+        for load in (atl.load_matches, atl_media.load):
+            with self.assertRaises(atl_store.Unreadable) as e:
+                load()
+            self.assertNotIn("restore", str(e.exception).lower())
+            self.assertIn("move it aside", str(e.exception).lower())
+
     def test_no_file_reads_as_empty(self):
         self.assertEqual(atl.load_matches(), {})
 

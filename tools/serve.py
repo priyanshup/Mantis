@@ -3,7 +3,7 @@
     python tools/serve.py           (run from the Mantis folder; Ctrl+C stops it)
     python tools/serve.py --open    (also opens the browser)
     python tools/serve.py --background   (starts it hidden and returns; Claude Code runs this at session start)
-    python tools/serve.py --stop         (stops a running site, wherever it was started)
+    python tools/serve.py --stop         (stops the site this folder started; --force stops one started from another folder)
     python tools/serve.py --restart      (stops it, then starts it hidden again: use after changing serve.py)
 
 It also accepts answers posted from the Open items page (POST /api/answers) and saves them
@@ -30,23 +30,36 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import jobs
-from webserver.config import PIDFILE, PORT, ROOT, SITE, URL
+from webserver.config import PORT, ROOT, SITE, URL, checkout_problem
 from webserver.handler import Quiet
-from webserver.lifecycle import stop
+from webserver.lifecycle import clear_if_mine, record, stop
 from webserver.watching import rebuild, watch
 
 
 class Server(http.server.ThreadingHTTPServer):
-    """The site's server. The standard queue of 5 waiting connections made a browser that opened many at once (a page and its scripts, several tabs) get "connection refused"; 128 waits instead."""
+    """The site's server. The standard queue of 5 waiting connections made a browser that opened many at once (a page and its scripts, several tabs) get "connection refused"; 128 waits instead.
+    The port is bound exclusively: with the standard SO_REUSEADDR, Windows let a second server bind the same port while the first still
+    answered every request, and --stop then stopped the wrong one (H7, 2026-12-29)."""
     request_queue_size = 128
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 if __name__ == "__main__":
     if "--stop" in sys.argv or "--restart" in sys.argv:
-        print("Mantis site stopped." if stop() else "No running Mantis site was recorded.")
-        if "--stop" in sys.argv:
+        stopped, message = stop(force="--force" in sys.argv)
+        print(message)
+        if "--stop" in sys.argv or (not stopped and message.startswith("The running site was started from")):
             sys.exit(0)
         sys.argv.append("--background")
+    _problem = checkout_problem(ROOT)
+    if _problem:   # a worktree or partial copy would serve the live site from its own folder, and browser saves would land there (M27)
+        print(f"Not started: {_problem}. The site, its pidfile and backups in LOCALAPPDATA are shared with the main checkout.")
+        sys.exit(1)
     with socket.socket() as s:
         if s.connect_ex(("127.0.0.1", PORT)) == 0:
             print(f"Mantis is already running at {URL}")
@@ -61,16 +74,21 @@ if __name__ == "__main__":
                          startupinfo=jobs.quiet().get("startupinfo"))
         print(f"Mantis is starting at {URL}")
         sys.exit(0)
-    PIDFILE.parent.mkdir(parents=True, exist_ok=True)
-    PIDFILE.write_text(str(os.getpid()))
-    jobs.recover()   # a job left running by a stopped server is marked interrupted
-    rebuild()
-    threading.Thread(target=watch, daemon=True).start()
-    server = Server(("127.0.0.1", PORT), functools.partial(Quiet, directory=str(SITE)))
-    print(f"Mantis is running at {URL}  (Ctrl+C to stop)", flush=True)
-    if "--open" in sys.argv:
-        webbrowser.open(URL)
+    try:   # bind first: a second start fails here and leaves the running server, its pidfile and its jobs alone (H7)
+        server = Server(("127.0.0.1", PORT), functools.partial(Quiet, directory=str(SITE)))
+    except OSError:
+        print(f"Mantis is already running at {URL}")
+        sys.exit(0)
+    record()
     try:
+        jobs.recover()   # a job left running by a stopped server is marked interrupted
+        threading.Thread(target=lambda: (rebuild(), watch()), daemon=True).start()   # the last build is served while this one runs
+        print(f"Mantis is running at {URL}  (Ctrl+C to stop)", flush=True)
+        if "--open" in sys.argv:
+            webbrowser.open(URL)
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    finally:
+        server.server_close()
+        clear_if_mine()

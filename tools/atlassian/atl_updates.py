@@ -278,7 +278,7 @@ def _extra_lines(prev, meta):
     return lines, kinds
 
 
-def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, only_ids=None):
+def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, only_ids=None, retry=()):
     """[(page id, row)] for pages changed under the active Confluence filters, plus digested pages anywhere.
 
     Three kinds of change are read separately: the page body (its version), its comments and its attachment list (each its own content with its own modified
@@ -289,7 +289,8 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
     A filter that never ran also takes every page it selects that the mirror lacks or holds at another version.
     persist(rows) is called before anything is written: mirror pages, diffs and index entries are held until then and written together
     afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides what changed.
-    only_ids (reconcile): fetch exactly these pages (a list of ids, or {id: filter id}) and skip the time windows."""
+    only_ids (reconcile): fetch exactly these pages (a list of ids, or {id: filter id}) and skip the time windows.
+    retry: page ids that failed last run (check): read again by id whatever the window, so an item stuck past the checkpoint is still tried."""
     upper = f' and lastmodified <= "{query_time(cutoff, timedelta(0))}"' if cutoff else ""
     failed, files, touched = {}, {}, set()
     atl_store.recover("confluence")   # finish what an interrupted run left half written before reading the mirror
@@ -319,6 +320,11 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
         for pid in touched:
             e = index[pid]
             hits.setdefault(pid, (e.get("root", "touched"), {"id": pid, "title": e.get("title", ""), "version": {"number": e.get("version")}}))
+    retry = set(retry or ()) if only_ids is None else set()
+    ids_ = sorted(retry - set(hits))
+    for k in range(0, len(ids_), 40):
+        for x in _search(c, f'id in ({",".join(ids_[k:k + 40])}) and type = page'):
+            hits.setdefault(x["id"], (index.get(x["id"], {}).get("root", "retry"), x))
     roots = {f["id"] for f in flts if tree_root(f["value"])}
     outside = [] if only_ids is not None else [p for p in by_page if p not in hits and index.get(p, {}).get("root") not in roots]
     since = s["confluence"].get("last_fetch") or first_run()
@@ -330,7 +336,7 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
         new_v = x.get("version", {}).get("number")
         old = index.get(pid, {})
         have = bool(atl_store.read(f"confluence/pages/{pid}.md"))
-        if old.get("version") == new_v and have and pid not in by_page and pid not in touched:
+        if old.get("version") == new_v and have and pid not in by_page and pid not in touched and pid not in retry:
             continue                                            # already mirrored at this version, comments and attachments unchanged
         if any(t.lower() in x["title"].lower() for t in conf.get("skip_titles", [])):
             index[pid] = dict(old, title=x["title"], version=new_v, kind="template", root=old.get("root", fid))   # excluded on purpose, and said so in the inventory
@@ -341,15 +347,18 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
         doc = by_page.get(pid)
         held = max(atl_compare.page_owners(digests)[pid][1] or 0, s["base"].get(pid, 0)) if doc else s["base"].get(pid, 0)
         quiet = bool(held and held == new_v)                    # a digest or base already holds this version: refresh the mirror, queue only what it lacks
-        if quiet and old.get("version") == new_v and have and pid not in touched:
+        if quiet and old.get("version") == new_v and have and pid not in touched and pid not in retry:
             continue
         prev = atl_store.read(f"confluence/pages/{pid}.md")
         try:
             body, md, meta = atl_confluence.fetch(c, pid)
+            quiet = bool(held and held == meta["version"])   # the fetched version decides: a hit built from the index (comment search, search_gap) carries the stored one
             old_md = atl_confluence.body_at(c, pid, held) if held and not quiet else ""
         except atl_client.AtlassianError as exc:
             failed[pid] = str(exc)[:160]
             continue
+        waiting = pid in ((s.get("pending") or {}).get("confluence") or {})   # comments and attachments count from the page as it was when it started waiting (diffs/base), until a digest clears it
+        snap = (atl_store.read(f"diffs/base/{pid}.md") or prev) if waiting else prev
         files[f"confluence/pages/{pid}.md"] = atl_confluence.render(pid, md, meta)
         touched.add(pid)
         index[pid] = dict(old, title=meta["title"], path=meta["path"], space=meta["space"], version=meta["version"],
@@ -358,7 +367,7 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
                           hash=atl_store.digest(md), comments=len(meta["comments"]), attachments=len(meta["attachments"]),
                           comment_sig=meta["comment_sig"], attachment_sig=meta["attachment_sig"], read_at=meta.get("read_at"),
                           archived=any("archive" in p.lower() for p in meta["path"]))
-        extra, kinds = _extra_lines(prev, meta) if prev else ([], [])
+        extra, kinds = _extra_lines(snap, meta) if snap else ([], [])
         row = {"title": meta["title"], "version": meta["version"], "when": meta["when"], "by": meta["by"], "filter": fid}
         tail = ("\n" + "\n".join(extra) + "\n") if extra else ""
         if quiet:
@@ -381,6 +390,8 @@ def check_confluence(c, conf, flts, s, log=print, cutoff=None, persist=None, onl
             rel = relevance(md, meta["title"], terms)
             score = sum(h for _, h in rel)
             row.update(kind="new", cards=[c_ for c_, _ in rel[:3]], score=score, related=score >= RELEVANT or only_ids is not None)   # a page only reconcile found is queued whatever its score: nothing it finds is left unseen
+        if prev and not waiting:
+            files[f"diffs/base/{pid}.md"] = prev
         found.append((pid, row))
     s.setdefault("confluence", {})["failed"] = failed
     s["confluence"]["coverage"] = {"body": "page version window", "comments": "comment search window" if only_ids is None and flts else "not read in this mode",
@@ -457,6 +468,17 @@ def filter_of(key, parents, roots):
     return None
 
 
+def _chain_gap(key, parents):
+    """The first ancestor of key that neither the mirror nor this run holds (so its own parent is unknown), or None when the chain is complete."""
+    seen = set()
+    while key and key not in seen:
+        seen.add(key)
+        if key not in parents:
+            return key
+        key = parents[key]
+    return None
+
+
 def _by_key(c, keys, fields):
     """The issues with these keys, 50 a query, every page read."""
     out = []
@@ -465,7 +487,7 @@ def _by_key(c, keys, fields):
     return out
 
 
-def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys=None):
+def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys=None, retry=()):
     """[(key, row)] for issues that changed under the active Jira filters, and their children at any depth.
 
     The window is epoch milliseconds from the filter's last completed run (less a margin) up to cutoff, the run's start; the next run starts from
@@ -473,6 +495,7 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
     that the mirror lacks, so older items are not left behind. Every search is strict: a cap or a stalled cursor raises and the run is incomplete.
     An issue whose comments or links cannot be read is listed in s["jira"]["failed"] and left out of the index, so the next run tries it again.
     only_keys (reconcile): fetch exactly these issues and skip the time windows.
+    retry: keys that failed last run (check): read again by key whatever the window, so an item stuck past the checkpoint is still tried.
     persist(rows) is called before anything is written: mirror files, diffs and index entries are held until then and written together
     afterwards (atl_store.commit), so an interruption can neither lose a row nor leave a mirror that hides a description change.
     A filter's selection (s["roots"]) is kept only after a run with no failure has saved its issues: a run that stops early, or an older issue
@@ -512,8 +535,20 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
         for i in atl_jira.search(c, f'project in ({",".join(sorted(projects))}) AND updated >= {atl_jira.epoch_ms(oldest, MARGIN_MIN)}{upper} '
                                     f'ORDER BY updated DESC', fields, strict=True):
             issues.setdefault(i["key"], i)
+    if only_keys is None and retry:
+        for i in _by_key(c, sorted(set(retry) - set(issues)), fields):
+            issues.setdefault(i["key"], i)
     parents = {k: v.get("parent") for k, v in index.items()}
     parents.update({k: (i["fields"].get("parent") or {}).get("key") for k, i in issues.items()})
+    for _ in range(5 if only_keys is None else 0):   # a parent chain that stops at an issue the mirror never held (an epic not updated in the
+        missing = {g for k in issues if not filter_of(k, parents, roots) for g in [_chain_gap(k, parents)] if g}   # first window): fetch it, then match again
+        if not missing:
+            break
+        for i in _by_key(c, sorted(missing), fields):
+            issues.setdefault(i["key"], i)
+            parents[i["key"]] = (i["fields"].get("parent") or {}).get("key")
+        for k in missing - set(issues):   # not readable or gone: the chain ends here
+            parents[k] = None
     skipped = {"skip": set(conf.get("jira_skip", []))}   # items the owner chose to skip (jira_skip), with everything under them
     found = []
     for key, i in issues.items():
@@ -557,7 +592,16 @@ def check_jira(c, conf, flts, s, log=print, cutoff=None, persist=None, only_keys
                 if add or rem:
                     changes.append(f"description +{add}/-{rem} lines")
                     kinds.append("description")
-                    files[f"diffs/{key}.md"] = f"# {key}: description since the last pull\n{text}\n"
+                    # the diff the packet shows starts from the description as it was when the ticket started waiting with a description change, not
+                    # from the last fetch, so a second edit before the card pass does not hide the first (diffs/base/<key>.md)
+                    if "description" in ((((s.get("pending") or {}).get("jira") or {}).get(key) or {}).get("kinds") or []):
+                        kept = (atl_store.MIRROR / "diffs" / "base" / f"{key}.md").exists()   # a row queued before baselines were kept has none: diff from the last fetch
+                        start = atl_store.read(f"diffs/base/{key}.md") if kept else _md_section(old_md, "Description")
+                    else:
+                        start = _md_section(old_md, "Description")
+                        files[f"diffs/base/{key}.md"] = start
+                    text = atl_compare.section_diff(start, _md_section(md, "Description"))[0]
+                    files[f"diffs/{key}.md"] = f"# {key}: description since it started waiting\n{text}\n"
             n_c = len((f.get("comment") or {}).get("comments", []))
             if n_c > old.get("comments", 0):
                 changes.append(f"{n_c - old.get('comments', 0)} new comment(s)")
@@ -610,12 +654,53 @@ def record_runs(runs):
             atl_client.save_config(cur)
 
 
+STUCK_RUNS = 3   # an item that failed this many runs in a row stops holding the checkpoint (2026-12-29 bug hunt, S1); it is still named and retried every run
+OWN = ("failed", "failing", "coverage", "calls", "status", "last_fetch", "last_error")   # the fields of s[product] a fetch writes; another step's (last_digest) are kept
+
+
+def _save_merged(s, change, tries=3):
+    """save_state(s); when another step saved meanwhile (StateConflict), read its save, apply this step's own change to it again and retry.
+    s is updated in place, so the product functions holding it go on with the merged copy (2026-12-29 bug hunt, M2)."""
+    for attempt in range(tries):
+        try:
+            return save_state(s)
+        except StateConflict:
+            if attempt == tries - 1:
+                raise
+            fresh = load_state()
+            change(fresh)
+            s.clear()
+            s.update(fresh)
+
+
+def _own(s, typ):
+    """This fetch's own fields of one product, to put on top of another step's save (_save_merged)."""
+    mine = {k: json.loads(json.dumps(s[typ][k])) for k in OWN if k in s.get(typ, {})}
+    roots = json.loads(json.dumps(s.get("roots", {}))) if typ == "jira" else None
+
+    def put(st):
+        t = st.setdefault(typ, {})
+        for k in OWN:
+            if k in mine:
+                t[k] = mine[k]
+            else:
+                t.pop(k, None)
+        if roots is not None:
+            st["roots"] = roots
+    return put
+
+
 def check(conf, log=print):
     """Fetch what changed under the active filters; queue it. Returns {"confluence": [...], "jira": [...]} rows found.
 
     A product's checkpoint (each filter's last_run and the product's last_fetch) moves to this run's start only when the whole run completed: every
     search read to its last page, no page or issue failed. Otherwise the checkpoint stays, the items that were fetched are kept and queued, and
-    s[product]["status"] says "incomplete" with the reason, so the next run covers the same window again. Nothing is reported up to date after a cap or failure."""
+    s[product]["status"] says "incomplete" with the reason, so the next run covers the same window again. Nothing is reported up to date after a cap or failure.
+    One exception, so one bad item cannot hold a product for good: an item that failed STUCK_RUNS runs in a row is "stuck". It no longer holds the
+    checkpoint, it is named in status["stuck"] and in coverage_lines, and it is fetched again by its key on every run until it reads.
+    Another step saving the state meanwhile (a skip, a done, the site's marks) is merged, not a failure (_save_merged); a conflict that keeps
+    coming, or a lock that is not released, makes this product's run incomplete and the next product still runs."""
+    import buildlock
     s = load_state()
     start = now()
     fl = filters(conf)
@@ -623,19 +708,38 @@ def check(conf, log=print):
     got = {"confluence": [], "jira": []}
     runs = {}
     for typ, fn in (("confluence", check_confluence), ("jira", check_jira)):
+        s.setdefault(typ, {})
+        before = s[typ].get("failing") or {}
+        retry = sorted(before)   # failed last run: read again by key, so a stuck item is retried after the window has moved past it
+
+        def persist(rows, typ=typ):
+            queue(s, typ, rows)
+            put = _own(s, typ)
+            _save_merged(s, lambda st: (put(st), queue(st, typ, rows)))
         try:
             c = atl_client.connect(typ)
-            got[typ] = fn(c, conf, active[typ], s, log, cutoff=start,
-                          persist=lambda rows, typ=typ: (queue(s, typ, rows), save_state(s)))
+            got[typ] = fn(c, conf, active[typ], s, log, cutoff=start, persist=persist, retry=retry)
             s[typ]["calls"] = c.calls
             failed = s[typ].get("failed") or {}
-            reason = f"{len(failed)} item(s) could not be read: {', '.join(sorted(failed)[:5])}" if failed else ""
+            failing = {k: {"runs": before.get(k, {}).get("runs", 0) + 1, "first": before.get(k, {}).get("first", start), "error": failed[k]} for k in failed}
+            s[typ]["failing"] = failing
+            holding = sorted(k for k in failed if failing[k]["runs"] < STUCK_RUNS)
+            stuck = {k: failing[k] for k in sorted(failed) if failing[k]["runs"] >= STUCK_RUNS}
+            reason = f"{len(holding)} item(s) could not be read: {', '.join(holding[:5])}" if holding else ""
         except atl_client.AtlassianError as exc:
             log(f"{typ.title()} incomplete: {exc}")
-            got[typ], reason = [], str(exc)[:300]
+            got[typ], reason, stuck = [], str(exc)[:300], {}
+        except (StateConflict, buildlock.LockTimeout) as exc:   # another step kept saving, or held the state lock: this product only
+            log(f"{typ.title()} incomplete: {exc}")
+            s.clear()
+            s.update(load_state())
+            got[typ], reason, stuck = [], f"another step kept saving the pull state meanwhile ({exc})"[:300], {}
         queue(s, typ, got[typ])
         s[typ]["status"] = {"at": start, "complete": not reason, "reason": reason, "cutoff": start,
-                            "since": min([f.get("last_run") or "" for f in active[typ]] or [""]), "found": len(got[typ])}
+                            "since": min([f.get("last_run") or "" for f in active[typ]] or [""]), "found": len(got[typ]), "stuck": stuck}
+        if stuck:
+            log(f"{typ.title()}: {len(stuck)} item(s) failed {STUCK_RUNS} runs in a row and no longer hold the checkpoint; each is tried again every run: "
+                + ", ".join(f"{k} ({v['error'][:60]})" for k, v in list(stuck.items())[:5]))
         if reason:
             s[typ]["last_error"] = {"at": start, "message": reason}   # the site tells a failed or partial fetch from a finished pull
             log(f"{typ.title()}: INCOMPLETE ({reason}). The checkpoint did not move; the next pull covers the same window again.")
@@ -647,7 +751,14 @@ def check(conf, log=print):
                 runs[f["id"]] = (f["value"], start,
                                  {"new": sum(1 for r in mine if r.get("kind") == "new" or "new" in r.get("kinds", [])),
                                   "changed": sum(1 for r in mine if r.get("kind") == "changed" or (r.get("kinds") and "new" not in r["kinds"]))})
-        save_state(s)   # fetched rows are durable before the next product or the settings are touched
+        put, rows = _own(s, typ), got[typ]
+        try:
+            _save_merged(s, lambda st: (put(st), queue(st, typ, rows)))   # fetched rows are durable before the next product or the settings are touched
+        except (StateConflict, buildlock.LockTimeout) as exc:
+            log(f"{typ.title()}: the result could not be saved ({exc}). The checkpoint did not move; the next pull covers the same window again.")
+            runs = {k: v for k, v in runs.items() if k not in {f["id"] for f in active[typ]}}
+            s.clear()
+            s.update(load_state())
     if runs:
         record_runs(runs)
     return got
@@ -667,6 +778,9 @@ def coverage_lines(s):
         else:
             out.append(f"{typ.title()}: INCOMPLETE at {st['at'].replace('T', ' ')}: {st['reason']}")
             out.append("   body, comments and attachments: not established by this run")
+        if st and st.get("stuck"):
+            out.append(f"   stuck: {len(st['stuck'])} item(s) failed {STUCK_RUNS} runs in a row; they no longer hold the checkpoint and are tried again every run: "
+                       + ", ".join(f"{k} ({v.get('error', '')[:80]})" for k, v in list(st["stuck"].items())[:5]))
     return out
 
 

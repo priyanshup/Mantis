@@ -509,6 +509,16 @@ def stage_site():
 
 # ---- orchestrate ----
 
+def _utf8_output():
+    """On a pipe or a file Python here writes cp1252, and one printed name outside it (an arrow in an epic name) crashed the whole
+    build (H10, 2026-12-29). Write UTF-8, replacing anything unwritable, whoever runs the script."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):   # not a text stream that can change (a test's capture): leave it
+            pass
+
+
 def main():
     """Run every stage in order; returns the names the index migration reads (docs, gaps, asms, cfls)."""
     buildlock.acquire()
@@ -536,6 +546,9 @@ def main():
     # Cards (tools/knowledge/cards.py): roadmap features in knowledge/features/, other subjects in knowledge/topics/.
     from knowledge import cards as cards_mod
     all_cards = cards_mod.link(cards_mod.load(front_matter), docs, summaries)
+    if cards_mod.UNREADABLE:   # left out of this build, never written over; `entry.py check` and Health name them too (S5)
+        print(f"Cards: {len(cards_mod.UNREADABLE)} could not be read and were left out: "
+              + "; ".join(f"{p.name} ({why})" for p, why in cards_mod.UNREADABLE[:5]))
     import steps as steps_mod   # "Next steps" tables on cards -> map/steps.json (MANTIS-IMP-023)
     steps_mod.build()
     import readiness   # problem, measurement and launch review per feature -> map/readiness.json (MANTIS-IMP-074 to 076)
@@ -593,6 +606,7 @@ def main():
 
 
 if __name__ in ("__main__", "index_migrate"):
+    _utf8_output()
     try:
         docs, gaps, asms, cfls = main()
     except buildlock.LockTimeout as e:   # never build unlocked; the watcher and the job log show this, Health and the session start report it

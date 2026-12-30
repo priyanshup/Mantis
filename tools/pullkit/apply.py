@@ -17,9 +17,10 @@ import base64, contextlib, difflib, hashlib, io, json, os, threading, time, uuid
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from atlassian import atl_updates
+from atlassian import atl_store, atl_updates
 import pulldraft
 from pullkit.applylog import record as _history
+from pullkit.applymarks import _pending_sig, _expect, _kept_note, _cleared_marks, _resume, _retry_marks   # split out of this file (size rule); same names here
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 M = ROOT / "mantis"
@@ -41,11 +42,10 @@ def _rel(p):
 
 
 def _write(path, data):
+    """The whole file or none of it, through a temporary file of this writer's own; a momentary hold (the sync client, a scanner) is retried (atl_store.atomic_write)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".tmp")
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+    atl_store.atomic_write_bytes(path, data)
 
 
 def _load(path):
@@ -96,31 +96,14 @@ def plan_card(slug, packet_text, day, mantis=None):
             "diff": {"digest": _diff(d0, d1), "card": _diff(c0, c1)}}
 
 
-def _pending_sig(state, ids):
-    rows = {k: state["pending"][s][k] for s in ("jira", "confluence") for k in ids if k in state["pending"][s]}
-    return sha(json.dumps(rows, sort_keys=True, ensure_ascii=False).encode("utf-8"))
-
-
-def _expect(state, ids):
-    """{key: row fingerprint} of a card's items as they wait in state: the only versions its mark may clear (atl_updates.mark_digested)."""
-    return {k: atl_updates.row_sig(state["pending"][s][k]) for s in ("jira", "confluence") for k in ids if k in state["pending"][s]}
-
-
-def _kept_note(expect, cleared):
-    kept = [k for k in expect if k not in cleared]
-    return f" {len(kept)} changed after the preview and still wait for the next pull: {', '.join(kept)}." if kept else ""
-
-
-def _cleared_marks(rows, base, cleared, expect):
-    """What Undo may put back: the rows and bases of the items this apply cleared, and the fingerprints a retried mark checks against."""
-    return {"rows": {k: v for k, v in rows.items() if k in cleared}, "base": {k: v for k, v in base.items() if k in cleared}, "cleared": cleared, "expect": expect}
-
-
 def make_preview():
     """Build packets for the cards with something waiting, plan each, and save the proposal. Writes the packets (mirror) and the proposal file only."""
     from pullkit.commands import cmd_packet
     from pullkit.grouping import grouped
     from pullkit.state import cards, state
+    lp = _t("pull-apply.lock")
+    if lp.exists() and time.time() - lp.stat().st_mtime < LOCK_STALE_S:   # a new proposal now would replace the one the apply records into
+        raise ValueError("An apply was running, so no new preview was made. Fetch again when it has finished.")
     s, cs = state(), cards()
     g, day = grouped(s, cs), atl_updates.now()[:10]
     out = {}
@@ -181,24 +164,32 @@ def _state():
     return atl_updates.load_state()
 
 
-def _write_card(p, slug, undo_dir, expect):
+def _write_card(p, slug, undo_dir, expect, record=lambda rec: None):
     """All of one card's writes, verified, then the digested mark for the items still as expect (_expect, taken when the card was checked).
+    record(rec) saves the card's progress in the proposal: "marking" with what the mark may clear, before the mark, so a stop after it can be undone.
     Returns the card's result record."""
     c, done = p["cards"][slug], []
+    from knowledge import cards
     try:
-        for i, w in enumerate(c["writes"]):
-            path, after = M / w["path"], base64.b64decode(w["after_b64"])
-            if path.exists():
-                _write(undo_dir / slug / f"{i}.before", path.read_bytes())
-            _write(path, after)
-            done.append(w)
-            if sha(path.read_bytes()) != w["after_sha"]:
-                raise OSError(f"{w['path']} did not read back as written")
+        with cards.card_lock():   # a rebuild writing the card's generated part cannot land between these writes and overwrite them (M8)
+            for i, w in enumerate(c["writes"]):
+                path, after = M / w["path"], base64.b64decode(w["after_b64"])
+                if path.exists():
+                    _write(undo_dir / slug / f"{i}.before", path.read_bytes())
+                _write(path, after)
+                done.append(w)
+                if sha(path.read_bytes()) != w["after_sha"]:
+                    raise OSError(f"{w['path']} did not read back as written")
     except Exception as e:
         return _rollback(c, done, undo_dir, slug, str(e))
-    s = _state()
-    rows = {k: s["pending"][src][k] for src in ("jira", "confluence") for k in c["ids"] if k in s["pending"][src]}
-    base = {k: s["base"].get(k) for k in c["ids"] if k in s["pending"]["confluence"]}
+    try:
+        s = _state()
+        rows = {k: s["pending"][src][k] for src in ("jira", "confluence") for k in c["ids"] if k in s["pending"][src]}
+        base = {k: s["base"].get(k) for k in c["ids"] if k in s["pending"]["confluence"]}
+    except Exception as e:   # the files are written: say so, never lose that record
+        return {"state": "written_not_marked", "detail": f"The files were written and verified but the waiting list could not be read ({e}). Apply this card again to retry the marks.",
+                "marks": {"rows": {}, "base": {}, "cleared": [], "expect": expect}}
+    record({"state": "marking", "detail": INTERRUPTED, "marks": {"rows": rows, "base": base, "cleared": [], "expect": expect}})
     try:
         cleared = MARK(list(c["ids"]), expect)
     except Exception as e:
@@ -217,7 +208,7 @@ def _rollback(c, done, undo_dir, slug, why):
             continue
         before = undo_dir / slug / f"{i}.before"
         try:
-            path.write_bytes(before.read_bytes()) if before.exists() else path.unlink()
+            _write(path, before.read_bytes()) if before.exists() else path.unlink()
         except OSError:
             left.append(w["path"])
     if left:
@@ -232,6 +223,8 @@ def apply_proposal(pid, slugs):
     lock = None
     try:
         lock = _lock()
+        if _FETCH.locked():   # the fetch's preview would replace the proposal this apply records into, or the reverse
+            raise ValueError("A fetch is running. Wait for it to finish, then apply.")
         p = _load(_t("pull-proposal.json"))
         if not p or p.get("id") != pid:
             raise ValueError("That preview is not the saved one. Fetch and preview again.")
@@ -246,6 +239,8 @@ def apply_proposal(pid, slugs):
                 results[slug] = {"state": "already_applied", "detail": "Already applied; nothing written again."}
             elif prev == "written_not_marked":
                 results[slug] = _retry_marks(p, slug)
+            elif prev in ("writing", "marking"):   # stopped part way (the server stopped, the PC slept)
+                results[slug] = _resume(p, slug, state)
             elif (why := _check_card(p, slug, state)):
                 results[slug] = {"state": "refused", "detail": why}
             else:
@@ -261,7 +256,10 @@ def apply_proposal(pid, slugs):
             if held:   # the copy has no version of a file about to be replaced, so the write could not be undone from it
                 raise ValueError(f"The backup left out {', '.join(held[:3])}: another program held it. Nothing was written. Close it (or wait for OneDrive) and apply again.")
             for slug in todo:   # the items as they were when the card was checked: a change merged in during the backup or the writes is not cleared
-                results[slug] = _write_card(p, slug, _t("pull-undo") / pid, _expect(state, p["cards"][slug]["ids"]))
+                rec = lambda r, slug=slug: _record(p, slug, r)   # each step is in the proposal before it starts, so a stop leaves Undo and a retry
+                rec({"state": "writing", "detail": INTERRUPTED})
+                results[slug] = _write_card(p, slug, _t("pull-undo") / pid, _expect(state, p["cards"][slug]["ids"]), rec)
+                rec(results[slug])
         for slug, r in results.items():
             _history(p, pid, slug, r)
         recorded = False
@@ -277,19 +275,10 @@ def apply_proposal(pid, slugs):
         _APPLY.release()
 
 
-def _retry_marks(p, slug):
-    c = p["cards"][slug]
-    prev = p["applied"][slug].get("marks", {})
-    expect = prev.get("expect")
-    if expect is None:   # a failed mark recorded before marks kept their fingerprints: retry only while every item still waits as the preview showed it
-        s = _state()
-        if _pending_sig(s, c["ids"]) != c.get("pending_sig"):
-            return {"state": "written_not_marked", "marks": prev,
-                    "detail": "The items changed since the preview, so none was marked digested; they wait for the next pull."}
-        expect = _expect(s, c["ids"])
-    try:
-        cleared = MARK(list(c["ids"]), expect)
-    except Exception as e:
-        return {"state": "written_not_marked", "detail": f"Still could not mark the items digested ({e}).", "marks": prev}
-    marks = _cleared_marks(prev.get("rows") or {}, prev.get("base") or {}, cleared, expect)
-    return {"state": "applied", "detail": f"Marks retried: {len(cleared)} item(s) marked digested." + _kept_note(expect, cleared), "marks": marks}
+INTERRUPTED = "Stopped part way (the server stopped, or the PC slept?). Undo puts back what was written; Apply again finishes it."
+
+
+def _record(p, slug, r):
+    """Save one card's result or progress in the proposal now, not only after every card."""
+    p["applied"][slug] = {**r, "at": datetime.now().isoformat(timespec="seconds")}
+    _write(_t("pull-proposal.json"), json.dumps(p, indent=1, ensure_ascii=False).encode("utf-8"))

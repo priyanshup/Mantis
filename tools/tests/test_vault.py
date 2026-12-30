@@ -193,6 +193,22 @@ class Drilling(VaultCase):
         backup.make("2026-11-20")
         return vault.drill(self.root, self.vault)
 
+    def test_a_copy_that_left_a_file_out_fails_the_drill(self):
+        """L31: the drill passed a zip that named a held file in BACKUP-SKIPPED.txt."""
+        put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")
+        put(self.root, "mantis/tasks/followups.json", "{}")   # the tasks folder is still in the copy: only the one file is missing
+        real = backup._read
+
+        def held(p):
+            if p.name == "tasks.json":
+                raise PermissionError(32, "held")
+            return real(p)
+        with mock.patch.object(backup, "_read", held):
+            r = self.drill()
+        self.assertFalse(r["passed"])
+        self.assertEqual(r.get("left_out"), ["mantis/tasks/tasks.json"])
+
     def test_a_good_system_passes(self):
         put(self.root, "mantis/02_digests/DOC-A.md", f"---\nsource_file: {self.a.replace('mantis/', '', 1)}\n---\nbody")
         put(self.root, "mantis/02_digests/DOC-B.md", f"---\nsource_file: {self.b.replace('mantis/', '', 1)}\n---\nbody")

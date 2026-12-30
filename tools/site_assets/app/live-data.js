@@ -7,7 +7,7 @@
        Jira = queued tickets minus those no card owns; Confluence = every queued page. Server: pullkit/brief.per_source.
    - unmapped (Jira): queued tickets no card owns: "tickets no card owns". Never added to waiting. Server: pullkit/brief.per_source.
    - things to do (LV.healthNeeds): the rows of "Things to do" on System health (one row per kind of action, however many findings it groups;
-       site_app.health_view "act") plus the rows of "Backups and checks" marked as needing you (statusProtect: need). The settings gear,
+       site_app.health_view "act") plus the rows of "Backups and checks" marked as needing you (statusProtect: need), plus one while the last fetch failed or was partial (healthCount). The settings gear,
        Today's footer link and System health's heading all show this number.
    - decisions (LV.decide): what "Needs your decision" on Today draws from, in this order: the last pull's open decisions, then things to do on
        System health (warnings first), then the last pull's other requests. Today shows at most three; the rest are counted by where they live.
@@ -30,6 +30,8 @@ function statusSource(t, x, rec, when) {
     tone = "bad";
   } else head = `Last complete fetch ${when(x.last_ok || (run || {}).at)}`;
   parts.push(x.waiting ? `${x.waiting} ${x.waiting === 1 ? "change" : "changes"} waiting for your review` : "Nothing waiting for your review");
+  const stuck = (run && run.stuck) || [];   // nothing is skipped silently: items that keep failing no longer hold up the fetch, and are named here
+  if (stuck.length) parts.push(`${stuck.length} ${stuck.length === 1 ? "item keeps" : "items keep"} failing and no longer ${stuck.length === 1 ? "holds" : "hold"} up the fetch; retried every run: ${stuck.slice(0, 5).join(", ")}${stuck.length > 5 ? ` and ${stuck.length - 5} more` : ""}`);
   if (t === "jira" && x.unmapped) parts.push(`${x.unmapped} ${x.unmapped === 1 ? "ticket" : "tickets"} no card owns`);
   if (!rec) parts.push("Weekly full comparison has not run");
   else if (rec.state === "failed") parts.push(`Weekly full comparison failed ${when(rec.last_end)}${x.verified ? "; last passed " + when(x.verified) : ""}`);
@@ -58,6 +60,9 @@ function statusHeadline(phase, waitingN, lastAt, when) {
   const step = { never: 0, fetching: 0, fetch_failed: 0, fetch_partial: 0, fetched: 1, preview_ready: 2, in_progress: 2, applied: 4 }[phase] || 0;
   return { title: h[0], text: h[1], tone: phase.startsWith("fetch_") ? "bad" : phase === "in_progress" || phase === "fetched" ? "attn" : "", step };
 }
+
+/* things to do: the rows of Things to do, the backup and check rows that need you, and one for a fetch that failed or came back partial. The nav badge, the heading and the settings gear all read this one number. */
+function healthCount(actN, protectN, phase) { return actN + protectN + (phase === "fetch_failed" || phase === "fetch_partial" ? 1 : 0); }
 
 /* The safety net's latest run, in words, or null when it passed or has never run (Health says those). */
 function statusGuardFailure(g, when) {
@@ -95,6 +100,8 @@ function statusProtect(P, now, when) {
     limit: "It rehashes every vault copy and source file once a week. It says nothing about changes made since it ran." });
   const r = P.drill;
   rows.push({ label: "Last restore drill", ...(unread(r) || (!r ? { text: "No drill has been run.", need: false, tone: "" }
+    : r.manual ? { text: `${r.passed ? "Passed" : "Failed"} ${when(r.when)} (manual drill)${r.summary ? ": " + r.summary : "."}`, need: !r.passed, tone: r.passed ? "" : "bad" }   // a hand-written record: said as written, with no digest counts it does not have
+    : r.left_out ? { text: `Failed ${when(r.when)}: ${r.left_out} ${r.left_out === 1 ? "file was" : "files were"} left out of the backup copy${r.unresolved || r.differs ? `, ${r.unresolved || 0} digests pointed at no vault copy and ${r.differs || 0} live files differed from it` : ""}.`, need: true, tone: "bad" }
     : r.passed ? { text: `Passed ${when(r.when)}, on the backup of ${r.backup_day ? when(r.backup_day + "T00:00").replace(/, 00:00$/, "") : "an unknown day"}: ${r.digests} digests pointed at a source the vault holds.`, need: false, tone: "" }
     : { text: `Failed ${when(r.when)}: ${r.unresolved} digests pointed at no vault copy, ${r.differs} live files differed from it.`, need: true, tone: "bad" })),
     limit: "A drill unpacks the newest backup into a temporary folder and checks only that digests point at sources the vault holds and that the main folders are there. It restores nothing and opens no card." });
@@ -155,6 +162,8 @@ window.rebuildLive = function () {
   const L = window.__LIVE || {};
   const T = L.tasks || { today: REAL.today, tasks: [], groups: [], suggestions: { items: [] }, dismissed: [], rev: 0 };
   const X = L.extra || { meetings: [], followups: {}, people: [] };
+  LV.loadFailed = (L.failed || []).filter((n) => !L[n]);   // reads that came back empty from a running server; save-live.js says so and keeps trying
+  LV.tasksOk = !!L.tasks;   // false: the list is unread, so nothing is saved from the empty one the page shows meanwhile
   const S0 = L.stat || { features: [], questions: [], recent: [], health: [], docs: 0, topics: 0, built: "" };
   const today = localToday();   // the week, the countdown and "overdue" follow this computer's date, not a date generated earlier
   try { ST.flat = localStorage.getItem('mantis-flat') === '1'; } catch (e) {}
@@ -180,11 +189,11 @@ window.rebuildLive = function () {
   const reopened = (ST.reopened || []).map((id) => T.tasks.find((t) => t.id === id)).filter((t) => t && !mineOpen.includes(t));
   const mine = mineOpen.concat(reopened);
   LV.ids = mine.map((t) => t.id); LV.base = JSON.parse(JSON.stringify(T)); LV.rev = T.rev;
-  mut(REAL.tasks, mine.map((t) => ({ t: t.title, p: t.priority || "none", g: (groups[t.group] || {}).name || "Other tasks", due: t.due || "", ask: t.contact || "", n: (t.comments || []).map((c) => c.text).join(" ").slice(0, 420), est: t.estimate || 0, rem: t.remind_on || "", src: t.source || "", s: t.status })));
+  mut(REAL.tasks, mine.map((t) => ({ t: t.title, p: t.priority || "none", g: (groups[t.group] || {}).name || "Other tasks", due: t.due || "", ask: t.contact || "", n: (t.comments || []).map((c) => c.text).join(" "), est: t.estimate || 0, rem: t.remind_on || "", src: t.source || "", s: t.status })));
   const doneOn = (d) => T.tasks.filter((t) => t.status === "done" && t.done_at === d).length;
   mut(EXTRA.week, weekDates.map((d) => ({ d, due: 0, done: doneOn(d) })));
   EXTRA.carried = mine.filter((t) => t.day && t.day < today).length;
-  mut(EXTRA.sugg, ((T.suggestions || {}).items || []).map((s) => ({ id: s.id, t: s.title, why: (s.why || "").slice(0, 150), say: (s.say || "").slice(0, 320), p: s.priority || "", min: s.estimate || 0 })));
+  mut(EXTRA.sugg, ((T.suggestions || {}).items || []).filter((s) => !(T.dismissed || []).includes(s.id) && !s.task_id).map((s) => ({ id: s.id, t: s.title, why: (s.why || "").slice(0, 150), say: (s.say || "").slice(0, 320), p: s.priority || "", min: s.estimate || 0 })));
   const SG = T.suggestions || {};   // a brief made by the code-first path (tools/briefcode.py) carries its facts, a note on how it was made and the model's own rating
   const cardName = {}; (S0.features || []).concat(S0.topicsList || []).forEach((c) => (cardName[c.slug] = c.title || c.slug));
   // Facts are written for the model with record IDs and card slugs; on the owner's page they read in words: no IDs, status brackets dropped, slugs shown as card titles.
@@ -307,7 +316,7 @@ window.rebuildLive = function () {
   LV.healthView = HV;
   LV.protect = statusProtect((PS || {}).protection, new Date(), when);
   LV.protectNeeds = LV.protect.filter((r) => r.need).length;
-  LV.healthNeeds = HV.act.length + LV.protectNeeds;
+  LV.healthNeeds = healthCount(HV.act.length, LV.protectNeeds, LV.pullPhase);
   LV.guardFail = statusGuardFailure(((PS || {}).protection || {}).guard, when);
   const unmappedN = SRC ? (SRC.jira || {}).unmapped || 0 : (PS ? PS.unmapped || 0 : 0);
   LV.statusRow = statusRow(SRC, LV.protect, waitingN, unmappedN, HV.act.length, when);

@@ -39,6 +39,12 @@ class SourcePruningPause(unittest.TestCase):
         prune.apply.assert_called_once()
         self.assertEqual(len(removed), 2)
 
+    def test_paused_pruning_does_not_plan(self):
+        # H11 (2026-12-29): planning hashed every source (about 47 s) only to print a count, and pushed the session-start hook past 30 s
+        prune, removed = run_step({}, [self.dupe], [self.old])
+        prune.plan.assert_not_called()
+        self.assertEqual(removed, [])
+
     def test_nothing_planned_does_nothing(self):
         prune, removed = run_step({"auto_prune_sources": True}, [], [])
         prune.apply.assert_not_called()
@@ -76,6 +82,98 @@ class BackupsAreNotTrimmedHere(unittest.TestCase):
         self.assertNotIn('"backups"', code)
         self.assertNotIn("glob(\"*.zip\")", code)
         self.assertNotIn("newest five", code.split('"""', 2)[-1])
+
+
+
+class HeldJunkFiles(unittest.TestCase):
+    """L15: cleanup deleted junk with a bare unlink, so one held file (an open Office document's ~$ owner file, a held .bak) raised out of the
+    weekly run: no stamp, no health report, and nothing said."""
+
+    def run_cleanup(self, root, held_name):
+        real_unlink = Path.unlink
+
+        def unlink(p, *a, **k):
+            if p.name == held_name:
+                raise PermissionError(32, "The process cannot access the file because it is being used by another process", str(p))
+            return real_unlink(p, *a, **k)
+        fake_tasks = mock.Mock()
+        with mock.patch.object(maintain, "ROOT", root), mock.patch.object(maintain, "M", root / "mantis"), \
+                mock.patch.object(maintain, "prune_asset_files", return_value=0), mock.patch.object(maintain, "prune_source_snapshots", return_value=[]), \
+                mock.patch.object(maintain.tempfile, "gettempdir", return_value=str(root / "tmp")), \
+                mock.patch.dict(sys.modules, {"daily.tasks_store": fake_tasks}), mock.patch("daily.tasks_store", fake_tasks, create=True), \
+                mock.patch.object(Path, "unlink", unlink):
+            return maintain.cleanup()
+
+    def test_a_held_junk_file_is_left_and_cleanup_finishes(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "tmp").mkdir()
+            day_ago = time.time() - 2 * 86400
+            for rel in ("mantis/outputs/~$report.xlsx", "mantis/tasks/old.bak"):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text("x", encoding="utf-8")
+                os.utime(p, (day_ago, day_ago))
+            removed = self.run_cleanup(root, "~$report.xlsx")
+            self.assertTrue((root / "mantis/outputs/~$report.xlsx").exists())
+            self.assertFalse((root / "mantis/tasks/old.bak").exists())
+            self.assertIn("mantis/tasks/old.bak", removed)
+            self.assertTrue(any("held" in r and "~$report.xlsx" in r for r in removed), removed)
+
+    def test_an_office_owner_file_under_a_day_old_is_not_junk(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            fresh, old = root / "mantis/outputs/~$open.docx", root / "mantis/outputs/~$closed.docx"
+            fresh.parent.mkdir(parents=True)
+            for p in (fresh, old):
+                p.write_text("x", encoding="utf-8")
+            two_days = time.time() - 2 * 86400
+            os.utime(old, (two_days, two_days))
+            self.assertEqual(maintain.junk_files(root), [old])
+
+    def test_a_cleanup_that_fails_is_said_and_the_week_is_tried_again(self):
+        """L15: an error out of cleanup ended the run with a traceback: no health report, no stamp, and since the hook kept only stdout,
+        nothing said. Now the run says it in the line the next session start shows, still reports, and leaves the stamp for a retry."""
+        out = []
+        with tempfile.TemporaryDirectory() as d:
+            stamp = Path(d) / "maintain-stamp"
+            with mock.patch.object(maintain, "cleanup", side_effect=OSError("held")), mock.patch.object(maintain, "report", return_value=[]), \
+                    mock.patch.object(maintain, "STAMP", stamp), mock.patch("builtins.print", side_effect=lambda *a, **k: out.append(" ".join(map(str, a)))):
+                self.assertEqual(maintain.main([]), 1)
+            self.assertFalse(stamp.exists())
+        self.assertIn("to fix", " ".join(out))
+        self.assertIn("held", " ".join(out))
+
+
+class UncitedCardAdvice(unittest.TestCase):
+    def test_the_uncited_card_advice_names_the_full_path(self):
+        """L17: "restore <card>.md" matched the card and its 03_archive snapshots of the same name, so the restore refused."""
+        rows = []
+        card = {"slug": "pricing", "path": maintain.ROOT / "mantis/knowledge/features/pricing.md"}
+        fake_cards = mock.Mock()
+        fake_cards.load.return_value = [card]
+        fake_hs = mock.Mock()
+        fake_hs.alert_still_holds.return_value = True
+        fake_hs.alert_key.return_value = "k"
+        alert = {"alerts": [{"slug": "pricing", "what": "lost a citation", "on": "2026-12-28"}]}
+        with mock.patch.object(maintain.textcache, "read", return_value=__import__("json").dumps(alert)), \
+                mock.patch("knowledge.cards", fake_cards, create=True), mock.patch.dict(sys.modules, {"knowledge.cards": fake_cards}), \
+                mock.patch("checks.healthstate", fake_hs, create=True), mock.patch.dict(sys.modules, {"checks.healthstate": fake_hs}):
+            maintain.uncited_card_alerts(lambda *a, **k: rows.append(a), lambda *a: rows.append(("skipped",) + a))
+        self.assertEqual(len(rows), 1, rows)
+        self.assertIn("backup.py restore mantis/knowledge/features/pricing.md", rows[0][2])
+
+class LintSummary(unittest.TestCase):
+    """L12 (2026-12-29): the Health line listed every GAP/ASM/CFL id found in any lint line as "cited but does not exist"."""
+
+    def test_lint_summary_names_only_missing_entries(self):
+        gap, cfl = "MANTIS" + "-GAP-011", "MANTIS" + "-CFL-090"
+        lint = [f"registers/gaps/{gap}.md: one entry holds 2 Topic and 2 Status lines; another entry's history may be inside it",
+                f"{'MANTIS' + '-DOC-0001'}: front matter cites {cfl}, which is not in any register"]
+        msg = maintain.lint_message(lint)
+        self.assertIn(f"do not exist: {cfl}.", msg)
+        self.assertNotIn(gap, msg)
+        self.assertTrue(msg.startswith("2 register problem(s)"))
 
 
 if __name__ == "__main__":

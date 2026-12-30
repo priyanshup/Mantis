@@ -10,6 +10,7 @@ function meetChips() {   // Mon to Fri are always there, so a day with no meetin
     + WEEK.map((d) => { const n = pool.filter((m) => m.d === d).length; return opt(d, d, n, n === 0 ? ` aria-label="${DAY_NAME[d]}, ${f.q ? "no matching meetings" : "no meetings"}"` : ""); }).join("");
 }
 function meetListHtml(cur) {
+  if (!MEET.length && (LV.loadFailed || []).includes("extra")) return UI.unread("Your meetings");
   if (!MEET.length) return UI.empty("No regular meetings yet. Add one with New meeting.");
   const f = meetFilter(), rows = MEET.map((m, i) => [m, i]).filter(([m]) => meetShown(m));
   if (!rows.length) {

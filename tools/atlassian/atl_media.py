@@ -25,8 +25,8 @@ def load():
     except FileNotFoundError:
         return {}
     except (OSError, ValueError) as e:
-        raise atl_store.Unreadable(f"{atl_store.rel(p)} cannot be read ({type(e).__name__}: {str(e)[:120]}). Nothing was written. Restore it from a backup, "
-                                   "or move it aside: the files stay, and the next download run lists them again.") from None
+        raise atl_store.Unreadable(f"{atl_store.rel(p)} cannot be read ({type(e).__name__}: {str(e)[:120]}). Nothing was written. It is not in the daily backup: "
+                                   "move it aside: the files stay, and the next download run lists them again.") from None
     if not isinstance(idx, dict):
         raise atl_store.Unreadable(f"{atl_store.rel(p)} does not hold an object. Nothing was written.")
     return idx

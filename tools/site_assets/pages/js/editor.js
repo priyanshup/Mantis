@@ -157,15 +157,19 @@ Mantis.define("editor", ["core"], (m_core) => {
       const close = () => m.remove();
       $(".m-back", m).addEventListener("click", close);
       m.addEventListener("click", (e) => { if (e.target === m) close(); });
-      $(".m-save", m).addEventListener("click", async () => {
+      $(".m-save", m).addEventListener("click", async (ev) => {
+        const btn = ev.currentTarget; if (btn.disabled) return;
+        btn.disabled = true;   // one click, one saved edit: a second click while this one is on its way does nothing
         try {
           if (!served) throw new Error("offline");
           const r = await fetch(assetBase + "api/edits", { method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ path: tpl.dataset.path, base: tpl.dataset.base, markdown: md, title: document.title }) });
-          const j = await r.json(); if (!r.ok) throw new Error(j.error || "failed");
+          const j = await r.json();
+          if (!r.ok) { const er = new Error(j.error || "The server refused the edit."); er.refused = true; throw er; }
           store.set(key, {}); close(); stop(); markPending(panel);
           toast("Saved to the inbox. Mantis applies it next session.");
         } catch (e) {
+          if (e.refused) { btn.disabled = false; toast("Not saved: " + e.message + " Your edit is still here."); return; }   // the server answered: say what it said and keep the review open
           await copyText(md); close();
           toast("The site server isn't running, so the Markdown was copied instead. Paste it into Claude Code.");
         }

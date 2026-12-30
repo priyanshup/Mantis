@@ -147,7 +147,8 @@ def scan(today=None):
     today = today or date.today().isoformat()
     focus = json.loads((K / "focus.json").read_text(encoding="utf-8")) if (K / "focus.json").exists() else {}
     hidden = set(focus.get("archived", [])) | set(focus.get("off_roadmap", []))
-    rows = [read_card(p, today) for p in sorted((K / "features").glob("*.md")) if p.name != "README.md"]
+    from knowledge import cards
+    rows = [read_card(p, today) for p in cards.readable(sorted((K / "features").glob("*.md"))) if p.name != "README.md"]   # S5
     rows = [r for r in rows if r["slug"] not in hidden]
     follow = focus.get("following", [])
     rows.sort(key=lambda r: (STATES[r["state"]][1], follow.index(r["slug"]) if r["slug"] in follow else 99))

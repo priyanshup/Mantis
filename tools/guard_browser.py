@@ -6,6 +6,7 @@ For every page (the six app tabs and one sample of each page type) at desktop an
   - no script error or console error, and no "could not open this page" message;
   - the page drew something (the main area is not empty);
   - no sideways scroll at phone width;
+  - no sideways scroll on any built page, at phone and desktop width (a second, cheap pass: `overflow:<page>|<viewport>`);
   - text contrast: every visible text against its effective background, WCAG AA (4.5, or 3 for large text);
   - touch targets at phone width: visible buttons and fields at least 40 px high;
   - small text: visible text under 12px (DESIGN.md rule 10), counted once per kind of element.
@@ -76,6 +77,31 @@ def targets(base):
     return out
 
 
+def all_pages():
+    """Every built page, as a path under the site, in name order: the sideways-scroll pass looks at all of them, not at one sample per type."""
+    return sorted(p.relative_to(SITE).as_posix() for p in SITE.rglob("*.html"))
+
+
+def overflow_pass(browser, base):
+    """Sideways scroll on every built page at phone and desktop width. Content (a long code line, a wide table) is what makes a page scroll sideways,
+    and the one-sample-per-type pass above cannot see it. Keys are "overflow:<page>|<viewport>", judged like the others."""
+    out = {}
+    for vp, (w, h) in VIEWPORTS.items():
+        ctx = browser.new_context(viewport={"width": w, "height": h})
+        for rel in all_pages():
+            page = ctx.new_page()
+            row = {"errors": [], "failed": False, "blank": False, "overflow": 0, "contrast": 0, "worst": [], "small": 0, "small_examples": [], "tiny": 0, "tiny_examples": []}
+            try:
+                page.goto(f"{base}/{rel}", wait_until="load", timeout=30000)
+                row["overflow"] = max(0, page.evaluate("document.documentElement.scrollWidth - innerWidth"))
+            except Exception as e:   # a page that will not load is a finding, not a crash
+                row["errors"] = [f"did not load: {str(e)[:120]}"]
+            out[f"overflow:{rel}|{vp}"] = row
+            page.close()
+        ctx.close()
+    return out
+
+
 def run(base, shots=None, only="all"):
     from playwright.sync_api import sync_playwright
     results = {}
@@ -106,6 +132,8 @@ def run(base, shots=None, only="all"):
                         results[key] = {"errors": [f"did not load: {str(e)[:120]}"], "failed": True, "blank": True, "overflow": 0, "contrast": 0, "worst": [], "small": 0, "small_examples": [], "tiny": 0, "tiny_examples": []}
                     page.close()
                 ctx.close()
+        if only != "app":
+            results.update(overflow_pass(browser, base))
         browser.close()
     return results
 
@@ -136,7 +164,7 @@ def main(argv):
     only = argv[argv.index("--only") + 1] if "--only" in argv else "all"
     results = run(base, shots, only)
     if "--accept" in argv:
-        BASELINE.write_text(json.dumps({k: {"contrast": v["contrast"], "small": v["small"], "tiny": v["tiny"]} for k, v in sorted(results.items())}, indent=1), encoding="utf-8")
+        BASELINE.write_text(json.dumps({k: {"contrast": v["contrast"], "small": v["small"], "tiny": v["tiny"]} for k, v in sorted(results.items()) if not k.startswith("overflow:")}, indent=1), encoding="utf-8")
         print(f"Baseline saved for {len(results)} page views.")
         return 0
     baseline = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else {}

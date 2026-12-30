@@ -48,14 +48,21 @@ def _json(p, default):
         return default
 
 
-def latest(for_name, kind=None):
+def latest(for_name, kind=None, before=None):
+    """The newest saved brief for that name (of that kind, dated before `before` when given), or None."""
     if not DIR.exists():
         return None
     for p in sorted(DIR.glob("*.json"), reverse=True):
         b = _json(p, {})
-        if b.get("for") == for_name and (not kind or b.get("kind") == kind):
+        if b.get("for") == for_name and (not kind or b.get("kind") == kind) and (not before or str(b.get("date", "")) < before):
             return dict(b, id=p.stem)
     return None
+
+
+def last_brief(name, today):
+    """The meeting brief the "changes since" window starts from: the newest one before today, so a same-day re-run keeps the
+    real window and a handover or status brief never resets it (bug hunt 2026-12-29, L7)."""
+    return latest(name, kind="meeting", before=today.isoformat())
 
 
 def decisions_since(since):
@@ -127,7 +134,7 @@ def gather(who):
     keep = lambda card: "people" in dr or ("subjects" in dr and card in meeting["cards"])
     aside = []   # out of scope: one line each, so Claude can still use one the written agenda names
     shared_cards = set(meeting["cards"] if meeting else [])
-    last = latest(meeting["name"]) if meeting and not person else (latest(names[0]) if names else None)
+    last = last_brief(meeting["name"], today) if meeting and not person else (last_brief(names[0], today) if names else None)
     since = (last or {}).get("date", (today - timedelta(days=14)).isoformat())
     print(f"Last brief for {title if meeting and not person else (names[0] if names else who)}: {last['date'] if last else 'none'}; changes counted since {since}.")
     if meeting:
@@ -380,7 +387,7 @@ def save(path, kind_default="meeting"):
         if f.get("topic"):
             # a meeting brief names the attendee each follow-up is for
             fu = followups.add(f.get("person") or name, f["topic"], f.get("detail", ""), f.get("card", ""), f.get("kind", "raise"), "", f"From the {kind} brief, {clean['date']}")
-            print(f"Follow-up added: {fu['topic']}")
+            print(f"Follow-up already open: {fu['topic']}" if fu.get("duplicate") else f"Follow-up added: {fu['topic']}")
     DIR.mkdir(parents=True, exist_ok=True)
     out = DIR / f"{clean['date']}-{people.slug(name)}-{kind}.json"
     out.write_text(json.dumps(clean, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

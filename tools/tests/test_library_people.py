@@ -46,6 +46,38 @@ class Library(unittest.TestCase):
         self.assertNotIn("Publication status and freshness are separate", html)
 
 
+class OwnerFacts(unittest.TestCase):
+    """M7 step 4 (2026-12-29): the owner's own stated facts (knowledge/user_knowledge.md) were on no site page. The Library lists them as one
+    document under Notes and prep, opened as its own page."""
+
+    def test_library_lists_owner_facts(self):
+        import tempfile
+        from unittest import mock
+        from pagebuild import loaders
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d)
+            (m / "knowledge").mkdir()
+            (m / "knowledge" / "user_knowledge.md").write_text("# User Knowledge Register\n\nIntro.\n\n## A fact\n\n- **Fact:** the owner said so.\n", encoding="utf-8")
+            with mock.patch.object(loaders, "M", m):
+                items = loaders.library_items([], [])
+        own = [it for it in items if it["file"] == "knowledge/user_knowledge.md"]
+        self.assertEqual(len(own), 1, items)
+        self.assertEqual(own[0]["href"], "pages/user-knowledge.html")
+        self.assertIn("the owner said so", own[0]["md"])
+        html = page_library(own, "now")
+        self.assertIn("Owner-stated facts", html)
+        self.assertIn('data-cat="internal"', html)
+        from pagebuild.library import page_single
+        self.assertNotIn("edit-btn", page_single(own[0], "now"), "the owner edits this file by hand, with approval; the site offers no Edit")
+
+    def test_no_file_no_row(self):
+        import tempfile
+        from unittest import mock
+        from pagebuild import loaders
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(loaders, "M", Path(d)):
+            self.assertEqual(loaders.library_items([], []), [])
+
+
 class People(unittest.TestCase):
     def test_follow_up_actions_are_named_for_what_they_do(self):
         js = (JS / "people-follow.js").read_text(encoding="utf-8") + (JS / "people-brief.js").read_text(encoding="utf-8")

@@ -23,7 +23,7 @@
       <p class="muted cap-hint" role="status">${K[3]}</p>
       <div class="acts"><button type="button" class="btn" data-act="${kind === "file" ? "inbox-choose" : "capture-save"}">${K[4]}</button><button type="button" class="link" data-act="close-layer">Cancel</button></div></div>`;
     layer.querySelector(".scrim").onclick = close;
-    const i = $("#capin"); if (i) i.focus();
+    UI.focusLayer(layer.querySelector(".capture"), "#capin");   // the box if there is one, else the first control; Tab stays inside
   };
 
   const save = async () => {

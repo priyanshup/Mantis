@@ -23,11 +23,12 @@ const FIXTURE_FILTERS = [{ id: "fx-filter-1", label: "Fixture filter", type: "jq
 const FIXTURE_GROWTH = [["fx-growth-1", "contribution", "Fixture step to take", false], ["fx-growth-2", "contribution", "Another fixture step", false]].map(([id, kind, title, past]) =>
   ({ id, kind, title, state: "proposed", past, areas: [], card: "", meeting: "", why: "", source: "", outcome: "", evidence: "", seen_by: [], said_by: "", shared: "", tasks: [], created: "2026-12-01", done_at: "", by: "", steps: [] }));
 async function fetchStubbed(u, o, opts = {}) {
+  const failed = opts.fail && opts.fail(u); if (failed) return { ok: false, status: failed, json: async () => ({ error: "unavailable" }), text: async () => "{}" };   // a read the server refuses (503: tasks.json held by OneDrive)
   const r = await fetch(new URL(u, base).href, o);
   const tasks = opts.tasks && /api\/tasks(\?|$)/.test(u), filt = /api\/filters(\?|$)/.test(u), growth = /api\/growth(\?|$)/.test(u);
   if (!/api\/extra/.test(u) && !tasks && !filt && !growth) return r;
   const body = await r.json();
-  if (tasks) body.tasks = opts.tasks;
+  if (tasks) { if (opts.tasks) body.tasks = opts.tasks; if (opts.taskPatch) opts.taskPatch(body); }
   else if (filt) { if (!(body.filters || []).length) body.filters = FIXTURE_FILTERS; }
   else if (growth) { if (!(body.items || []).some((x) => x.state === "proposed")) body.items = (body.items || []).concat(FIXTURE_GROWTH); }
   else body.meetings = FIXTURE_MEETINGS;
@@ -49,9 +50,10 @@ async function load(tab, opts = {}) {
   const vc = new VirtualConsole(); vc.on("jsdomError", (e) => { if (!/Not implemented/.test(e.message)) errors.push(String(e.message).split("\n")[0]); }); vc.on("error", (...a) => errors.push("console.error " + a.join(" ").slice(0, 140)));
   const dom = await JSDOM.fromURL(base + "#" + tab, { runScripts: "dangerously", resources: "usable", pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) { w.fetch = (u, o) => { if (o && o.method === "POST") { let b = {}; try { b = JSON.parse(o.body); } catch (e) {} posts.push({ url: String(u), body: b });
+      if (opts.postReply) { const r = opts.postReply(String(u), b); if (r) return Promise.resolve(r); }
       if (String(u).includes("api/inbox-outcome")) { const x = inbox(b); if (x.reject) return Promise.reject(new TypeError("network down")); return Promise.resolve({ ok: x.ok, status: x.status, json: async () => x.body }); }
       return Promise.resolve({ ok: true, status: 200, json: async () => (String(u).includes("filters") ? { filters: [] } : {}) }); } return fetchStubbed(String(u), o, opts); };
-      w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
+      w.matchMedia = (q) => ({ matches: !!opts.reduced && /reduce/.test(String(q)), addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
       w.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }; w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }; w.CSS = { escape: String }; w.Element.prototype.animate = () => ({ finished: Promise.resolve(), cancel() {}, onfinish: null }); w.scrollTo = () => {}; w.HTMLElement.prototype.scrollIntoView = () => {}; } });
   for (let i = 0; i < 60 && !dom.window.__appReady; i++) await sleep(250);   // wait for the app's first draw, not a fixed time: a slow machine failed a flow by 0.3 s
   await sleep(600); return { w: dom.window, d: dom.window.document, posts };
@@ -268,6 +270,84 @@ const flows = {
     check(f.w.eval("LV.base.tasks.filter((x) => x.status !== 'done').length") === 3 && f.w.eval("LV.laterN") === 3 && f.w.eval("LV.base.tasks.length") === 5, "Today: those tasks still exist, counted as planned for a later day", "laterN " + f.w.eval("LV.laterN"));
     const s = await load("sources"); s.w.eval('ST.sview = "Updates"; show("sources")'); await sleep(300);
     click(s.w, s.d.querySelector("[data-pull]")); await sleep(500); check(posted(s.posts, "api/pull-fetch") && !posted(s.posts, "api/jobs"), "Sources: Fetch and preview starts the in-app fetch (and no AI job)");
+  },
+  async uiFixes() {   // the 2026-12-29 bug hunt, UI area: each block fails on the code before its fix
+    const inTasks = (b) => (b.tasks || []);
+    const lastTasksPost = (posts) => posts.filter((p) => p.url.includes("api/tasks")).pop();
+    const key = (w, el, k, o = {}) => el.dispatchEvent(new w.KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...o }));
+    // H6: the task list could not be read at load (503): say so, keep the add, send nothing from an empty list, save it once the list loads
+    let failing = true;
+    let f = await load("tasks", { fail: (u) => (failing && /api\/tasks/.test(u) ? 503 : 0), tasks: [fxTask(1, { day: iso(0) })] });
+    await sleep(300);
+    const warn = f.d.getElementById("loadwarn");
+    check(!!warn && /could not be read/.test(warn.textContent), "H6: a failed task read leaves a banner that says so", warn && warn.textContent);
+    check(!/No tasks yet/.test(f.d.body.textContent), "H6: a failed task read does not say there are no tasks");
+    f.w.eval("LV.retryMs = 400");
+    type(f.w, f.d.querySelector("#addin"), "Buy milk"); key(f.w, f.d.querySelector("#addin"), "Enter"); await sleep(1800);
+    check(!f.posts.some((p) => p.url.includes("api/tasks")), "H6: nothing is sent while the list is unread", f.posts.length + " posts");
+    failing = false; await sleep(3500);
+    const lp = lastTasksPost(f.posts), titles = lp ? inTasks(lp.body).map((t) => t.title) : [];
+    check(!!lp && titles.includes("Buy milk") && titles.includes("Fixture task 1"), "H6: once the list loads the add is saved on top of it", JSON.stringify(titles));
+    check(!f.d.getElementById("loadwarn"), "H6: the banner goes when the list loads");
+    // M28: Meetings and Growth say the data could not be read
+    f = await load("meetings", { fail: (u) => (/api\/extra/.test(u) ? 500 : 0) });
+    check(/could not be read/.test(f.d.body.textContent) && !/No regular meetings yet/.test(f.d.body.textContent), "M28: Meetings says its data could not be read, not 'No regular meetings'");
+    f = await load("growth", { fail: (u) => (/api\/growth/.test(u) ? 500 : 0) });
+    check(/could not be read/.test(f.d.body.textContent) && !/0 done, 0 in progress/.test(f.d.body.textContent), "M28: Growth says its data could not be read, not '0 done'");
+    // M15: suggestions already dismissed or already on the list do not come back after a reload
+    const sg = (id, title, extra = {}) => ({ id, title, why: "w", say: "", priority: "high", estimate: 0, ...extra });
+    f = await load("tasks", { tasks: [fxTask(1, { day: iso(0) })], taskPatch: (b) => { b.dismissed = ["2026-12-29-1"]; b.suggestions = { date: iso(0), stale: false, items: [sg("2026-12-29-1", "Sugg dismissed"), sg("2026-12-29-2", "Sugg on list", { task_id: "fxt9" }), sg("2026-12-29-3", "Sugg open")] }; } });
+    const tx = f.d.body.textContent;
+    check(/Sugg open/.test(tx) && !/Sugg dismissed/.test(tx) && !/Sugg on list/.test(tx), "M15: dismissed and already-added suggestions stay gone after a reload", ["Sugg open", "Sugg dismissed", "Sugg on list"].filter((x) => tx.includes(x)).join(", ") + " shown");
+    // M21: the details box is a field; only new text becomes a note, earlier notes stay and are never copied
+    const noteTask = () => [fxTask(1, { day: iso(0), comments: [{ at: "2026-12-01", text: "First note" }] })];
+    const editNote = async (opts, text) => {
+      const s = await load("tasks", { tasks: noteTask(), ...opts }); const k = s.w.eval("allTasks().find(t=>t.t==='Fixture task 1').k");
+      s.w.eval(`openTask(${k})`); await sleep(300); s.d.querySelector("#tf-n").value = text; s.w.eval("saveTask(document.querySelector('.tf'))"); await sleep(1800); return s;
+    };
+    let s2 = await editNote({}, "First note Second note"); let cm = (inTasks((lastTasksPost(s2.posts) || { body: {} }).body)[0] || {}).comments;
+    check(JSON.stringify((cm || []).map((c) => c.text)) === '["First note","Second note"]', "M21: appended text is saved as one new note, the old note is not copied", JSON.stringify(cm));
+    s2 = await editNote({}, "First"); cm = (inTasks((lastTasksPost(s2.posts) || { body: { tasks: noteTask() } }).body)[0] || {}).comments;
+    check((cm || []).length === 1 && cm[0].text === "First note", "M21: shortening the box removes no note", JSON.stringify(cm));
+    let n = 0; const keep = noteTask(); keep[0].comments.push({ at: "2026-12-29", text: "First note Second note" });   // what the server holds after an earlier save by the old code
+    s2 = await editNote({ postReply: (u, b) => (u.includes("api/tasks") && ++n === 1 ? { ok: false, status: 409, json: async () => ({ error: "changed", rev: 99, tasks: keep, groups: [], dismissed: [] }) } : null) }, "First note Second note");
+    cm = (inTasks((lastTasksPost(s2.posts) || { body: {} }).body)[0] || {}).comments;
+    check(s2.posts.filter((p) => p.url.includes("api/tasks")).length >= 2 && (cm || []).length === 2, "M21: a save conflict does not add the note a second time", JSON.stringify(cm));
+    // M24: the Edit task drawer and the ? sheet take focus and keep Tab inside
+    const focusables = (el) => [...el.querySelectorAll("button,input,textarea,select,a[href],[tabindex]")].filter((x) => !x.disabled && !x.closest("[hidden]") && x.getAttribute("tabindex") !== "-1");
+    const wrapCheck = (s, root, label) => {
+      const fs = focusables(root); fs[fs.length - 1].focus(); const ev = new s.w.KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }); s.d.activeElement.dispatchEvent(ev);
+      check(s.d.activeElement === fs[0], `${label}: Tab from the last control returns to the first`, s.d.activeElement.className + "/" + s.d.activeElement.tagName);
+      const evs = new s.w.KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }); s.d.activeElement.dispatchEvent(evs);
+      check(s.d.activeElement === fs[fs.length - 1], `${label}: Shift+Tab from the first control goes to the last`);
+    };
+    const s3 = await load("tasks", { tasks: [fxTask(1, { day: iso(0) })] }); const k1 = s3.w.eval("allTasks()[0].k");
+    s3.w.eval(`openTask(${k1})`); await sleep(300);
+    const dr = s3.d.querySelector(".drawer");
+    check(!!dr && dr.contains(s3.d.activeElement) && dr.getAttribute("aria-modal") === "true", "M24: Edit task moves focus into the drawer and marks it modal", s3.d.activeElement && s3.d.activeElement.tagName);
+    if (dr) wrapCheck(s3, dr, "M24 Edit task");
+    key(s3.w, s3.d.body, "Escape"); await sleep(400);
+    s3.w.eval("showKeys()"); await sleep(300);
+    const ks = s3.d.querySelector(".keys");
+    check(!!ks && ks.contains(s3.d.activeElement) && ks.getAttribute("aria-modal") === "true", "M24: the ? sheet moves focus into it and marks it modal");
+    if (ks) wrapCheck(s3, ks, "M24 ? sheet");
+    key(s3.w, s3.d.body, "Escape"); await sleep(400);
+    // M25: the capture sheet keeps Tab inside
+    s3.w.eval('UI.invoke("capture-open")'); await sleep(300);
+    const cp = s3.d.querySelector(".capture");
+    check(!!cp && cp.contains(s3.d.activeElement) && cp.getAttribute("aria-modal") === "true", "M25: Capture focuses its box and is marked modal");
+    if (cp) wrapCheck(s3, cp, "M25 Capture");
+    key(s3.w, s3.d.body, "Escape"); await sleep(400);
+    // L32: closing the search box with Esc hands focus back to the button that opened it
+    const fb = s3.d.getElementById("b-find"); fb.focus(); click(s3.w, fb); await sleep(300);
+    check(!!s3.d.querySelector(".srch") && s3.d.querySelector(".srch").contains(s3.d.activeElement), "L32: the search box takes focus");
+    key(s3.w, s3.d.getElementById("cmdq"), "Escape"); await sleep(400);
+    check(s3.d.activeElement === fb, "L32: Esc on the search box returns focus to the search button", s3.d.activeElement && (s3.d.activeElement.id || s3.d.activeElement.tagName));
+    // L26: with reduced motion on, the n shortcut scrolls without animation
+    const r = await load("tasks", { reduced: true, tasks: [fxTask(1, { day: iso(0) })] }); let beh = null;
+    r.w.HTMLElement.prototype.scrollIntoView = function (o) { beh = (o || {}).behavior; };
+    r.d.body.focus(); key(r.w, r.d.body, "n"); await sleep(900);
+    check(beh !== null && beh !== "smooth", "L26: the n shortcut does not scroll smoothly when reduced motion is on", String(beh));
   },
   async health() {
     const { w, d, posts } = await load("health");

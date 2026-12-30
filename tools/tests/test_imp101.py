@@ -37,6 +37,26 @@ class ByteOrderMark(unittest.TestCase):
             self.assertEqual(entry.files_with_bom([bad, good]), [bad])
 
 
+class QuotedValues(unittest.TestCase):
+    """L10 and L11 (2026-12-29): a quoted value keeps " #" and commas; an unquoted one keeps the old comment and comma rules."""
+
+    def test_quoted_value_keeps_hash(self):
+        self.assertEqual(frontmatter.parse('---\noriginal_title: "Release #2 plan"\n---\nbody\n')["original_title"], "Release #2 plan")
+
+    def test_quoted_value_then_comment_drops_the_comment(self):
+        self.assertEqual(frontmatter.parse('---\ntitle: "A #1" # note\n---\n')["title"], "A #1")
+
+    def test_unquoted_value_still_drops_a_trailing_comment(self):
+        self.assertEqual(frontmatter.parse("---\nversion: 3 # bumped\n---\n")["version"], "3")
+
+    def test_quoted_comma_stays_in_one_list_item(self):
+        self.assertEqual(frontmatter.parse('---\nkey_entities: ["Smith, John", OMS, \'a, b\']\n---\n')["key_entities"], ["Smith, John", "OMS", "a, b"])
+
+    def test_plain_list_unchanged(self):
+        self.assertEqual(frontmatter.parse("---\ntopics: [a, b , c,]\n---\n")["topics"], ["a", "b", "c"])
+        self.assertEqual(frontmatter.parse("---\ntopics: []\n---\n")["topics"], [])
+
+
 class IssueIndex(unittest.TestCase):
     ISSUE = {"key": "CUD-9", "fields": {"summary": "Odd one", "issuetype": {"name": "Task"}, "status": {"name": "Open"}, "parent": {"key": "CUD-1"},
                                         "updated": "2026-11-12T10:00:00.000+0000", "comment": {"comments": [{}, {}]}, "attachment": [{}]}}

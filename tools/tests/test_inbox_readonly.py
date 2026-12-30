@@ -271,5 +271,22 @@ console.log(JSON.stringify({ files, legacy: ctx.inboxHtml(), sbar: ctx.sbarHtml(
         self.assertIn("navigator.clipboard.writeText(say)", pv)
 
 
+class SaveAnswers(unittest.TestCase):
+    """S6, second instance (2026-12-29): webserver/inbox.py named the file answers-<HHMMSS>.md, so two submissions in one second overwrote
+    each other. A clash now gets -2, -3 ... and every submission is kept."""
+
+    def test_two_submissions_in_one_second_both_stay(self):
+        from webserver import inbox
+        with tempfile.TemporaryDirectory() as d, unittest.mock.patch.object(inbox, "INBOX", Path(d)), \
+                unittest.mock.patch.object(inbox.time, "strftime", lambda fmt, *a: "2026-12-29-101010" if "%H%M%S" in fmt else "2026-12-29 10:10"):
+            n1, f1 = inbox.save_answers([{"id": "MANTIS" + "-GAP-001", "verdict": "later", "topic": "first question"}])
+            n2, f2 = inbox.save_answers([{"id": "MANTIS" + "-GAP-002", "verdict": "later", "topic": "second question"}])
+            self.assertEqual((n1, n2), (1, 1))
+            self.assertNotEqual(f1, f2)
+            texts = sorted(p.read_text(encoding="utf-8") for p in Path(d).glob("answers-*.md"))
+            self.assertEqual(len(texts), 2)
+            self.assertTrue(any("first question" in t for t in texts) and any("second question" in t for t in texts))
+
+
 if __name__ == "__main__":
     unittest.main()

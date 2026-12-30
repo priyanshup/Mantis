@@ -100,6 +100,41 @@ class Snapshots(Case):
         p.write_text(p.read_text(encoding="utf-8").replace("version: 1", "version: 1\npull_card: alpha"), encoding="utf-8")
         self.assertEqual(self.scan()["old_snapshots"], [])
 
+    def cite_old_beside_newer(self, changelog=""):
+        self.add(1)
+        d = self.m / "01_sources" / DOC(1)
+        d.mkdir()
+        (d / "2026-07-04.pdf").write_bytes(b"%PDF old")
+        (d / "2026-10-27.md").write_text("newer page text", encoding="utf-8")
+        p = self.m / "02_digests" / f"{DOC(1)}.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("version: 1", f"version: 1\nsource_file: 01_sources/{DOC(1)}/2026-07-04.pdf") + changelog, encoding="utf-8")
+        return d
+
+    def test_a_newer_uncited_snapshot_is_never_an_archive_candidate(self):
+        """M5 (2026-12-29): only a snapshot dated before the cited one is older; a newer one stays in 01_sources."""
+        self.cite_old_beside_newer()
+        self.assertEqual(self.scan()["old_snapshots"], [])
+
+    def test_an_undated_file_is_never_an_archive_candidate(self):
+        self.add(1)
+        d = self.m / "01_sources" / DOC(1)
+        d.mkdir()
+        (d / "2026-11-01.md").write_text("cited", encoding="utf-8")
+        (d / "export.pdf").write_bytes(b"x")
+        p = self.m / "02_digests" / f"{DOC(1)}.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("version: 1", f"version: 1\nsource_file: 01_sources/{DOC(1)}/2026-11-01.md"), encoding="utf-8")
+        self.assertEqual(self.scan()["old_snapshots"], [])
+
+    def test_a_digest_citing_an_older_snapshot_than_its_newest_is_reported(self):
+        """M5: a newer snapshot in the folder, or one the Change Log names that now sits in 03_archive, is reported for the owner."""
+        d = self.cite_old_beside_newer(f"\n## Change Log\n\n- 2026-11-02: new version, snapshot 01_sources/{DOC(1)}/2026-11-02.md\n")
+        (self.m / "03_archive" / "sources" / DOC(1)).mkdir(parents=True)
+        (self.m / "03_archive" / "sources" / DOC(1) / "2026-11-02.md").write_text("moved", encoding="utf-8")
+        got = self.scan()["stale_source"]
+        self.assertEqual(got, [(DOC(1), "2026-07-04.pdf", "2026-10-27.md", "01_sources"), (DOC(1), "2026-07-04.pdf", "2026-11-02.md", "03_archive")])
+        text = " | ".join(m for _, m in dh.problems(self.scan(), {"total": 0, "by": {}}))
+        self.assertIn("older snapshot than", text)
+
     def test_a_single_snapshot_or_no_folder_is_nothing_to_archive(self):
         self.add(1)
         self.add(2)

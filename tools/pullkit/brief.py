@@ -39,7 +39,8 @@ def per_source(s, loose_keys, reconcile=None):
     Jira keys no card owns, reconcile the weekly reconcile's site_status() or None. What waiting and unmapped count is written once, in COUNTS
     at the top of tools/site_assets/app/live-data.js; this is where they are computed.
       last_ok   when the last complete fetch of this source started: the checkpoint the next fetch reads from.
-      run       the last fetch run: at, complete (True only when every search was read to its last page), reason, found (items it fetched).
+      run       the last fetch run: at, complete (True only when every search was read to its last page), reason, found (items it fetched),
+                stuck (keys that failed several runs in a row and no longer hold the checkpoint; still retried every run).
       verified  when the weekly reconcile last compared the whole mirror completely, or "" when it never did.
     Nothing here calls coverage complete: a complete run says only that the window from its checkpoint was read in full."""
     loose = set(loose_keys or ())
@@ -51,7 +52,8 @@ def per_source(s, loose_keys, reconcile=None):
         lone = len(queued & loose) if t == "jira" else 0
         run = st.get("status") or None
         out[t] = {"last_ok": st.get("last_fetch", ""), "waiting": len(queued) - lone, "unmapped": lone,
-                  "run": None if not run else {"at": run.get("at", ""), "complete": bool(run.get("complete")), "reason": run.get("reason", ""), "found": run.get("found", 0)},
+                  "run": None if not run else {"at": run.get("at", ""), "complete": bool(run.get("complete")), "reason": run.get("reason", ""), "found": run.get("found", 0),
+                                               "stuck": sorted(run.get("stuck") or {})},   # items that failed atl_updates.STUCK_RUNS runs in a row: not holding the checkpoint, retried every run
                   "error": st.get("last_error") or None, "verified": rec_ok}
     return out
 

@@ -27,6 +27,18 @@ class DataFile(unittest.TestCase):
         self.assertIn("backup.py restore tasks.json", str(e.exception))
         self.assertEqual(self.path.read_text(encoding="utf-8"), '{"rev": 3, "items": [')
 
+    def test_the_unreadable_message_names_the_full_path_and_the_previous_version(self):
+        """M17: the advice named only the file name and not the one-step copy in state/bak, which is often the good one."""
+        p = Path(self.tmp.name) / "mantis" / "tasks" / "followups.json"
+        p.parent.mkdir(parents=True)
+        datafile.write(p, {"items": [1]})
+        datafile.write(p, {"items": [2]})   # the first version is now in state/bak
+        p.write_text('{"items": [', encoding="utf-8")
+        with self.assertRaises(datafile.DataFileError) as e:
+            datafile.read(p, {})
+        self.assertIn("backup.py restore mantis/tasks/followups.json", str(e.exception))
+        self.assertIn("mantis/state/bak/tasks/followups.json.bak", str(e.exception))
+
     def test_the_error_is_an_oserror_so_the_site_answers_it_as_a_503(self):
         self.assertTrue(issubclass(datafile.DataFileError, OSError))
 

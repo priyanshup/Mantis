@@ -44,6 +44,22 @@ class Record(Temp):
         self.assertEqual([e["actor"] for e in self.lines()], ["via command line", "via unattended job"])
         self.assertEqual(self.lines()[0]["approval"], None)
 
+    def test_actor_via_site_env(self):
+        """L14 (2026-12-29): the site's Undo of an automatic close runs entry.py reopen as a child; it was logged "via command line"."""
+        with mock.patch.dict(os.environ, {"MANTIS_VIA_SITE": "1"}):
+            knowledge_log.record("entry.reopen", "reopened an open question", ["a.md"])
+        self.assertEqual(self.lines()[0]["actor"], "via site")
+
+    def test_site_reopen_passes_the_site_hint(self):
+        from webserver import inbox
+        seen = {}
+        def run(cmd, **kw):
+            seen.update(kw.get("env") or {})
+            return subprocess.CompletedProcess(cmd, 0, "", "")
+        with mock.patch.object(inbox.subprocess, "run", run), mock.patch.object(inbox.threading, "Thread"):
+            inbox.reopen("MANTIS" + "-GAP-001")
+        self.assertEqual(seen.get("MANTIS_VIA_SITE"), "1")
+
     def test_an_unknown_outcome_is_not_reported_as_ok(self):
         knowledge_log.record("x.y", "did", [], outcome="great")
         self.assertEqual(self.lines()[0]["outcome"], "failed")
@@ -322,6 +338,11 @@ class Coverage(unittest.TestCase):
             if m:
                 self.assertTrue((TOOLS / m).exists(), m)
                 self.assertNotIn("knowledge_log.record(", (TOOLS / m).read_text(encoding="utf-8", errors="replace"), m)
+
+    def test_site_undo_not_listed_as_not_covered(self):
+        """L14: the site's Undo of an automatic close is recorded (entry.py reopen), so it is not listed as not covered."""
+        self.assertFalse(any("Undo of an automatic close" in w for _, w in knowledge_log.NOT_COVERED))
+        self.assertTrue(any("automatic close" in w for m, w in knowledge_log.COVERED if m == "entry.py"))
 
     def test_the_page_gets_both_lists(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.object(knowledge_log, "LOG", Path(d) / "h.jsonl"):

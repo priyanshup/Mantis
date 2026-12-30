@@ -29,6 +29,26 @@ const types = {
   async work() { const w = await open("work.html"), d = w.document; const n = d.querySelectorAll("#board *, #list *").length; check("work: the board draws its cards", n > 20, n + " elements"); click(w, d.querySelector("#view [data-v=list]")); await sleep(200); check("work: the list view draws rows", d.querySelectorAll("#list tr").length > 0, d.querySelectorAll("#list tr").length + " rows"); },
   async document() { const w = await open(await pick("pages", "promotions-user-journey.html")), d = w.document; const b = d.querySelector(".edit-btn"); check("document: Edit button present", !!b); click(w, b); await sleep(300); check("document: Edit opens the editor", !!d.querySelector(".ed-toolbar, .ed-body, [contenteditable]"), ""); },
   async topic() { const w = await open(await pick("topics", "devops-and-ci.html")), d = w.document; const tabs = d.querySelectorAll(".tabs a, .tabs button"); check("topic: tabs present", tabs.length > 1, tabs.length + " tabs"); click(w, tabs[1]); await sleep(200); check("topic: a tab switches", !!d.querySelector(".tabs .on, .tabs [aria-selected=true]")); },
+  async documentEditor() {   // L24, L25: a refusal from the server is said as it was; one click saves once
+    const chk = (ok, name, info) => check(name, ok, info);
+    const run = async (reply) => {
+      const w = await open(await pick("pages", "promotions-user-journey.html")), d = w.document, posts = []; d.execCommand = () => true;
+      w.fetch = (u, o) => { if (o && o.method === "POST" && String(u).includes("api/edits")) { posts.push(JSON.parse(o.body)); return reply(); } return Promise.resolve({ ok: true, status: 200, json: async () => ({}) }); };
+      click(w, d.querySelector(".edit-btn")); await sleep(500);
+      const ed = d.querySelector(".editor"); if (!ed) return { w, d, posts, none: true };
+      ed.insertAdjacentHTML("beforeend", "<p>A test line added by the check.</p>"); ed.dispatchEvent(new w.Event("input", { bubbles: true }));
+      click(w, d.querySelector(".ed-review")); await sleep(300); return { w, d, posts };
+    };
+    let r = await run(() => Promise.resolve({ ok: false, status: 400, json: async () => ({ error: "invalid edit: test refusal" }) }));
+    if (r.none) { chk("documentEditor: the editor opens", false); return; }
+    click(r.w, r.d.querySelector(".m-save")); await sleep(500);
+    const t = r.d.body.textContent;
+    chk(/test refusal/.test(t) && !/isn't running/.test(t), "L24: a refusal from the server is shown as the server said it, not as 'server isn't running'");
+    chk(!!r.d.querySelector(".m-save") && !r.d.querySelector(".m-save").disabled, "L24: after a refusal the review stays open and Save can be tried again");
+    r = await run(() => new Promise((go) => setTimeout(() => go({ ok: true, status: 200, json: async () => ({ saved: true }) }), 400)));
+    const b = r.d.querySelector(".m-save"); click(r.w, b); await sleep(60); click(r.w, b); await sleep(900);
+    chk(r.posts.length === 1, "L25: two clicks on Save to inbox send one edit", r.posts.length + " posts");
+  },
   async feature() { const w = await open(await pick("features", "promotions.html")), d = w.document; const tabs = d.querySelectorAll(".tabs a, .tabs button"); check("feature: tabs present", tabs.length > 1, tabs.length + " tabs"); click(w, tabs[1]); await sleep(200);
     check("feature: card tasks block loads", d.querySelector("#card-tasks") !== null, ""); check("feature: Edit button present", !!d.querySelector(".edit-btn")); },
   async people() { const w = await open("people.html"), d = w.document; click(w, d.querySelector(".person .pr-head")); await sleep(600); check("people: clicking a name opens that person", !!d.querySelector(".dr-name"), (d.querySelector(".dr-name") || {}).textContent || "no panel");

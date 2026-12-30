@@ -9,7 +9,7 @@ It only discovers and fetches into the private mirror and the pending queue (rea
 edits knowledge or calls a paid model. A run counts as good only when the inventory it wrote says both products were listed to their last page
 and nothing it tried to fetch failed; the exit code alone is not trusted.
 
-One run at a time: a lock file in %LOCALAPPDATA%\\Mantis (a lock older than 3 hours, or one whose process is gone, is taken over). A second start
+One run at a time: a lock file in %LOCALAPPDATA%\\Mantis (a lock older than 3 hours, one whose process is gone, or one whose pid a process started after it now has, is taken over). A second start
 while one runs is logged as skipped, not as a failure. Up to 3 attempts, 5 minutes apart. The result goes to mantis/state/reconcile-weekly.json
 and the log to mantis/state/reconcile-weekly.log; maintain.py shows a failed or overdue run on the Health page (`problem()`), the one
 place failures are already read.
@@ -70,6 +70,34 @@ def _alive(pid):
         return True   # cannot tell: treat as running, never take a lock over blindly
 
 
+def _started(pid):
+    """When the process with this pid started (epoch seconds), or None when that cannot be told (not Windows, no access, no such process).
+    A process that started after a lock was written cannot be the run that wrote it: Windows reuses pids (2026-12-29 bug hunt, S2)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.OpenProcess.restype = wintypes.HANDLE
+        k32.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+        k32.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.POINTER(wintypes.FILETIME),) * 4
+        k32.CloseHandle.argtypes = (wintypes.HANDLE,)
+        h = k32.OpenProcess(0x1000, False, int(pid))   # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            t = [wintypes.FILETIME() for _ in range(4)]
+            if not k32.GetProcessTimes(h, *(ctypes.byref(x) for x in t)):
+                return None
+            ticks = (t[0].dwHighDateTime << 32) | t[0].dwLowDateTime   # 100 ns since 1601-01-01
+            return ticks / 1e7 - 11644473600
+        finally:
+            k32.CloseHandle(h)
+    except (OSError, AttributeError, ValueError):
+        return None
+
+
 def acquire():
     """True when this process now holds the lock; False when another run holds it."""
     LOCK.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +110,7 @@ def acquire():
         except FileExistsError:
             try:
                 pid, at = LOCK.read_text(encoding="utf-8").split()
-                stale = time.time() - float(at) > STALE_LOCK or not _alive(int(pid))
+                stale = time.time() - float(at) > STALE_LOCK or not _alive(int(pid)) or (_started(int(pid)) or 0) > float(at) + 1   # a newer process got the pid
             except (OSError, ValueError):
                 stale = True
             if not stale:

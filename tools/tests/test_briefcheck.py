@@ -38,9 +38,34 @@ class Rule(unittest.TestCase):
         self.assertFalse(self.need(last_brief=None, open_work=False))
 
     def test_dates_are_read_from_a_day_or_a_time_and_bad_text_is_none(self):
-        self.assertEqual(bc.parse("2026-11-13T02:02"), D("2026-11-13"))
+        from datetime import datetime   # since L1 (2026-12-29) a time is kept, and a bare day is midnight
+        self.assertEqual(bc.parse("2026-11-13T02:02"), datetime(2026, 11, 13, 2, 2))
+        self.assertEqual(bc.parse("2026-11-13"), datetime(2026, 11, 13))
         self.assertIsNone(bc.parse("soon"))
         self.assertIsNone(bc.parse(None))
+
+
+class Times(unittest.TestCase):
+    """L1 (bug hunt 2026-12-29): the brief's own time is compared with the pull's time, not only their dates."""
+    def test_a_pull_after_the_brief_on_the_same_day_makes_the_next_brief_needed(self):
+        brief_at, pull_at = bc.parse("2026-12-28T09:00:00"), bc.parse("2026-12-28T15:30")
+        self.assertTrue(bc.needed(D("2026-12-29"), brief_at, pull_at, open_work=True))
+
+    def test_a_pull_before_the_brief_on_the_same_day_does_not(self):
+        brief_at, pull_at = bc.parse("2026-12-28T16:00:00"), bc.parse("2026-12-28T15:30")
+        self.assertFalse(bc.needed(D("2026-12-29"), brief_at, pull_at, open_work=True))
+
+    def test_a_date_only_brief_counts_as_midnight(self):
+        self.assertTrue(bc.needed(D("2026-12-29"), bc.parse("2026-12-28"), bc.parse("2026-12-28T15:30"), open_work=True))
+
+    def test_the_stale_rule_still_counts_days(self):
+        self.assertTrue(bc.needed(D("2026-12-29"), bc.parse("2026-12-26T10:00"), None, open_work=True))
+        self.assertFalse(bc.needed(D("2026-12-29"), bc.parse("2026-12-27T10:00"), None, open_work=True))
+
+    def test_the_brief_time_comes_from_brief_at_and_falls_back_to_the_date(self):
+        self.assertEqual(bc.brief_time({"date": "2026-12-29", "brief_at": "2026-12-28T09:00:00"}), bc.parse("2026-12-28T09:00:00"))
+        self.assertEqual(bc.brief_time({"date": "2026-12-29"}), bc.parse("2026-12-29"))
+        self.assertIsNone(bc.brief_time({"date": "2026-12-29", "brief_at": ""}))
 
 
 if __name__ == "__main__":

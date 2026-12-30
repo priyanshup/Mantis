@@ -44,3 +44,20 @@ def host_allowed(host, port):
     h = str(host or "").strip().lower()
     name, given = (h, "") if h.endswith("]") or ":" not in h else h.rsplit(":", 1)
     return name in LOCAL_HOSTS and (not given or given == str(port))
+
+
+def checkout_problem(root=None):
+    """Why this folder must not act on the shared state in %LOCALAPPDATA%\\Mantis (the site, its pidfile, backups, the vault), or "".
+    That state is the same for every copy of the repo, so a git worktree (its .git is a file) or a partial copy (no mantis/knowledge)
+    that started the site, stopped it or made the day's backup acted on the live one (M27, 2026-12-29)."""
+    root = Path(root or ROOT)
+    if (root / ".git").is_file():
+        return f"{root} is a git worktree"
+    if not (root / "mantis" / "knowledge").is_dir():
+        return f"{root} has no mantis/knowledge (a partial copy)"
+    return ""
+
+
+def main_checkout(root=None):
+    """True for the folder that owns the shared state: not a git worktree, and holding the knowledge base."""
+    return not checkout_problem(root)

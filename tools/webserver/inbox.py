@@ -47,13 +47,19 @@ def save_answers(items):
         return 0, ""
     INBOX.mkdir(parents=True, exist_ok=True)
     stamp_ = time.strftime("%Y-%m-%d-%H%M%S")
-    name = f"answers-{stamp_}.md"
-    (INBOX / name).write_text(
-        "# Owner answers from the Open items page\n\n"
-        f"Submitted {time.strftime('%Y-%m-%d %H:%M')} through http://localhost:8000/review.html. Mantis processes this\n"
-        "file per docs/rules/workflow/answers.md, then moves it to 03_archive/answers/.\n\n"
-        + "\n".join(rows), encoding="utf-8")
-    return len(rows), name
+    text = ("# Owner answers from the Open items page\n\n"
+            f"Submitted {time.strftime('%Y-%m-%d %H:%M')} through http://localhost:8000/review.html. Mantis processes this\n"
+            "file per docs/rules/workflow/answers.md, then moves it to 03_archive/answers/.\n\n"
+            + "\n".join(rows))
+    for n in range(1, 1000):   # created exclusively: two submissions in one second get -2, -3 ... instead of overwriting (S6, 2026-12-29)
+        name = f"answers-{stamp_}{'' if n == 1 else f'-{n}'}.md"
+        try:
+            with open(INBOX / name, "x", encoding="utf-8") as fh:
+                fh.write(text)
+            return len(rows), name
+        except FileExistsError:
+            continue
+    raise OSError("could not find a free answers file name")
 
 
 INBOX_TYPES = {".md", ".txt", ".vtt", ".srt", ".docx", ".pdf", ".html", ".htm", ".xlsx", ".pptx"}
@@ -93,7 +99,8 @@ def reopen(rid):
     """The owner's Undo for an automatic close (MANTIS-IMP-094): entry.py reopen, which refuses any other close."""
     if not re.fullmatch(r"MANTIS-GAP-\d{3}", rid):
         raise ValueError("only an open question that closed automatically can be reopened")
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "entry.py"), "reopen", rid], capture_output=True, text=True, cwd=ROOT, **jobs.quiet())
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "entry.py"), "reopen", rid], capture_output=True, text=True, cwd=ROOT,
+                       env=dict(os.environ, MANTIS_VIA_SITE="1"), **jobs.quiet())   # the history says "via site", not "via command line" (L14)
     if r.returncode:
         raise ValueError((r.stderr or r.stdout).strip().splitlines()[-1] if (r.stderr or r.stdout).strip() else "could not reopen")
     threading.Thread(target=rebuild, daemon=True).start()

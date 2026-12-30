@@ -19,6 +19,14 @@
   updCd();
 
   // ---- tasks: every change is written back to the live list, as a whole, a moment after you stop ----
+  /* The details box starts with the task's notes joined. Text added after them becomes one new note. A note is never removed or copied again: a box cut shorter
+     changes nothing, and text that is not a continuation of the old notes is saved whole as a new note. Comparing with the notes the list already holds makes a retry add nothing twice. */
+  function addNote(t, text, today) {
+    const old = (t.comments || []).map((c) => c.text).join(" "), now = text.trim();
+    if (!now || old.includes(now)) return;
+    const rest = now.startsWith(old.trim()) ? now.slice(old.trim().length).trim() : now;
+    if (rest) (t.comments = t.comments || []).push({ at: today, text: rest });
+  }
   function desired() {
     const T = JSON.parse(JSON.stringify(LV.base)), by = {}; T.tasks.forEach((t) => (by[t.id] = t)); T.dismissed = T.dismissed || []; T.groups = T.groups || [];
     const today = REAL.today, tmr = addDays(1);
@@ -33,7 +41,7 @@
       if (e.est !== undefined) t.estimate = +e.est || 0;
       if (e.rem !== undefined) t.remind_on = e.rem || "";
       if (e.ask !== undefined) t.contact = e.ask || "";
-      if (e.n !== undefined) { const old = (t.comments || []).map((c) => c.text).join(" ").slice(0, 420); if (e.n !== old && e.n.trim()) (t.comments = t.comments || []).push({ at: today, text: e.n.trim() }); }
+      if (e.n !== undefined) addNote(t, e.n, today);
       if (e.snz) { t.day = tmr; t.remind_on = tmr; t.pin = null; }
       if (e.del) { t.was = t.status; t.status = "deleted"; t.deleted_at = today; t.pin = null; }
       const sk = ST.status[k]; if (sk && sk !== "done" && !e.del) { t.status = sk; t.done_at = ""; }   // the owner's own status; picking one after Done reopens it. The planned day is never touched.
@@ -67,8 +75,31 @@
   /* One save at a time, in order. saveNow() is for a change that says "saved" only when it was: it resolves true or false. */
   let chain = Promise.resolve(true);
   const flush = () => (chain = chain.then(() => save(), () => save()));
-  LV.saveNow = () => { if (!L.served) { LV.saveError = "Open Mantis at http://localhost:8000 to save."; toast("Not saved. " + LV.saveError); return Promise.resolve(false); } sig = signature(); return flush(); };
-  if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { sig = s; flush(); } }, 1200);
+  const UNREAD = "Your task list could not be read yet, so nothing is saved. Mantis keeps trying.";
+  LV.saveNow = () => {
+    if (!L.served) { LV.saveError = "Open Mantis at http://localhost:8000 to save."; toast("Not saved. " + LV.saveError); return Promise.resolve(false); }
+    if (!LV.tasksOk) { LV.saveError = UNREAD; toast("Not saved. " + LV.saveError); return Promise.resolve(false); }
+    sig = signature(); return flush();
+  };
+  if (L.served) setInterval(() => { const s = signature(); if (s !== sig) { if (!LV.tasksOk) return; sig = s; flush(); } }, 1200);   // changes made while the list is unread wait here and go out, on top of the list, once it loads
+
+  // ---- data that could not be read: a banner that no screen draw wipes, and a retry until it loads ----
+  const WHAT = { tasks: "Your tasks", extra: "Your meetings and follow-ups", growth: "Your growth record" };
+  const loadWarn = () => {
+    let el = document.getElementById("loadwarn"); const bad = LV.loadFailed || [];
+    const text = !L.served ? "Open Mantis at http://localhost:8000 to see and save your tasks."
+      : bad.length ? `${bad.map((n) => WHAT[n]).join(" and ")} could not be read just now. Mantis keeps trying${bad.includes("tasks") ? "; anything you add waits and is saved once your tasks load" : ""}.` : "";
+    if (!text) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement("p"); el.id = "loadwarn"; el.className = "pstate bad u-p-12-0"; el.setAttribute("role", "alert"); $("#main").insertAdjacentElement("beforebegin", el); }
+    el.textContent = text;
+  };
+  LV.retryMs = 5000;
+  const retry = async () => {
+    for (const n of (LV.loadFailed || []).slice()) { try { await Live.refresh([n]); } catch (e) { /* still down: the next round tries again */ } }
+    if (LV.tasksOk && LV.saveError === UNREAD) LV.saveError = "";
+    loadWarn(); if ((LV.loadFailed || []).length) setTimeout(retry, LV.retryMs);
+  };
+  loadWarn(); if (L.served && (LV.loadFailed || []).length) setTimeout(retry, LV.retryMs);
 
   // ---- the pull, the inbox, takeaways, filters, answers, Growth ----
   const livePull = () => UI.invoke("pull-fetch");   // fetch and preview (feature-pullpreview.js): Jira and Confluence only, never the inbox; the full pull, which reads the inbox, runs in chat
@@ -90,7 +121,6 @@
     const i = +b.dataset.qsave, a = ST.ans[i];
     if (a && a !== "Sent earlier" && LV.qIds[i]) jsonPost("api/answers", { answers: [{ id: LV.qIds[i], topic: QALL[i].q.slice(0, 300), verdict: "answers", answer: a, who: "" }] }).catch((er) => toast(er.message));
   });
-  if (!L.served) $("#main").insertAdjacentHTML("afterbegin", '<p class="u-p-12-0 zero">Open Mantis at http://localhost:8000 to see and save your tasks.</p>');
 })();
 
 /* ---- People: an overlay with a short card per person; the page is one click further ---- */

@@ -2,9 +2,11 @@
 
     python tools/backup.py                       make today's copy if there is none yet, then copy new sources into the vault
                                                  (the session start runs this; the site server makes the zip)
-    python tools/backup.py now                   make a copy now, replacing today's
+    python tools/backup.py now [--allow-smaller]  make a copy now, replacing today's (--allow-smaller: accept a copy with under half the files of
+                                                 the last one, after removing that much on purpose)
     python tools/backup.py list                  the copies kept
-    python tools/backup.py restore <file> [--date YYYY-MM-DD]   put one file back from a copy (default: the newest)
+    python tools/backup.py restore <file> [--date YYYY-MM-DD]   put one file back from a copy (default: the newest
+                                                 copy that holds it in a usable form; a copy from before the 2026-12-28 folder moves is read in today's layout)
     python tools/backup.py check                 exit 1 when there is no copy from the last 36 hours, a source has no vault copy, or the
                                                  vault's weekly deep check failed, did not finish or is overdue
     python tools/backup.py --help                this text; any other argument only prints it and copies nothing
@@ -77,6 +79,11 @@ PULL_LOCKS = ["mirror/jira/index.lock", "mirror/confluence/index.lock", "mirror/
 PULL_STATE = ["config/atlassian.json", "mirror/state.json", "mirror/jira/index.json", "mirror/confluence/index.json", "mirror/inventory.json",
               "mirror/skip-undo.json"]
 PULL_WAIT_S = 30   # for all the locks together; a pull writer holds one for seconds at most
+REFUSED = "last-refused.json"   # in DIR: the last refused copy {"at", "when", "root", "reason"}
+SHRINK = 0.5        # a copy with fewer than this share of the newest earlier copy's files is refused (allow_smaller overrides)
+SHRINK_MIN = 50     # ... when that copy held at least this many, so a new or tiny tree is never held back
+REFUSED_WAIT = 3600
+RETRY_WAIT = 3600   # a copy that left a file out (SKIPPED) is made again after this long
 SKIPPED = "BACKUP-SKIPPED.txt"   # in a zip: the files that could not be read when it was made, one per line (absent when none)
 # Restored only with the whole pull state (restore_pull_state, through mirror/state.json): on its own each would disagree with the waiting list.
 SET_ONLY = {f"mantis/{rel}" for rel in PULL_STATE if rel.startswith("mirror/") and rel != "mirror/state.json"}
@@ -84,6 +91,11 @@ SET_ONLY = {f"mantis/{rel}" for rel in PULL_STATE if rel.startswith("mirror/") a
 
 class BackupBusy(ValueError):
     """A pull kept its locks past PULL_WAIT_S: no copy was made, the last good zip stays."""
+
+
+class BackupRefused(ValueError):
+    """The tree looked hollow or far smaller than the last copy (H9): no copy was made, the last good zip stays, and the refusal is recorded
+    (REFUSED) so Health says so and the next try waits an hour."""
 
 
 class RestoreStopped(ValueError):
@@ -173,13 +185,37 @@ def copies():
     return sorted(out, reverse=True)
 
 
-def write_zip(final):
+def _hollow():
+    """Why mantis/ looks hollow, or '': a git worktree or a fresh clone holds only mantis/README.md and TEMPLATES (.gitignore is an allow-list),
+    and a copy of that would stand for the owner's data for the day."""
+    base = M / "knowledge"
+    for p in base.rglob("*.md") if base.is_dir() else []:
+        if p.name != "README.md" and "map" not in p.relative_to(base).parts:
+            return ""
+    return f"{M} holds no knowledge card (a git worktree or a fresh clone, not the folder with the owner's data)"
+
+
+def _files_in(path):
+    """The number of files in a copy (SKIPPED not counted), or None when it cannot be opened."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return sum(1 for n in z.namelist() if n != SKIPPED)
+    except (OSError, zipfile.BadZipFile):
+        return None
+
+
+def write_zip(final, allow_smaller=False):
     """Write a copy to `final` (a temporary file first, then a replace). Returns the number of files. Touches nothing else: no pruning.
     Two copies of one day can run at once (the site server's daily copy, the session start's, an in-app apply's): each writes a temporary file
     of its own, and the last replace wins whole. A copy that fails removes its temporary file and leaves the zip that was there.
     Each file is read whole (retried while another program holds it) before anything of it goes into the zip, so a file that cannot be read is
-    left out whole, never stored cut short. Files left out that way are named in SKIPPED inside the zip, and Health reports them (problem())."""
+    left out whole, never stored cut short. Files left out that way are named in SKIPPED inside the zip, and Health reports them (problem()).
+    Raises BackupRefused, leaving the zip that was there, when mantis/ holds no card (_hollow) or, unless allow_smaller, when the copy holds
+    fewer than SHRINK of the files of the newest other copy (a tree OneDrive emptied, or another folder's code)."""
     final = Path(final)
+    why = _hollow()
+    if why:
+        raise BackupRefused(f"{why}. No copy was made; the last good one stays.")
     final.parent.mkdir(parents=True, exist_ok=True)
     tmp = final.with_name(f"{final.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     snap = pull_state_snapshot()   # first, before the walk (module docstring); BackupBusy leaves the last good zip
@@ -205,6 +241,12 @@ def write_zip(final):
                 n += 1
             if skipped:
                 z.writestr(SKIPPED, "\n".join(skipped) + "\n")
+        if not allow_smaller:
+            last = next(((day, p) for day, p in copies() if p != final), None)
+            had = _files_in(last[1]) if last else None
+            if had is not None and had >= SHRINK_MIN and n < SHRINK * had:
+                raise BackupRefused(f"this copy would hold {n} files against {had} in the {last[0]} copy, so part of {M} looks missing. No copy "
+                                    "was made; the last good one stays. If you removed that much on purpose: python tools/backup.py now --allow-smaller")
         _replace(tmp, final)
     finally:
         tmp.unlink(missing_ok=True)   # gone after the replace (the usual case); after a failure, this copy's own temporary file
@@ -222,12 +264,36 @@ def _replace(src, dst):
             time.sleep(0.2 * (attempt + 1))
 
 
-def make(day=None):
+def make(day=None, allow_smaller=False):
     day = day or date.today().isoformat()
     final = name_for(day)
-    n = write_zip(final)
+    try:
+        n = write_zip(final, allow_smaller)
+    except BackupRefused as e:
+        _record_refusal(day, str(e))
+        raise
     prune()
     return final, n
+
+
+def _record_refusal(day, reason):
+    """Write REFUSED (atomic). A failure to write it never hides the refusal itself."""
+    try:
+        DIR.mkdir(parents=True, exist_ok=True)
+        tmp = DIR / f"{REFUSED}.{os.getpid()}-{threading.get_ident()}.tmp"
+        tmp.write_text(json.dumps({"at": time.time(), "when": day, "root": str(ROOT), "reason": reason}, ensure_ascii=False), encoding="utf-8")
+        _replace(tmp, DIR / REFUSED)
+    except OSError:
+        pass
+
+
+def _refusal():
+    """The last refusal record ({} when none or unreadable)."""
+    try:
+        r = json.loads((DIR / REFUSED).read_text(encoding="utf-8"))
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def sync_vault():
@@ -290,7 +356,16 @@ def prune(today=None):
 
 
 def due():
-    return not name_for(date.today().isoformat()).exists()
+    """True when today has no copy, unless this folder's copy was refused (BackupRefused) less than REFUSED_WAIT ago: the site server's watcher
+    asks every 5 s, and each try walks the whole tree. Today's copy that left a file out (SKIPPED) is due again RETRY_WAIT after it was made."""
+    today = name_for(date.today().isoformat())
+    if today.exists():
+        try:
+            return bool(skipped_in(today)) and time.time() - today.stat().st_mtime >= RETRY_WAIT
+        except (OSError, zipfile.BadZipFile):
+            return True
+    r = _refusal()
+    return not (r.get("root") == str(ROOT) and time.time() - float(r.get("at") or 0) < REFUSED_WAIT)
 
 
 def age_hours():
@@ -324,7 +399,10 @@ def problem():
             out.append(f"The newest backup, {newest.name}, cannot be opened ({e}). Run python tools/backup.py now.")
         if gone:
             out.append(f"The newest backup left out {len(gone)} file(s) another program held, for example {gone[0]}; "
-                       "the next copy tries again (python tools/backup.py now).")
+                       "the next copy tries again within the hour (or python tools/backup.py now).")
+    r = _refusal()
+    if r.get("when") == date.today().isoformat() and not name_for(r["when"]).exists():
+        out.append(f"Today's backup was refused ({r.get('reason', '')}; run from {r.get('root', '?')}). The newest copy is the last good one.")
     for msg in (vault_gap(), vault_check()):
         if msg:
             out.append(msg)
@@ -356,7 +434,8 @@ def _keep_earlier(target):
 
 def _put(target, data):
     """Replace target with data, keeping the current file as <name>.before-restore (an earlier one stays: _keep_earlier). data None: set the
-    current file aside only."""
+    current file aside only. Returns the kept copy's path, or None when there was no file to keep."""
+    bk = None
     if target.exists():
         bk = _keep_earlier(target)
         _replace(target, bk) if data is None else bk.write_bytes(target.read_bytes())
@@ -368,6 +447,7 @@ def _put(target, data):
             _replace(tmp, target)
         finally:
             tmp.unlink(missing_ok=True)   # gone after the replace; after a failure, the target is as it was
+    return bk
 
 
 def restore_pull_state(day=None):
@@ -480,31 +560,94 @@ def _match_skip_list(st, got, live_cfg):
     return undone
 
 
+def _moves():
+    """(old, new) zip names of the 2026-12-28 folder moves (folder_moves.py): a copy made before them stores files at their old paths, which
+    nothing reads now. Each pair is a file or a folder (pull-undo, 03_archive/transcripts). The *.bak moves are left out: no copy holds a .bak.
+    Loose outputs moved into outputs/files/<month>/ cannot be mapped back and keep their old path."""
+    import folder_moves
+    pairs = [(f"mantis/{o}", f"mantis/{n}") for o, n in folder_moves.static_pairs() if not o.endswith(".bak")]
+    return pairs + [("mantis/03_archive/transcripts", "mantis/transcripts")]
+
+
+def _moved(name, pairs):
+    """The path today's layout gives a zip name (the name itself when it did not move)."""
+    for old, new in pairs:
+        if name == old:
+            return new
+        if name.startswith(old + "/"):
+            return new + name[len(old):]
+    return name
+
+
+def _unusable(name, data):
+    """Why a copy's bytes would not repair the file, or '': a .json/.jsonl that does not parse (the damage was copied in before the backup
+    was made, or by a copy made later the same day). Other files cannot be judged; a copy equal to the file now is put back as it is."""
+    if name.endswith((".json", ".jsonl")):
+        try:
+            text = data.decode("utf-8-sig")
+            if name.endswith(".jsonl"):
+                for line in text.splitlines():
+                    if line.strip():
+                        json.loads(line)
+            else:
+                json.loads(text)
+        except ValueError:
+            return "cannot be read either"
+    return ""
+
+
+def restore_one(rel, day=None):
+    """Put one file back from a copy. rel is a path relative to the repository, or a bare file name that is unique in the copy; a copy made
+    before the folder moves is read in today's layout (_moves). Without a day, the newest copy that holds a usable version is used: a copy
+    that lacks the file (left out, or made before it existed) or holds a data file that cannot be read either is passed over and
+    named. With a day, that copy only, refused when its version is unusable. mantis/mirror/state.json brings back
+    the whole pull state (restore_pull_state). Returns {"hit", "when", "stored_as" (the old path, or ''), "passed_over": [...], "kept" (the
+    .before-restore path, or None when there was no file to keep)}."""
+    cands = [c for c in copies() if not day or c[0] == day]
+    if not cands:
+        raise ValueError("no backup copy" + (f" for {day}" if day else ""))
+    want, pairs, passed = rel.replace("\\", "/"), _moves(), []
+    for when, path in cands:
+        with zipfile.ZipFile(path) as z:
+            names = [n for n in z.namelist() if n != SKIPPED]
+            now = {n: _moved(n, pairs) for n in names}
+            hits = ([n for n in names if now[n] == want] or [n for n in names if n == want]
+                    or [n for n in names if now[n].endswith("/" + want) or n.endswith("/" + want)])
+            if len({now[n] for n in hits}) > 1:
+                raise ValueError(f"{rel} matches {len(hits)} files in the {when} copy; give more of the path: " + ", ".join(now[n] for n in hits[:4]))
+            if not hits:
+                passed.append(f"{when}: not in it")
+                continue
+            stored = min(hits, key=lambda n: n != now[n])   # the copy's own name for it; the new-layout one when it holds both
+            name = now[stored]
+            if name == "mantis/mirror/state.json":
+                return {"hit": name, "when": restore_pull_state(when)[0], "stored_as": "", "passed_over": passed, "kept": None}
+            if name in SET_ONLY:
+                raise ValueError(f"{name} belongs to the pull state and comes back only with its waiting list: "
+                                 "python tools/backup.py restore mantis/mirror/state.json" + (f" --date {day}" if day else ""))
+            data = z.read(stored)
+        target = ROOT / name
+        why = _unusable(name, data)
+        if why:
+            if day:
+                raise ValueError(f"The {when} copy of {name} {why}. Nothing was changed. Leave out --date to use the newest copy that can.")
+            passed.append(f"{when}: {why}")
+            continue
+        if name == "mantis/config/atlassian.json":   # the filters' checkpoints in it are written under the pull locks (record_runs)
+            with _PullLocks():
+                kept = _put(target, data)
+        else:
+            kept = _put(target, data)   # written beside it and then replaced: a restore that stops leaves the file whole
+        return {"hit": name, "when": when, "stored_as": stored if stored != name else "", "passed_over": passed, "kept": kept}
+    if all(p.endswith("not in it") for p in passed):
+        raise ValueError(f"{rel} is not in the {day} copy" if day else f"{rel} is not in any of the {len(cands)} copies")
+    raise ValueError(f"No copy holds a version of {rel} that would repair it ({'; '.join(passed)}). Nothing was changed.")
+
+
 def restore(rel, day=None):
-    """Put one file back from a copy. rel is a path relative to the repository, or a bare file name that is unique in the copy.
-    mantis/mirror/state.json brings back the whole pull state (restore_pull_state)."""
-    when, path = _copy_for(day)
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        want = rel.replace("\\", "/")
-        hits = [n for n in names if n == want] or [n for n in names if n.endswith("/" + want) or n == want]
-        if not hits:
-            raise ValueError(f"{rel} is not in the {when} copy")
-        if len(hits) > 1:
-            raise ValueError(f"{rel} matches {len(hits)} files in the {when} copy; give more of the path: " + ", ".join(hits[:4]))
-        if hits[0] == "mantis/mirror/state.json":
-            return hits[0], restore_pull_state(when)[0]
-        if hits[0] in SET_ONLY:
-            raise ValueError(f"{hits[0]} belongs to the pull state and comes back only with its waiting list: "
-                             "python tools/backup.py restore mantis/mirror/state.json" + (f" --date {day}" if day else ""))
-        data = z.read(hits[0])
-    target = ROOT / hits[0]
-    if hits[0] == "mantis/config/atlassian.json":   # the filters' checkpoints in it are written under the pull locks (record_runs)
-        with _PullLocks():
-            _put(target, data)
-    else:
-        _put(target, data)   # written beside it and then replaced: a restore that stops leaves the file whole
-    return hits[0], when
+    """restore_one, as (the file's path, the day of the copy used)."""
+    r = restore_one(rel, day)
+    return r["hit"], r["when"]
 
 
 def main(argv):
@@ -512,7 +655,7 @@ def main(argv):
     if cmd in ("-h", "--help", "help"):
         print(__doc__)
         return 0
-    if cmd not in ("daily", "now", "list", "check", "restore") or (cmd != "restore" and len(argv) > 1):
+    if cmd not in ("daily", "now", "list", "check", "restore") or (cmd != "restore" and len(argv) > 1 and argv[1:] != ["--allow-smaller"]):
         print(f"Unknown command: {' '.join(argv)}. Nothing was copied.\n{__doc__}", file=sys.stderr)
         return 2
     if cmd == "list":
@@ -527,28 +670,51 @@ def main(argv):
         if len(argv) < 2:
             print("usage: python tools/backup.py restore <file> [--date YYYY-MM-DD]")
             return 2
-        day = argv[argv.index("--date") + 1] if "--date" in argv else None
+        rest, day = argv[1:], None
+        if "--date" in rest:
+            i = rest.index("--date")
+            day = rest[i + 1] if i + 1 < len(rest) else ""
+            del rest[i:i + 2]
+            try:
+                date.fromisoformat(day)
+            except ValueError:
+                day = None
+        if day is None and "--date" in argv or len(rest) != 1:
+            print("usage: python tools/backup.py restore <file> [--date YYYY-MM-DD]")
+            return 2
+        want = rest[0]
         try:
-            if argv[1].replace("\\", "/").endswith("mirror/state.json") or argv[1] == "state.json":
+            if want.replace("\\", "/").endswith("mirror/state.json") or want == "state.json":
                 when, done = restore_pull_state(day)
                 print(f"Restored the pull state from the {when} copy: {', '.join(done)}. Each file it replaced is kept as <name>.before-restore. "
                       "The next fetch finds again everything that changed since that copy; a change digested since then can come back once.")
                 return 0
-            hit, when = restore(argv[1], day)
+            r = restore_one(want, day)
         except (ValueError, OSError) as e:   # BackupBusy and RestoreStopped included; an OSError leaves each replaced file whole
             print(e)
             return 1
-        print(f"Restored {hit} from the {when} copy. The file it replaced is kept as {Path(hit).name}.before-restore.")
+        print(f"Restored {r['hit']} from the {r['when']} copy"
+              + (f" (stored there under its old path {r['stored_as']})" if r["stored_as"] else "")
+              + (f"; passed over {', '.join(r['passed_over'])}" if r["passed_over"] else "") + ". "
+              + (f"The file it replaced is kept as {r['kept'].name}." if r["kept"] else "There was no file there before, so none was kept."))
         return 0
+    gone = []   # files today's new copy left out: exit 1 so the caller knows the copy is not whole
     if cmd == "now" or due():
         try:
-            final, n = make()
-        except BackupBusy as e:
+            final, n = make(allow_smaller="--allow-smaller" in argv[1:])
+        except (BackupBusy, BackupRefused) as e:
             print(f"Backup: {e}")
             return 1
         print(f"Backup: {n} files -> {final} ({final.stat().st_size / 1e6:.1f} MB)")
-    else:
+        gone = skipped_in(final)
+        if gone:
+            print(f"Backup: left out {len(gone)} file(s) another program held: {', '.join(gone[:5])}{' ...' if len(gone) > 5 else ''}. "
+                  "The next try is within the hour (or python tools/backup.py now).")
+    elif name_for(date.today().isoformat()).exists():
         print("Backup: today's copy exists.")
+    else:
+        print(f"Backup: not tried; the last try was refused less than an hour ago ({_refusal().get('reason', '')}).")
+        return 1
     r = sync_vault()   # every run, zip or not: a source added today gets its second copy today
     if "error" in r or "skipped" in r:
         print(f"Vault: not updated ({r.get('error') or r['skipped']}).")
@@ -557,7 +723,7 @@ def main(argv):
     else:
         print(f"Vault: {r['new_objects']} new source file(s) copied, {r['new_versions_recorded']} new version(s) recorded"
               + (f"; could not read {len(r['unreadable'])}: {', '.join(r['unreadable'][:3])}" if r["unreadable"] else "") + ".")
-    return 1 if "error" in r or r.get("unreadable") or r.get("bad_copy") else 0
+    return 1 if "error" in r or r.get("unreadable") or r.get("bad_copy") or gone else 0
 
 
 if __name__ == "__main__":

@@ -41,5 +41,47 @@ class Stages(unittest.TestCase):
         self.assertEqual(dict(by_topic), {"x": [D1]})
 
 
+PIPED = """
+import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import build_map
+if sys.argv[3] == "entry":
+    build_map._utf8_output()   # what the script does first when run as python tools/build_map.py
+root = Path(sys.argv[2])
+build_map.M, build_map.OUTP = root / "mantis", root / "mantis" / "outputs"
+build_map.read_work_items({})
+"""
+
+
+class PipedOutput(unittest.TestCase):
+    """H10 (2026-12-29): run on a pipe (the server's watcher, the Rebuild job, Claude's Bash), Python here writes cp1252, and one printed
+    name with a character outside it, such as an arrow, crashed the whole build with UnicodeEncodeError."""
+
+    def run_piped(self, mode):
+        import os, subprocess
+        with tempfile.TemporaryDirectory() as d:
+            story = Path(d) / "mantis" / "outputs" / "user-stories" / "f" / "s.md"
+            story.parent.mkdir(parents=True)
+            story.write_text("---\ntitle: S\nepic: Synthetic epic \u2192 v2\n---\n", encoding="utf-8")
+            env = {k: v for k, v in os.environ.items() if k not in ("PYTHONUTF8", "PYTHONIOENCODING")}
+            env["PYTHONUTF8"] = "0"
+            return subprocess.run([sys.executable, "-c", PIPED, str(Path(build_map.__file__).resolve().parent), d, mode],
+                                  capture_output=True, env=env, timeout=60)
+
+    def test_a_piped_build_prints_a_non_cp1252_name(self):
+        r = self.run_piped("entry")
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace")[-400:])
+        self.assertIn("Synthetic epic \u2192 v2", r.stdout.decode("utf-8"))
+
+    def test_the_script_sets_its_output_up_first(self):
+        src = Path(build_map.__file__).read_text(encoding="utf-8")
+        main_block = src[src.index('if __name__ in ("__main__", "index_migrate"):'):]
+        self.assertIn("_utf8_output()", main_block.split("main()")[0])
+        import build_site
+        site = Path(build_site.__file__).read_text(encoding="utf-8")
+        self.assertIn("_utf8_output()", site[site.index('if __name__ == "__main__":'):])
+
+
 if __name__ == "__main__":
     unittest.main()

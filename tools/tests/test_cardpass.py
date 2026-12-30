@@ -203,6 +203,42 @@ class Applying(Base):
         with self.assertRaises(SystemExit):   # applied once only
             cardpass.apply("widget", prop["proposed_sha"][:16])
 
+    def test_apply_writes_the_card_under_the_card_lock(self):
+        """M8 (2026-12-29): the card is replaced while the card-write lock is held, so a rebuild's write cannot land in between and undo it."""
+        import contextlib
+        prop = self.propose()
+        state, seen, real_lock, real_replace = {"in": False}, [], cards.card_lock, os.replace
+
+        @contextlib.contextmanager
+        def spy(wait=30):
+            with real_lock(wait):
+                state["in"] = True
+                try:
+                    yield
+                finally:
+                    state["in"] = False
+
+        def replace(src, dst):
+            if Path(dst) == self.card:
+                seen.append(state["in"])
+            return real_replace(src, dst)
+
+        with mock.patch.object(cards, "card_lock", spy), mock.patch.object(os, "replace", replace):
+            cardpass.apply("widget", prop["proposed_sha"][:16])
+        self.assertEqual(seen, [True])
+
+    def test_apply_refuses_when_the_card_changes_after_the_check(self):
+        """M8: a write that lands after the sha check but before the lock is taken is never overwritten."""
+        prop = self.propose()
+        real_backup = cardpass.BACKUP
+        def backup_then_edit(path):   # the build rewrites the card while the backup runs
+            self.card.write_text(self.text + "\nlanded meanwhile\n", encoding="utf-8", newline="\n")
+        with mock.patch.object(cardpass, "BACKUP", backup_then_edit):
+            with self.assertRaises(SystemExit) as e:
+                cardpass.apply("widget", prop["proposed_sha"][:16])
+        self.assertIn("card changed", str(e.exception.code))
+        self.assertIn("landed meanwhile", self.card.read_text(encoding="utf-8"))
+
     def test_apply_refuses_when_the_card_changed_since_the_proposal(self):
         prop = self.propose()
         self.card.write_text(self.text + "\nhand edit\n", encoding="utf-8", newline="\n")
@@ -261,7 +297,7 @@ class Actions(Base):
         def fail_or(fn):
             return lambda x: (_ for _ in ()).throw(RuntimeError("disk full")) if getattr(self, "failing", "") == fn else getattr(self, fn).append(x)
         for name, value in (("ENTRY_STATUS", status), ("SET_STATUS", lambda rid, st: self.written.append((rid, st))),
-                            ("SUGGEST", fail_or("suggested")), ("FOLLOWUP", fail_or("followed"))):
+                            ("SUGGEST", fail_or("suggested")), ("FOLLOWUP", fail_or("followed")), ("FOLLOWUP_OPEN", lambda a: False)):
             p = mock.patch.object(cardpass, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -358,11 +394,12 @@ class Actions(Base):
         self.assertIn("changed since the proposal", str(e.exception.code))
         self.assertEqual((self.written, self.card.read_text(encoding="utf-8")), ([], self.text))
 
-    def test_actions_alone_apply_without_changing_the_card(self):
+    def test_actions_alone_change_only_the_record_of_sources_read(self):   # since M9 (2026-12-29) the sources read are recorded on the card
+        import re
         prop = self.propose([], [], [{"kind": "suggestion", "title": "Decide on the template download", "why": "", "who": "", "cites": [B]}])
-        self.assertIn("The card itself does not change.", cardpass.report(prop))
+        self.assertIn("+reviewed_documents: [", cardpass.report(prop))
         cardpass.apply("widget", prop["approval_sha"][:16])
-        self.assertEqual(self.card.read_text(encoding="utf-8"), self.text)
+        self.assertEqual(re.sub(r"(?m)^reviewed_documents:.*\n", "", self.card.read_text(encoding="utf-8")), self.text)
         self.assertEqual(len(self.suggested), 1)
 
     def test_a_failure_part_way_says_what_was_done_and_blocks_a_repeat(self):
@@ -377,6 +414,97 @@ class Actions(Base):
             cardpass.apply("widget", prop["approval_sha"][:16])
         self.assertIn("refused", str(e.exception.code).lower())
         self.assertEqual(len(self.written), 1)
+
+
+    # bug hunt 2026-12-29 ------------------------------------------------------------------
+    FU = {"kind": "followup", "title": "Confirm the missing SKU rule", "why": "The import rejects the whole file.", "who": "Sam Lee", "direction": "wait", "cites": [A]}
+
+    def test_a_followup_already_open_is_refused_at_propose(self):   # M10
+        import followups, people
+        root = cardpass.ROOT
+        for obj, name, value in ((followups, "FILE", root / "followups.json"), (followups, "LOCK", root / "followups.lock"), (people, "find", lambda *a, **k: None),
+                                 (cardpass, "FOLLOWUP_OPEN", cardpass._followup_open)):
+            p = mock.patch.object(obj, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        followups.add("Sam Lee", "Confirm the missing SKU rule", card="widget", kind="wait")
+        prop = self.propose([], [], [self.FU])
+        self.assertEqual(prop["actions"], [])
+        self.assertIn("already an open follow-up", prop["refused_actions"][0]["reason"])
+
+
+    def test_after_apply_the_sources_read_are_no_longer_new(self):   # M9: an actions-only pass
+        prop = self.propose([], [], [self.FU])
+        with mock.patch("builtins.print"):
+            cardpass.apply("widget", prop["approval_sha"][:16])
+        self.assertEqual(cardpass.draft("widget")["sources"], [])   # nothing new: the next pass makes no call
+        self.stub({"edits": []})
+        self.assertEqual(cardpass.propose("widget", settings={})["calls"], 0)
+        self.assertEqual(sorted(prop["marked_read"]), sorted([A, B]))
+
+
+    def test_an_approved_suggestion_is_saved_when_today_already_has_ten(self):   # L29
+        from datetime import date
+        from daily import tasks_store
+        d = cardpass.ROOT / "tasks"
+        d.mkdir()
+        for name, value in (("DIR", d), ("TASKS", d / "tasks.json"), ("ARCHIVE", d / "archive.json"), ("SUGGEST", d / "suggestions.json"), ("LOCK", d / ".lock"),
+                            ):
+            p = mock.patch.object(tasks_store, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        (d / "suggestions.json").write_text(json.dumps({"date": date.today().isoformat(), "items": [
+            {"id": f"{date.today()}-{i}", "title": f"Existing {i}", "why": "", "who": "", "say": "", "questions": [], "estimate": 15, "priority": "medium",
+             "source": "", "task_id": ""} for i in range(1, 11)]}), encoding="utf-8")
+        p = mock.patch.object(cardpass, "SUGGEST", cardpass._suggest)   # the real one
+        p.start()
+        self.addCleanup(p.stop)
+        prop = self.propose([], [], [{"kind": "suggestion", "title": "Decide on the template download", "why": "", "who": "", "cites": [B]}])
+        with mock.patch("builtins.print"):
+            cardpass.apply("widget", prop["approval_sha"][:16])
+        titles = [s["title"] for s in json.loads((d / "suggestions.json").read_text(encoding="utf-8"))["items"]]
+        self.assertIn("Decide on the template download", titles)
+
+class ReadSources(Base):
+    """M9 (bug hunt 2026-12-29): a pass records the sources it read, so the next pass reaches older ones and never pays twice."""
+    def test_a_pass_with_nothing_to_add_marks_its_sources_so_the_next_pass_reaches_older_ones(self):
+        ids = [D + f"{n:04d}" for n in range(101, 108)]   # seven more linked sources: nine in all, six per pass
+        for i in ids:
+            (cards.DIGESTS / f"{i}.md").write_text(digest("widget", "## Summary\nNothing new for the card.\n"), encoding="utf-8", newline="\n")
+        self.stub({"edits": []})
+        first = cardpass.propose("widget", settings={})
+        self.assertEqual(len(first["sources"]), cardpass.MAX_SOURCES)
+        with mock.patch("builtins.print"):
+            try:
+                cardpass.apply("widget", first["approval_sha"][:16])
+            except SystemExit:   # before the fix: "Nothing to apply", so the six read are never recorded
+                pass
+        self.stub({"edits": []})
+        second = cardpass.propose("widget", settings={})
+        self.assertFalse(set(second["sources"]) & set(first["sources"]))
+        self.assertEqual(sorted(second["sources"]), sorted(first["left_for_next_pass"]))
+        self.assertIn("nothing to add", first["status"])
+
+    def test_a_failed_model_call_marks_nothing(self):
+        def fail(prompt, role, model=None):
+            raise SystemExit("The model did not answer: not signed in")
+        onecall.CALL = fail
+        prop = cardpass.propose("widget", settings={})
+        self.assertEqual(prop.get("marked_read", []), [])
+        self.assertNotIn("reviewed_documents", base64.b64decode(prop["proposed_b64"]).decode("utf-8"))
+
+    def test_a_reply_with_no_json_marks_nothing(self):
+        self.calls = []
+        onecall.CALL = lambda prompt, role, model=None: ("I could not do this.", {"output": 3})
+        prop = cardpass.propose("widget", settings={})
+        self.assertEqual(prop.get("marked_read", []), [])
+
+
+class Prompt(unittest.TestCase):
+    def test_the_instructions_say_to_keep_the_earlier_source_when_a_claim_changes(self):   # M6, the prompt part (the check is cardpass_check's)
+        text = " ".join(cardpass.INSTRUCTIONS.split())
+        self.assertIn("keep the earlier claim's source id", text)
+        self.assertIn("cite both", text)
 
 
 if __name__ == "__main__":

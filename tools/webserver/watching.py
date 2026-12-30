@@ -19,7 +19,8 @@ def stamp():
 
 
 def rebuild():
-    r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], capture_output=True, text=True, **jobs.quiet())
+    r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], capture_output=True, text=True,
+                       encoding="utf-8", errors="replace", **jobs.quiet())   # build_map writes UTF-8 (H10)
     last = (r.stdout.strip().splitlines() or [""])[-1]
     print(time.strftime("%H:%M:%S"), last if r.returncode == 0 else "Build failed:\n" + r.stderr[-1500:], flush=True)
 

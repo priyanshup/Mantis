@@ -82,6 +82,20 @@ class ProtectionTests(unittest.TestCase):
         self.assertEqual((d["passed"], d["unresolved"], d["digests"]), (False, 2, 9))
         self.assertIsNone(protect_status.drill_part(None))
 
+    def test_a_manual_drill_record_is_read_not_reported_failed(self):
+        """M16: the hand-written record of a manual drill (kind, result, details.passed; no "drill" key) showed as "Failed, 0 digests"."""
+        manual = {"when": "2026-12-23T19:29:58", "kind": "Manual restore drill", "result": "passed: every object rehashed clean",
+                  "details": {"passed": True}}
+        d = protect_status.drill_part(manual)
+        self.assertTrue(d["passed"])
+        self.assertTrue(d["manual"])
+        self.assertIn("rehashed clean", d["summary"])
+        failed = protect_status.drill_part({**manual, "result": "failed: 2 objects differ", "details": {}})
+        self.assertEqual((failed["passed"], failed["manual"]), (False, True))
+        self.assertIn("error", protect_status.drill_part({"when": "2026-12-23T19:29:58", "something": 1}))   # unknown: unread, never Failed
+        d = protect_status.drill_part({"when": "x", "drill": {"passed": False, "left_out": ["mantis/tasks/tasks.json"]}})
+        self.assertEqual(d["left_out"], 1)   # L31: a copy that left a file out
+
     def test_a_part_that_fails_says_so(self):
         broken = mock.MagicMock()
         broken.load.side_effect = RuntimeError("guard.json is locked")

@@ -90,7 +90,7 @@ def _collect(root):
             t = _read(root / "mantis" / "02_digests" / f"{d}.md")
             fm = frontmatter.parse(t) if t is not None else {}
             cache[d] = {"fp": "missing" if t is None else _fp(t, keep_front=True), "items": None,
-                        "label": f"{d} {fm.get('title', '')}".strip(), "link": ""}
+                        "label": f"{d} {fm.get('original_title') or fm.get('title', '')}".strip(), "link": ""}
         return cache[d]
 
     # cards
@@ -257,7 +257,9 @@ def check(root=None, today=None):
             o.update(label=it["label"], kind=it["kind"], link=it["link"])
             o["changed"].update(changed)
     for iid in [i for i in state["open"] if i not in items]:
-        del state["open"][iid]   # the item itself is gone: nothing left to look at
+        state["open"][iid].setdefault("gone", today)   # renamed, unlinked or deleted: the flag stays until review (L8, 2026-12-29: only review clears a flag)
+    for iid in [i for i in state["open"] if i in items and "gone" in state["open"][i]]:
+        del state["open"][iid]["gone"]   # back again: an ordinary open flag
     if json.dumps(state, sort_keys=True) != before:
         _save(state, root)
     unassessed = sum(1 for i in items if state["items"].get(i, {}).get("review") == "baseline")
@@ -269,13 +271,16 @@ def _findings(state):
     for iid, o in sorted(state["open"].items()):
         ch = [{"dep": d, "label": v["label"], "evidence": v["evidence"], "link": v["link"]} for d, v in sorted(o["changed"].items())]
         names = ", ".join(c["label"] for c in ch[:SHOWN]) + (" and more" if len(ch) > SHOWN else "")
+        gone = "gone" in o
+        reason = f"{o['label']} depends on {names}, which changed since it was last reviewed." + (
+            " The item was renamed or no longer linked since: review or dismiss it (python tools/freshness.py review)." if gone else "")
         out.append({"key": f"freshness:{iid}", "item": iid, "label": o["label"], "kind": o["kind"], "changed": ch,
-                    "reason": f"{o['label']} depends on {names}, which changed since it was last reviewed.", "link": o["link"]})
+                    "reason": reason, "link": o["link"], "gone": gone})
     return out
 
 
 def _resolve(items, state, item):
-    pool = sorted(set(items) | set(state["items"]))
+    pool = sorted(set(items) | set(state["items"]) | set(state["open"]))
     if item in pool:
         return item
     hits = [i for i in pool if i.split(":", 1)[-1] == item]
@@ -295,7 +300,12 @@ def review(item, how, root=None, today=None):
     state = _load(root)
     iid = _resolve(items, state, item)
     if iid not in items:
-        raise KeyError(f"{iid} no longer has any explicit dependency")
+        if iid not in state["open"]:
+            raise KeyError(f"{iid} no longer has any explicit dependency")
+        cleared = len(state["open"].pop(iid).get("changed", {}))   # a renamed or unlinked item's flag: reviewing it dismisses it (L8)
+        state["items"].pop(iid, None)
+        _save(state, root)
+        return {"item": iid, "how": how, "date": today, "cleared": cleared}
     cleared = len(state["open"].pop(iid, {}).get("changed", {}))
     prev = state["items"].get(iid, {})
     state["items"][iid] = {"baseline": _snap(items[iid]["deps"]), "date": today,

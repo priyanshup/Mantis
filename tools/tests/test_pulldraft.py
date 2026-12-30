@@ -191,5 +191,23 @@ class Files(unittest.TestCase):
             pd.cardnote("widgets", DAY, DOC, self.m)
 
 
+    def test_the_card_note_is_written_under_the_card_lock(self):
+        """M8 (2026-12-29): the card paragraph is written under the card-write lock, so a rebuild cannot overwrite it."""
+        import contextlib
+        from unittest import mock
+        from knowledge import cards
+        held, real = [], cards.card_lock
+
+        @contextlib.contextmanager
+        def spy(wait=30):
+            with real(wait):
+                held.append(True)
+                yield
+
+        pd.apply("widgets", DAY, self.m)
+        with mock.patch.object(cards, "card_lock", spy):
+            pd.cardnote("widgets", DAY, DOC, self.m)
+        self.assertEqual(held, [True])
+
 if __name__ == "__main__":
     unittest.main()

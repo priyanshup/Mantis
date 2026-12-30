@@ -101,7 +101,46 @@ def quiet():
 
 _lock = threading.Lock()
 _queue = []          # job ids waiting
+_current = threading.local()   # the job this thread is running, for note_model_call()
+
+
+def note_model_call():
+    """Called just before the CLI starts (the agent here, support.run_model_text for Ask and the code-first brief): the job is marked
+    spent and saved at once, so a timeout, a crash or a killed server still counts against the daily cap (M11). No-op outside a job."""
+    job = getattr(_current, "job", None)
+    if job is not None and not job.get("spent"):
+        job["spent"] = True
+        try:
+            _write(job)
+        except OSError:   # still locked after retries: the final write records it
+            pass
+_running = set()     # job ids this process is running now
 _worker = None
+_me = None
+
+
+def _owner():
+    """This process as a job's owner: its pid and creation time (a pid alone may be another program's later)."""
+    global _me
+    if _me is None:
+        import proctree
+        _me = {"pid": os.getpid(), "created": proctree.created(os.getpid())}
+    return _me
+
+
+def _alive(job):
+    """Is someone still going to run or finish this queued or running record? This process, if it holds it; another process (a
+    `jobs.py run` from chat, a second server) if that process still runs. A record whose owner is gone, or that names none, is dead (M26)."""
+    o = job.get("owner") or {}
+    if not o.get("pid"):
+        return False
+    if o == _owner():
+        return job["id"] in _queue or job["id"] in _running
+    import proctree
+    return proctree.same_process(o["pid"], o.get("created"))
+
+
+INTERRUPTED = "Interrupted: the process running it stopped. Run it again."
 
 
 def agent_command():
@@ -163,19 +202,27 @@ def recent(n=20):
 
 
 def claude_today():
-    """Claude jobs started today that used the model. A job that failed before any model output (for example
-    at the subscription's session limit) cost nothing and does not count against the daily cap, nor does an Ask
-    answered from a saved answer (no model call). _prune never removes today's Claude jobs, so this count is complete."""
+    """Claude jobs started today that used the model. A job that failed before the CLI started, or whose CLI reply says it produced
+    nothing (for example at the subscription's session limit), cost nothing and does not count against the daily cap, nor does an
+    Ask answered from a saved answer (no model call). A job whose CLI started and never reported (timed out, crashed, killed) counts. _prune never removes today's Claude jobs, so this count is complete."""
     today = date.today().isoformat()
-    spent = lambda j: not j.get("reused") and (j.get("state") != "failed" or ((j.get("usage") or {}).get("output", 0) or 0) > 0)
+    def spent(j):   # a failed job counts if the CLI reported output, or if the CLI was started and reported nothing (M11): a timeout,
+        if j.get("reused"):   # a crash after the call, a server killed mid-job; a CLI reply that says it produced nothing stays free
+            return False
+        if j.get("state") != "failed":
+            return True
+        usage = j.get("usage") or {}
+        return (usage.get("output", 0) or 0) > 0 or (bool(j.get("spent")) and not usage)
     return sum(1 for j in recent(10_000) if JOBS.get(j.get("type"), {}).get("kind") == "claude"
                and str(j.get("created", "")).startswith(today) and spent(j))
 
 
 def daily_cap():
+    """The owner's cap. Raises local_config.SettingsUnreadable when the settings file exists but cannot be read (never the default)."""
     import local_config
+    settings = local_config.load_strict()
     try:
-        return int(local_config.load().get("max_claude_jobs_per_day", 25))
+        return int(settings.get("max_claude_jobs_per_day", 25))
     except (TypeError, ValueError):   # a setting that is not a number: the default
         return 25
 
@@ -187,7 +234,10 @@ TRIPWIRE_JOBS = {"daily-brief", "meeting-brief", "status-update", "handover", "a
 def tripwire_on():
     """The tripwire is on unless local settings say {"tripwire": false} (improvement plan IMP-120, step 3)."""
     import local_config
-    return local_config.load().get("tripwire", True) is not False
+    try:
+        return local_config.load_strict().get("tripwire", True) is not False
+    except local_config.SettingsUnreadable:   # fail closed: the tripwire stays on
+        return True
 
 
 def _code_first():
@@ -198,9 +248,10 @@ def _code_first():
 
 def paused_jobs():
     """Job types the owner has paused: "paused_jobs" in mantis/config/settings.json (improvement plan IMP-120, step 2).
-    A setting that is not a list pauses nothing. Empty the list to bring the jobs back."""
+    A setting that is not a list pauses nothing. Empty the list to bring the jobs back. Raises local_config.SettingsUnreadable
+    when the settings file exists but cannot be read (H1: never "nothing paused")."""
     import local_config
-    value = local_config.load().get("paused_jobs", [])
+    value = local_config.load_strict().get("paused_jobs", [])
     return {str(x) for x in value} if isinstance(value, list) else set()
 
 
@@ -218,11 +269,16 @@ def inbox_counts():
 
 
 def status():
+    import local_config
     with _lock:
         running = [j for j in recent(10) if j["state"] in ("queued", "running")]
+    try:
+        cap, paused, problem = daily_cap(), sorted(paused_jobs()), ""
+    except local_config.SettingsUnreadable as e:   # every Claude job is refused (submit), so the status says so
+        cap, paused, problem = 0, sorted(k for k, v in JOBS.items() if v["kind"] == "claude" or k in ("pull", "refresh-card")), str(e)
     return {"jobs": recent(12), "active": running, "inbox": inbox_counts(),
-            "agent": bool(agent_command()), "claude_today": claude_today(), "cap": daily_cap(), "paused": sorted(paused_jobs()),
-            "types": {k: {"label": v["label"], "kind": v["kind"]} for k, v in JOBS.items()}, "ask_model": ask_model()}
+            "agent": bool(agent_command()), "claude_today": claude_today(), "cap": cap, "paused": paused,
+            "types": {k: {"label": v["label"], "kind": v["kind"]} for k, v in JOBS.items()}, "ask_model": ask_model(), "settings_error": problem}
 
 
 def ask_model():
@@ -240,7 +296,14 @@ def submit(jtype, arg=""):
     if jtype not in JOBS:
         raise ValueError("unknown job")
     spec = JOBS[jtype]
-    if jtype in paused_jobs():
+    import local_config
+    try:
+        paused = paused_jobs()
+    except local_config.SettingsUnreadable:   # fail closed (H1): no Claude job and no pull while the settings cannot be read
+        if spec["kind"] == "claude" or jtype in ("pull", "refresh-card"):
+            raise
+        paused = set()
+    if jtype in paused:
         raise ValueError(f"{spec['label']} is paused by your decision of 20 Nov 2026, until changes to knowledge are shown as a diff "
                          "and applied only with your approval. Run it in chat instead, where the changes are shown first.")
     if jtype in ("pull", "refresh-card"):   # a pull already open in chat, or running here: a second one would write over the first
@@ -258,14 +321,17 @@ def submit(jtype, arg=""):
     with _lock:   # the same job already waiting or running: return it instead of queuing a twin
         for j in recent(10):
             if j["type"] == jtype and j.get("arg", "") == arg and j["state"] in ("queued", "running"):
-                return j
+                if _alive(j):
+                    return j
+                j.update(state="failed", summary=INTERRUPTED, ended=datetime.now().isoformat(timespec="seconds"))   # a dead record never blocks a new job
+                _write(j)
         # the cap is checked under the same lock as the queuing, so two clicks at once cannot both pass it at one below the limit
         if spec["kind"] == "claude" and claude_today() >= daily_cap():
             raise ValueError(f"today's limit of {daily_cap()} Claude jobs is reached (mantis/config/settings.json)")
         label = spec["label"] + (f": {arg}" if arg else "")
         job = {"id": datetime.now().strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:4], "type": jtype, "arg": arg,
                "label": label, "kind": spec["kind"], "state": "queued", "created": datetime.now().isoformat(timespec="seconds"),
-               "started": "", "ended": "", "summary": "", "needs_you": [], "turns": 0}
+               "started": "", "ended": "", "summary": "", "needs_you": [], "turns": 0, "owner": _owner()}
         _write(job)
         _queue.append(job["id"])
     _ensure_worker()
@@ -287,29 +353,41 @@ def _work():
             if not _queue:
                 return
             jid = _queue.pop(0)
-        job = load(jid)
-        if job:
-            try:
-                run(job)
-            except Exception:   # one job's failure must never stop the jobs queued after it
-                pass
+            _running.add(jid)
+        try:
+            job = load(jid)
+            if job:
+                try:
+                    run(job)
+                except Exception:   # one job's failure must never stop the jobs queued after it
+                    pass
+        finally:
+            with _lock:
+                _running.discard(jid)
 
 
 def run(job, on_done=None):
-    job.update(state="running", started=datetime.now().isoformat(timespec="seconds"))
+    job.update(state="running", started=datetime.now().isoformat(timespec="seconds"), owner=_owner())
+    _running.add(job["id"])
+    _current.job = job
     try:
         _write(job)
         if job["type"] == "rebuild":
-            r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], cwd=ROOT, capture_output=True, text=True, timeout=600, **quiet())
+            r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_map.py")], cwd=ROOT, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=600, **quiet())   # build_map writes UTF-8 (H10)
             ok = r.returncode == 0
+            last = ((r.stderr or "").strip().splitlines() or [f"exit code {r.returncode}"])[-1]   # a killed build writes nothing (L23)
             job.update(state="done" if ok else "failed",
-                       summary="Site, map and cards rebuilt." if ok else "The rebuild failed: " + r.stderr.strip().splitlines()[-1][:300])
+                       summary="Site, map and cards rebuilt." if ok else "The rebuild failed: " + last[:300])
         elif job["type"] == "skip-brief":
             sys.path.insert(0, str(ROOT / "tools"))
             from daily import tasks_store
-            p = tasks_store.SUGGEST
-            p.write_text(json.dumps({"date": date.today().isoformat(), "items": [], "skipped": True}, indent=1), encoding="utf-8")
-            job.update(state="done", summary="Today's brief is skipped. It comes back tomorrow.")
+            import tasks   # suggestions added today (a pull, an approved card pass) stay: only the brief is skipped (M29)
+            kept = tasks.added_today()
+            tasks_store._write(tasks_store.SUGGEST, {"date": date.today().isoformat(), "items": kept, "skipped": True,
+                                                     "brief_at": datetime.now().isoformat(timespec="seconds")})   # skipped counts as today's brief (L1)
+            job.update(state="done", summary="Today's brief is skipped. It comes back tomorrow."
+                       + (f" The {len(kept)} suggestion(s) added during the day stay." if kept else ""))
         elif job["type"] == "ask":
             sys.path.insert(0, str(ROOT / "tools"))
             import ask
@@ -333,8 +411,17 @@ def run(job, on_done=None):
                                 "cache_write": u.get("cache_write", 0), "cost_usd": u.get("cost_usd", 0), "seconds": u.get("wall", 0), "model": u.get("model", "")}
         else:
             _run_agent(job)
-    except PermissionError:
-        job.update(state="failed", summary="Could not save the job's status: another program (often OneDrive syncing) held the file. Run it again.")
+    except PermissionError as e:   # name the file: a locked answer or brief after the model call is not the job's own record (L5)
+        f = Path(e.filename) if getattr(e, "filename", None) else None
+        if f is None or f.parent.resolve() == DIR.resolve():
+            job.update(state="failed", summary="Could not save the job's status: another program (often OneDrive syncing) held the file. Run it again.")
+        else:
+            try:
+                name = f.resolve().relative_to(ROOT.resolve()).as_posix()
+            except ValueError:
+                name = str(f)
+            job.update(state="failed", summary=(f"Could not write {name}: another program (often OneDrive syncing) held it. "
+                                                "The model may already have run, so check before running it again.")[:400])
     except subprocess.TimeoutExpired:
         job.update(state="failed", summary="Stopped after 40 minutes. Nothing half-done is lost: run it again or finish in chat.")
     except (Exception, SystemExit) as e:   # never leave a job stuck as running; support.run_model_text stops with SystemExit when the model gives no reply
@@ -344,6 +431,8 @@ def run(job, on_done=None):
         _write(job)
     except OSError:   # still locked after retries: the record stays "running" until the next server start marks it interrupted
         pass
+    _running.discard(job["id"])
+    _current.job = None
     _prune()
     return job
 
@@ -357,7 +446,7 @@ def _run_agent(job):
                              "--append-system-prompt", UNATTENDED, "--allowedTools", *ALLOWED_TOOLS,
                              "--tools", JOB_TOOLS, "--strict-mcp-config", "--disable-slash-commands"]
     import local_config   # optional, per job type, in local settings: {"job_models": {"daily-brief": "sonnet"}}; default is unchanged
-    model = local_config.load().get("job_models", {}).get(job["type"])
+    model = (local_config.load_strict().get("job_models") or {}).get(job["type"])   # unreadable settings: refused, never an unpinned run
     if model:
         cmd += ["--model", model]
     if os.environ.get("MANTIS_AGENT_CMD"):   # another tool: pass the prompt only
@@ -366,14 +455,19 @@ def _run_agent(job):
     if job["type"] in TRIPWIRE_JOBS and tripwire_on():   # the tripwire (tools/jobguard.py): fails closed, the job does not start without it
         import jobguard as guard_mod
         try:
-            guard = guard_mod.take()
+            guard = guard_mod.take(keep=job["id"])   # kept outside TEMP: a server killed mid-job leaves it for recover() to check (H8)
         except guard_mod.Unguardable as e:   # already says why and that the job did not start
             raise RuntimeError(f"The tripwire stopped this job before it started: {e}.")
         except Exception as e:
             raise RuntimeError(f"the tripwire could not take its snapshot ({e}), so the job did not start")
+    if guard:
+        job["tripwire_snap"] = guard["tmp"]
+        _write(job)
+    import proctree   # the agent and everything it starts die together: at the timeout and with the server (H8, S3)
+    note_model_call()
     try:
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=TIMEOUT, env=_clean_env(), stdin=subprocess.DEVNULL, **quiet())
+        r = proctree.run(cmd, TIMEOUT, heartbeat=(lambda: guard_mod.beat(guard)) if guard else None, cwd=ROOT, text=True, encoding="utf-8",
+                         errors="replace", env=_clean_env(), stdin=subprocess.DEVNULL, **quiet())
     finally:   # also after a timeout or a crash: whatever changed is put back before the next job
         verdict = guard_mod.finish(guard, job["id"]) if guard else None
         if verdict:
@@ -417,12 +511,31 @@ def _prune():
 
 
 def recover():
-    """At server start: a job left 'running' or 'queued' by a stopped server is marked as interrupted."""
+    """At server start: a job left 'running' or 'queued' by a stopped server is marked as interrupted. A brief job's tripwire snapshot
+    kept for it is checked now, as its own run would have done after the job (H8): changes are put back and kept in quarantine, and the
+    record says so. Snapshots no running job owns are removed (L28)."""
+    import jobguard
     for j in recent(KEEP):
         if j["state"] in ("running", "queued"):
-            j.update(state="failed", summary="Interrupted: the site server stopped while this ran. Run it again.",
-                     ended=datetime.now().isoformat(timespec="seconds"))
+            if (j.get("owner") or {}).get("pid") not in (None, os.getpid()) and _alive(j):
+                continue   # another live process runs it (a `jobs.py run` from chat): not interrupted
+            summary = "Interrupted: the site server stopped while this ran. Run it again."
+            snap = jobguard.load_pending(j["id"]) if j.get("tripwire_snap") else None
+            if snap:
+                verdict = jobguard.finish(snap, j["id"], ended=snap["heartbeat"] + 10)   # 10 s: the heartbeat interval
+                j["tripwire"] = verdict["status"]
+                if verdict["status"] != "clean":
+                    summary += " The tripwire checked it at this start. " + verdict["sentence"]
+            elif j.get("tripwire_snap"):
+                j["tripwire"] = "unverified"
+                summary += (" Its tripwire snapshot was missing at this start, so its changes to protected files were not checked: "
+                            "compare them with the daily backup.")
+            j.update(state="failed", summary=summary[:3000], ended=datetime.now().isoformat(timespec="seconds"))
             _write(j)
+    running = {j["id"] for j in recent(KEEP) if j["state"] in ("running", "queued")}
+    for jid in jobguard.pending_ids():
+        if jid not in running:
+            shutil.rmtree(jobguard.pending_dir() / jid, ignore_errors=True)
 
 
 if __name__ == "__main__":

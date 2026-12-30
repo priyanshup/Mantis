@@ -177,6 +177,17 @@ def run_model(prompt):
     return verdicts, usage
 
 
+CALL_TIMEOUT = 900   # seconds one call may take
+
+
+class ModelCallFailed(SystemExit):
+    """The CLI was started but gave no usable answer. A SystemExit, so every caller reports it as before; usage (or None) and
+    started=True are kept for the daily cap's count."""
+    def __init__(self, message, usage=None, started=False):
+        super().__init__(message)
+        self.usage, self.started = usage, started
+
+
 def run_model_text(prompt, role="verify", bare=False, model=None, max_budget=None):
     """One model call with no tools: the prompt in, the reply text and token use out. Used by the verifier and by
     one-step answers (tools/ask.py). A model per role can be set in local settings: {"job_models": {"ask": "..."}}.
@@ -193,15 +204,22 @@ def run_model_text(prompt, role="verify", bare=False, model=None, max_budget=Non
         cmd += ["--system-prompt", "You answer questions from the evidence you are given and reply with JSON only."]
         run_in = Path(tempfile.mkdtemp(prefix="mantis-call-"))
     import local_config
-    model = model or local_config.load().get("job_models", {}).get(role)   # model= pins one call (the pilot, tools/pilot.py); the setting is untouched
+    if not model:   # model= pins one call (the pilot, tools/pilot.py); the setting is untouched
+        try:
+            model = (local_config.load_strict().get("job_models") or {}).get(role)
+        except local_config.SettingsUnreadable as e:   # fail closed (H1): no call on an unpinned model
+            raise SystemExit(str(e))
     if model:
         cmd += ["--model", model]
     if max_budget:
         cmd += ["--max-budget-usd", str(max_budget)]
     t0 = time.time()
+    jobs.note_model_call()   # the call starts now: a job running it counts against the daily cap even if it never reports (M11)
     try:
-        r = subprocess.run(cmd, cwd=run_in, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900,
+        r = subprocess.run(cmd, cwd=run_in, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=CALL_TIMEOUT,
                            env=jobs._clean_env(), input=prompt, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:   # said with this call's own limit, never the 40 minutes of an agent job (L4)
+        raise ModelCallFailed(f"The model did not answer within {CALL_TIMEOUT // 60} minutes, so the call was stopped. Try again, or use Dig deeper.", started=True)
     finally:
         if bare:
             import shutil
@@ -215,6 +233,9 @@ def run_model_text(prompt, role="verify", bare=False, model=None, max_budget=Non
              "cache_write": u.get("cache_creation_input_tokens", 0), "cost_usd": round(out.get("total_cost_usd", 0) or 0, 4),
              "seconds": round((out.get("duration_ms", 0) or 0) / 1000), "wall": round(time.time() - t0),
              "model": ",".join((out.get("modelUsage") or {}).keys()), "prompt_chars": len(prompt)}
+    if out.get("is_error") or str(out.get("subtype") or "").startswith("error"):   # an error reply is a failed call with its reason, never an answer (L6)
+        said = " ".join(str(out.get("result") or "").split())[:300] or str(out.get("subtype") or "an error")
+        raise ModelCallFailed(f"The model call failed: {said}", usage=usage, started=True)
     return out.get("result", "") or "", usage
 
 

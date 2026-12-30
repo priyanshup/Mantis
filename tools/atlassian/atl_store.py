@@ -28,7 +28,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent.parent
 MIRROR = ROOT / "mantis" / "mirror"
 INDEX_WAIT_S = 300   # a writer holds the index lock for seconds at most (its files and one index save); longer means it is stuck
-ITEM_FOLDERS = ("jira/issues", "confluence/pages", "diffs")   # one file per item, named after its key or page id
+ITEM_FOLDERS = ("jira/issues", "confluence/pages", "diffs", "diffs/base")   # one file per item, named after its key or page id (diffs/base: the item as it was when it started waiting)
 
 
 class Unreadable(ValueError):
@@ -164,7 +164,8 @@ def load_index(kind):
         index = e
     if not isinstance(index, dict):
         raise Unreadable(f"{rel(p)} cannot be read ({index if isinstance(index, Exception) else 'it does not hold an object'}). Nothing was written. "
-                         f"Restore it with python tools/backup.py restore {rel(p)}; moving it aside makes the next pull read every item again.")
+                         f"Restore it with python tools/backup.py restore {rel(MIRROR / 'state.json')} (puts back the waiting list and both indexes together, "
+                         "as one set); moving it aside makes the next pull read every item again.")
     return index
 
 
@@ -176,10 +177,19 @@ def atomic_write(p, text):
     the sync client) and for an instant while another writer replaces the same file; read_text readers do not block it (see _Win). A
     refusal is retried with growing, jittered waits for up to REPLACE_WAIT_S; after that it raises PermissionError naming the file and how
     long it waited, the temporary file is removed and the file keeps its old text."""
+    return _atomic(p, lambda tmp: tmp.write_text(text, encoding="utf-8"))
+
+
+def atomic_write_bytes(p, data):
+    """atomic_write for bytes, written exactly as given (the in-app apply's writes and Undo's put-backs: pullkit/apply.py _write)."""
+    return _atomic(p, lambda tmp: tmp.write_bytes(data))
+
+
+def _atomic(p, fill):
     p = Path(p)
     tmp = p.with_name(f"{p.name}.{os.getpid()}-{threading.get_ident()}.tmp")
     try:
-        tmp.write_text(text, encoding="utf-8")
+        fill(tmp)
         start, wait, refusals = time.monotonic(), 0.005, 0
         while True:
             try:

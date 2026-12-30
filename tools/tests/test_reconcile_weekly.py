@@ -28,6 +28,24 @@ class Weekly(unittest.TestCase):
         with mock.patch.object(rw, "_alive", lambda pid: False):
             self.assertTrue(rw.acquire())
 
+    @unittest.skipUnless(sys.platform == "win32", "process start times are read through the Windows API")
+    def test_a_lock_whose_pid_now_belongs_to_a_newer_process_is_taken_over(self):   # S2 (2026-12-29 bug hunt)
+        import subprocess, time
+        at = time.time()   # a run wrote its lock here, then died without releasing it
+        time.sleep(1.3)    # acquire allows a second for clock rounding
+        other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])   # any process that got the dead run's pid
+        try:
+            time.sleep(0.3)
+            rw.LOCK.write_text(f"{other.pid} {at}", encoding="utf-8")
+            self.assertTrue(rw.acquire(), "an unrelated process with the lock's pid kept the reconcile skipped for up to 3 hours")
+        finally:
+            other.kill()
+            other.wait()
+
+    def test_a_lock_held_by_a_live_older_process_is_respected(self):
+        rw.LOCK.write_text(f"{__import__('os').getpid()} {datetime.now().timestamp()}", encoding="utf-8")   # this process started before it wrote the lock
+        self.assertFalse(rw.acquire())
+
     def test_failures_retry_a_bounded_number_of_times_then_report_failed(self):
         calls = []
         with mock.patch.object(rw, "attempt", lambda: (calls.append(1) or (False, "jira incomplete: stalled"))):

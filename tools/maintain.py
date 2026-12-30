@@ -32,12 +32,11 @@ def prune_source_snapshots():
     removed and the plan is only reported. To turn it back on, put {"auto_prune_sources": true} in mantis/config/settings.json."""
     try:
         import prune_sources, local_config
+        if not local_config.load().get("auto_prune_sources", False):   # paused: no plan either, it hashed every source for ~47 s (H11)
+            print("Source pruning is paused; nothing was deleted. What it would remove: python tools/prune_sources.py")
+            return []
         dupes, superseded = prune_sources.plan()
         if not (dupes or superseded):
-            return []
-        if not local_config.load().get("auto_prune_sources", False):
-            print(f"Source pruning is paused: {len(dupes)} duplicate(s) and {len(superseded)} superseded snapshot(s) would go. "
-                  "Nothing was deleted. Report: python tools/prune_sources.py")
             return []
         prune_sources.apply(dupes, superseded)
         return ([f"source duplicate {f.relative_to(M).as_posix()}" for f, _ in dupes]
@@ -48,6 +47,7 @@ def prune_source_snapshots():
 
 JUNK = ("*.tmp", "~$*", "*.bak", ".~lock*", "Thumbs.db", ".DS_Store")
 TMP_GRACE = 3600   # seconds: a younger *.tmp may be a write in progress, which an atomic write renames into place a moment later
+OWNER_GRACE = 86400   # seconds: a younger ~$ file is likely the owner file of a document open in Office, which blocks its deletion
 
 
 def _in_state_bak(p):
@@ -57,14 +57,15 @@ def _in_state_bak(p):
 
 
 def junk_files(root=None, now=None):
-    """Editor and system leftovers that cleanup() deletes: never under 01_sources, and never a *.tmp younger than TMP_GRACE
-    (deleting one mid-write made that write fail; the next cleanup takes it if it is still there)."""
+    """Editor and system leftovers that cleanup() deletes: never under 01_sources, never a *.tmp younger than TMP_GRACE
+    (deleting one mid-write made that write fail; the next cleanup takes it if it is still there), and never a ~$ file younger than OWNER_GRACE."""
     root, now = Path(root or ROOT), now or time.time()
     out = []
     for pat in JUNK:
         for p in root.rglob(pat):
             try:
-                if not p.is_file() or "01_sources" in p.parts or _in_state_bak(p) or (pat == "*.tmp" and now - p.stat().st_mtime < TMP_GRACE):
+                if not p.is_file() or "01_sources" in p.parts or _in_state_bak(p) or (pat == "*.tmp" and now - p.stat().st_mtime < TMP_GRACE) \
+                        or (pat == "~$*" and now - p.stat().st_mtime < OWNER_GRACE):
                     continue
             except OSError:   # gone or held this instant
                 continue
@@ -77,9 +78,16 @@ def cleanup():
     for p in list(ROOT.rglob("__pycache__")):
         shutil.rmtree(p, ignore_errors=True)
         removed.append(p.relative_to(ROOT).as_posix())
+    held = []
     for p in junk_files():
-        p.unlink(missing_ok=True)
+        try:
+            p.unlink(missing_ok=True)
+        except OSError:   # held by another program: left for the next run, and named; one held file never stops the weekly run
+            held.append(p.relative_to(ROOT).as_posix())
+            continue
         removed.append(p.relative_to(ROOT).as_posix())
+    if held:
+        removed.append(f"left {len(held)} held file(s) for next time: {', '.join(held[:3])}")
     for p in Path(tempfile.gettempdir()).glob("mantis-site-*"):
         if time.time() - p.stat().st_mtime > 86400:
             shutil.rmtree(p, ignore_errors=True)
@@ -162,6 +170,40 @@ def freshness_health(add, skipped, root=None):
                                 " Not every relationship is tracked. `python tools/freshness.py check` lists them.", key="freshness:gaps", state="info")
 
 
+def _repo_rel(card):
+    """A card's path from the repository: a bare <slug>.md also matches the card's snapshots in 03_archive, and the restore refuses it."""
+    try:
+        return Path(card["path"]).resolve().relative_to(ROOT.resolve()).as_posix()
+    except (KeyError, TypeError, ValueError):
+        return f"<path of {card.get('slug', 'the card')}>.md"
+
+
+def uncited_card_alerts(add, skipped):
+    """Health rows for a card that lost a citation since the last build, or lists a source it never cites (IMP-093)."""
+    from checks import healthstate
+    try:   # a card that lost a citation since the last build, or lists a source it never cites (IMP-093)
+        alerts = json.loads(textcache.read(MAP / "cards-cited.json")).get("alerts", [])
+        if alerts:   # an alert is kept 7 days; report it only while the card still lists the document and still does not cite it
+            from knowledge import cards as cards_mod; from knowledge import frontmatter
+            now_cards = {c["slug"]: c for c in cards_mod.load(frontmatter.parse)}
+            for al in alerts:
+                c = now_cards.get(al["slug"])
+                if c is not None and healthstate.alert_still_holds(al["what"], cards_mod.uncited_sources(c)):
+                    add("warn", "Cards", f"{al['slug']} {al['what']} (found {al['on']}). Check the card's text; python tools/backup.py restore {_repo_rel(c)} brings back the last copy.",
+                        key="uncited:" + healthstate.alert_key(al["slug"], al["what"]))
+    except (OSError, ValueError):   # no record yet: the first build after this change only records
+        pass
+    except Exception as e:   # cards could not be re-read: earlier alerts stay visible as not verified, never resolved
+        skipped("Cards", f"Card citation re-check skipped: {e}")
+
+
+def lint_message(lint):
+    """The Health line for `entry.py check` problems. Only a "which is not in any register" line names a missing entry: an id in any other
+    line (a file holding two entries, a heading that does not match its file) exists, and was listed as missing before (L12, 2026-12-29)."""
+    missing = sorted({m.group(1) for l in lint for m in [re.search(r"cites (MANTIS-(?:GAP|ASM|CFL)-\d+), which is not in any register", l)] if m})
+    return f"{len(lint)} register problem(s)" + (f"; digests cite entries that do not exist: {', '.join(missing)}" if missing else "") + ". Run `python tools/entry.py check`."
+
+
 def report():
     sys.path.insert(0, str(Path(__file__).parent))
     import entry; from checks import healthstate
@@ -175,8 +217,7 @@ def report():
 
     lint = entry.check()
     if lint:
-        missing = sorted({m.group(0) for l in lint for m in [re.search(r"MANTIS-(?:GAP|ASM|CFL)-\d+", l)] if m})
-        add("warn", "Registers", f"{len(lint)} register problem(s)" + (f"; digests cite entries that do not exist: {', '.join(missing)}" if missing else "") + ". Run `python tools/entry.py check`.")
+        add("warn", "Registers", lint_message(lint))
 
     # Citations that resolve to nothing, and card claims the verifier found unsupported (MANTIS-IMP-078, 079)
     import citations, support
@@ -315,20 +356,7 @@ def report():
     except (ImportError, OSError, ValueError) as e:
         skipped("Jira mapping", f"Shared-Feature check skipped: {e}")
 
-    try:   # a card that lost a citation since the last build, or lists a source it never cites (IMP-093)
-        alerts = json.loads(textcache.read(MAP / "cards-cited.json")).get("alerts", [])
-        if alerts:   # an alert is kept 7 days; report it only while the card still lists the document and still does not cite it
-            from knowledge import cards as cards_mod; from knowledge import frontmatter
-            now_cards = {c["slug"]: c for c in cards_mod.load(frontmatter.parse)}
-            for al in alerts:
-                c = now_cards.get(al["slug"])
-                if c is not None and healthstate.alert_still_holds(al["what"], cards_mod.uncited_sources(c)):
-                    add("warn", "Cards", f"{al['slug']} {al['what']} (found {al['on']}). Check the card's text; python tools/backup.py restore <card>.md brings back the last copy.",
-                        key="uncited:" + healthstate.alert_key(al["slug"], al["what"]))
-    except (OSError, ValueError):   # no record yet: the first build after this change only records
-        pass
-    except Exception as e:   # cards could not be re-read: earlier alerts stay visible as not verified, never resolved
-        skipped("Cards", f"Card citation re-check skipped: {e}")
+    uncited_card_alerts(add, skipped)
 
     import tempcheck   # old browser profiles and headless browsers left running in %TEMP% (tools/tempcheck.py)
     if tempcheck.problem():
@@ -430,14 +458,20 @@ def main(args):
         return 2
     if "--if-due" in args and STAMP.exists() and (time.time() - STAMP.stat().st_mtime) < 7 * 86400:
         return 0
-    removed = [] if "--report" in args else cleanup()
+    failed = ""
+    try:
+        removed = [] if "--report" in args else cleanup()
+    except Exception as e:   # L15: said in the line the next session start shows; the report still runs, and no stamp, so the next session retries
+        removed, failed = [], f"{type(e).__name__}: {e}"
     items = report()
     if "--report" not in args:
-        STAMP.write_text(TODAY.isoformat() + "\n", encoding="utf-8")
+        if not failed:
+            STAMP.write_text(TODAY.isoformat() + "\n", encoding="utf-8")
         n = {k: sum(1 for i in items if i["level"] == k) for k in ("warn", "todo")}
         k = getattr(report, "unverified", 0)
-        print(f"Maintenance: removed {len(removed)} temporary item(s); health: {n['warn']} to fix, {n['todo']} to do{f', {k} unverified' if k else ''}. See mantis/knowledge/map/health.md.")
-    return 0
+        print("Maintenance: " + (f"the clean-up stopped ({failed}), to fix; it runs again at the next session start. " if failed else "")
+              + f"removed {len(removed)} temporary item(s); health: {n['warn']} to fix, {n['todo']} to do{f', {k} unverified' if k else ''}. See mantis/knowledge/map/health.md.")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

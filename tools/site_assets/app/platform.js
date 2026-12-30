@@ -52,6 +52,24 @@ Object.assign(UI, (() => {
     });
     return out;
   };
+  /* Focus in a dialog, drawer or sheet (#layer [role=dialog]): focusLayer moves focus in and marks it modal; one Tab handler keeps Tab inside it. UI.dialog, the drawers, the ? sheet, Capture and the search box all use these. */
+  const focusables = (root) => [...root.querySelectorAll("a[href],button,input:not([type=hidden]),select,textarea,[tabindex]")].filter((x) => !x.disabled && !x.closest("[hidden]") && x.getAttribute("tabindex") !== "-1");
+  const focusLayer = (el, first) => {
+    if (!el) return;
+    el.setAttribute("aria-modal", "true");
+    const t = (first && el.querySelector(first)) || focusables(el)[0] || el;
+    if (t === el && !el.hasAttribute("tabindex")) el.tabIndex = -1;
+    t.focus();
+  };
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Tab") return;
+    const root = document.querySelector("#layer [role=dialog]"); if (!root) return;
+    const f = focusables(root), cur = document.activeElement; if (!f.length) { e.preventDefault(); return; }
+    const a = f[0], z = f[f.length - 1];
+    if (!root.contains(cur)) { e.preventDefault(); a.focus(); }
+    else if (e.shiftKey && cur === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && cur === z) { e.preventDefault(); a.focus(); }
+  }, true);
   const dialog = ({ title, intro = "", fields = [], submit = "Save", extra = "", onSubmit }) => {
     closeDialog();
     const id = "dlg" + Date.now().toString(36), prev = document.activeElement;
@@ -70,7 +88,6 @@ Object.assign(UI, (() => {
     form.addEventListener("keydown", (e) => {
       if (e.target.classList.contains("multi-in") && (e.key === "Enter" || e.key === ",")) { e.preventDefault(); addTyped(e.target.closest("[data-multi]")); return; }
       if (e.key === "Escape") { e.stopPropagation(); closeDialog(); return; }
-      if (e.key === "Tab") { const f = [...form.querySelectorAll("input,select,textarea,button")].filter((x) => !x.disabled && x.offsetParent !== null || x === document.activeElement); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
     });
     form.addEventListener("change", (e) => { if (e.target.classList.contains("multi-in")) addTyped(e.target.closest("[data-multi]")); });
     form.addEventListener("click", (e) => { const rm = e.target.closest("[data-dlg-rm]"); if (rm) { rm.closest(".mchip").remove(); return; } if (e.target.closest("[data-dlg-close]")) closeDialog(); });
@@ -111,7 +128,7 @@ Object.assign(UI, (() => {
   const shows = {};
   const onShow = (name, fn) => { (shows[name] = shows[name] || []).push(fn); };
   const shown = (name) => (shows[name] || []).forEach((fn) => { try { fn(); } catch (e) { console.error(`onShow ${name}:`, e); } });
-  return { action, invoke, dialog, confirm, closeDialog, current, hoverIntent, onShow, shown };
+  return { action, invoke, focusLayer, dialog, confirm, closeDialog, current, hoverIntent, onShow, shown };
 })());
 
 /* ---- Live: re-read data after a save ---- */

@@ -11,6 +11,7 @@ A task or suggestion that matches one already on the list (same words, or a sugg
 task instead of adding a copy; the owner's title, priority and day are kept.
 """
 import json, sys
+from datetime import datetime
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -56,32 +57,56 @@ def cmd_add(title):
     print(f"Already on the list, updated: {hit['title']} ({hit['day'] or 'backlog'})" if hit else f"Added: {T.add(t)['title']}")
 
 
-def cmd_suggest(path, add=False, extra=None):
-    """extra: more keys for the suggestions file (the code-first brief's factual sections, tools/briefcode.py); none by default."""
+def added_today(current=None):
+    """Today's suggestions that were added during the day (a pull's --add, an approved card pass). Every rewrite of the
+    file keeps them: the daily brief (tasks.py suggest) and the skip-brief job (tools/jobs.py)."""
+    cur = T.suggestions() if current is None else current
+    return [s for s in cur.get("items", []) if s.get("added")]
+
+
+def suggestion_id(title, day=None):
+    """A suggestion's id from its day and title: the same suggestion keeps its id when the brief is made again, so a dismissal
+    (tasks.json "dismissed") never hides a different one (bug hunt 2026-12-29, M15)."""
+    import hashlib
+    key = " ".join(str(title).split()).casefold()
+    return f"{day or T.today()}-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:8]}"
+
+
+def cmd_suggest(path, add=False, extra=None, force=False):
+    """extra: more keys for the suggestions file (the code-first brief's factual sections, tools/briefcode.py); none by default.
+    add=False (the daily brief) replaces the brief's own suggestions but keeps those added during the day; add=True joins today's
+    list and keeps the file's other keys (the code-first facts). Returns the suggestions saved, so a caller can tell what was dropped."""
     items = json.loads(Path(path).read_text(encoding="utf-8-sig"))
-    kept = [s for s in T.suggestions()["items"] if add]   # --add: a pull's suggestions join today's brief
-    known = {s["title"].lower() for s in kept}
+    cur = T.suggestions()
+    kept = list(cur["items"]) if add else added_today(cur)   # --add: a pull's suggestions join today's brief
+    carried = {k: v for k, v in cur.items() if k not in ("date", "items", "stale")} if add and not cur.get("stale") else {}
+    known = {str(s.get("title", "")).lower() for s in kept}
     items = [s for s in items if str(s.get("title", "")).lower() not in known]
     clean = list(kept)
-    for i, s in enumerate(items[:max(0, 10 - len(kept)) if add else 8], len(kept)):
-        clean.append({"id": f"{T.today()}-{i + 1}", "title": str(s.get("title", ""))[:200], "why": str(s.get("why", ""))[:600],
+    room = len(items) if force else max(0, 10 - len(kept)) if add else 8   # force: an owner-approved item (card pass apply) is never dropped (L29)
+    for s in items[:room]:
+        clean.append({"id": suggestion_id(s.get("title", "")), "title": str(s.get("title", ""))[:200], "why": str(s.get("why", ""))[:600],
                       "who": str(s.get("who", ""))[:120], "say": str(s.get("say", ""))[:1200],
                       "questions": [str(q)[:300] for q in s.get("questions", [])[:6]],
                       "estimate": int(s.get("estimate", 15) or 15), "priority": s.get("priority", "medium") if s.get("priority") in T.PRIO else "medium",
-                      "source": str(s.get("source", ""))[:160], "task_id": str(s.get("task_id", ""))[:40]})
+                      "source": str(s.get("source", ""))[:160], "task_id": str(s.get("task_id", ""))[:40], **({"added": True} if add else {})})
 
     def link(st):   # a suggestion for a task already on the list brings its new details into that task
         n = 0
         for s in clean:
-            hit = T.match(s["title"], st["tasks"], s["task_id"])
+            hit = T.match(s["title"], st["tasks"], s.get("task_id", ""))
             s["task_id"] = hit["id"] if hit else ""
-            notes = [s["say"] and "What to say: " + s["say"], s["questions"] and "Questions: " + " / ".join(s["questions"])]
-            n += bool(hit and hit["status"] != "done" and T.merge(hit, s["who"], notes))
+            notes = [s.get("say") and "What to say: " + s["say"], s.get("questions") and "Questions: " + " / ".join(s["questions"])]
+            n += bool(hit and hit["status"] != "done" and T.merge(hit, s.get("who", ""), notes))
         return n
     merged = T.edit(link)
-    T._write(T.SUGGEST, {"date": T.today(), "items": clean, **(extra or {})})
+    prev = T._read(T.SUGGEST, {})   # the brief's own time: set by a brief, carried by an added suggestion (L1)
+    brief_at = (datetime.now().isoformat(timespec="seconds") if not add
+                else str(prev.get("brief_at", "") if "brief_at" in prev else prev.get("date", "")))
+    T._write(T.SUGGEST, {**carried, "date": T.today(), "items": clean, **(extra or {}), "brief_at": brief_at})
     linked = sum(1 for s in clean if s["task_id"])
     print(f"Saved {len(clean)} suggestion(s) for {T.today()}; {linked} already on the list ({merged} updated with new details).")
+    return clean
 
 
 def cmd_context():

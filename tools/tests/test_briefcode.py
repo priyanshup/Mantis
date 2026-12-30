@@ -211,5 +211,64 @@ class Measure(unittest.TestCase):
         self.assertEqual(algomeasure.size("x" * 40), {"chars": 40, "tokens_chars4": 10, "tokens_chars2": 20})
 
 
+class SavingTwice(unittest.TestCase):
+    """brief.save and followups.add (bug hunt 2026-12-29): a re-save never doubles follow-ups (M10)."""
+    def setUp(self):
+        import followups
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        for obj, name, value in ((brief, "DIR", self.dir / "briefs"), (followups, "FILE", self.dir / "followups.json"),
+                                 (followups, "LOCK", self.dir / "followups.lock"), (people, "find", lambda *a, **k: None)):
+            p = mock.patch.object(obj, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch("builtins.print")
+        p.start()
+        self.addCleanup(p.stop)
+
+    def items(self):
+        return json.loads((self.dir / "followups.json").read_text(encoding="utf-8"))["items"]
+
+    def test_saving_a_brief_twice_keeps_one_followup(self):
+        f = self.dir / "b.json"
+        f.write_text(json.dumps({"for": "Sam", "sections": [{"name": "Ask", "bullets": [{"text": "Ask about X"}]}],
+                                 "new_followups": [{"topic": "Chase the SKU rule"}]}), encoding="utf-8")
+        brief.save(f)
+        brief.save(f)   # after a REPEATS warning, or a re-run the same day
+        self.assertEqual([i["topic"] for i in self.items()], ["Chase the SKU rule"])
+
+    def test_the_same_followup_in_other_words_of_spacing_or_case_is_one(self):
+        import followups
+        a = followups.add("Sam", "Chase the SKU rule", card="widget")
+        b = followups.add("Sam", "  chase the  SKU rule ", card="widget")
+        self.assertEqual(a["id"], b["id"])
+        self.assertTrue(b.get("duplicate"))
+        self.assertEqual(len(self.items()), 1)
+
+    def test_a_followup_done_earlier_can_be_added_again(self):
+        import followups
+        a = followups.add("Sam", "Chase the SKU rule")
+        followups.update(a["id"], "done")
+        followups.add("Sam", "Chase the SKU rule")
+        self.assertEqual(len(self.items()), 2)
+
+    def test_a_same_day_rerun_keeps_the_window_from_the_last_earlier_meeting_brief(self):   # L7
+        from datetime import timedelta
+        today = date.today()
+        (self.dir / "briefs").mkdir()
+        for when, kind in ((10, "meeting"), (3, "handover"), (0, "meeting")):
+            day = (today - timedelta(days=when)).isoformat()
+            (self.dir / "briefs" / f"{day}-sam-{kind}.json").write_text(json.dumps({"for": "Sam", "kind": kind, "date": day}), encoding="utf-8")
+        self.assertEqual(brief.last_brief("Sam", today)["date"], (today - timedelta(days=10)).isoformat())
+
+    def test_another_person_or_card_is_another_followup(self):
+        import followups
+        followups.add("Sam", "Chase the SKU rule", card="widget")
+        followups.add("Dana", "Chase the SKU rule", card="widget")
+        followups.add("Sam", "Chase the SKU rule", card="other")
+        self.assertEqual(len(self.items()), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

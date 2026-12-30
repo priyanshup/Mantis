@@ -14,7 +14,7 @@ Contract (fixed; other modules call it):
     read(limit=10) -> {"entries": newest first, "total", "unreadable", "failure", "started", "log"}   for Sources > History and Health
 
 Where it lives: mantis/state/knowledge-history.jsonl, one JSON object per line. mantis/ is ignored by git except its README (the .gitignore
-allow-list), and mantis/tasks/ is in the daily backup (backup.py INCLUDE), so the history stays on this machine and is restored with the rest.
+allow-list), and mantis/state/ is in the daily backup (backup.py INCLUDE), so the history stays on this machine and is restored with the rest.
 
 What it is and is not (keep this true; the Sources > History widget says the same):
 - It starts when this file was introduced. Nothing is backfilled: earlier changes are not in it.
@@ -39,7 +39,7 @@ NOT_RECORDED = "written, but not recorded in the history"
 COVERED = [
     ("pullkit/applylog.py", "Apply on Sources, one entry per card"), ("pullkit/appview.py", "Undo of an Apply on Sources"),
     ("pulldraft.py", "the chat pull writing a card's digest section and card paragraph"),
-    ("entry.py", "register commands: add, status, close, reopen, priority, note, apply"),
+    ("entry.py", "register commands: add, status, close, reopen, priority, note, apply (reopen is also the site's Undo of an automatic close)"),
     ("cardreview.py", "marking a digest reviewed on a card"), ("meetingnotes.py", "saving a rolling meeting digest"),
     ("docdate.py", "adding document dates to digests"), ("entities.py", "changes to the entity register"),
     ("inbox_outcomes.py", "inbox decisions and their undo, on Sources or the command line"),
@@ -52,7 +52,7 @@ NOT_COVERED = [
     ("pull.py", "done, skip and finish in the chat pull, which clear waiting rows"),
     ("apply_edits.py", "page, epic and story edits saved from the site"), ("decisions.py", "marking a decision reviewed"),
     ("consolidate.py", "archiving digests"), ("estimates.py", "importing estimates onto cards"), ("prune_sources.py", "pruning source snapshots"),
-    ("maintain.py", "automatic housekeeping"), ("webserver/inbox.py", "the site's Undo of an automatic close"),
+    ("maintain.py", "automatic housekeeping"),
     ("freshness.py", "freshness review marks"), ("corefresh.py", "core-file review marks"),
     ("atl.py", "settings and mirror writes outside Map and Skip (filters, atl.py issue and page)"),
     ("webserver/focus.py", "follow, roadmap and archive choices on Features (the focus file)"),
@@ -102,6 +102,8 @@ def actor(route):
     """The kind of route, said honestly: never a name, and nothing verified."""
     if os.environ.get("MANTIS_UNATTENDED"):
         return "via unattended job"
+    if os.environ.get("MANTIS_VIA_SITE"):   # a command the site server runs as a child (the Undo of an automatic close, L14)
+        return "via site"
     return "via site" if str(route).startswith(SITE_ROUTES) else "via command line"
 
 

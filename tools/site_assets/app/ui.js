@@ -9,6 +9,7 @@ const UI = (() => {
   /* components: one place for each repeated piece of markup */
   const cardHead = (title, o = {}) => `<div class="card-h"><h2>${title}</h2>${o.hint ? `<span class="hint">${o.hint}</span>` : ""}${o.action || ""}</div>`;
   const empty = (text) => `<p class="zero">${text}</p>`;
+  const unread = (what) => empty(`${what} could not be read just now. Mantis keeps trying; nothing is lost.`);   // a read that failed is said, never shown as an empty list
   const head = (title, o = {}) => `<div class="head${o.rise ? " rise" : ""}${o.flush ? " flush" : ""}"${o.rise ? ' style="--i:0"' : ""}><div><h1${o.titleClass ? ` class="${o.titleClass}"` : ""}>${title}</h1>${o.sub ? `<p class="sub${o.mono ? " mono" : ""}">${o.sub}</p>` : ""}${o.headline || ""}</div>${o.action || ""}</div>`;
   const card = (inner, o = {}) => {
     const tag = o.tag || "section";
@@ -35,5 +36,5 @@ const UI = (() => {
   // A card is a roadmap feature (features/) or any other subject (topics/). Every link to a card goes through here; live-data.js fills topicSlugs.
   const topicSlugs = new Set();
   const cardUrl = (slug) => (topicSlugs.has(slug) ? "topics/" : "features/") + slug + ".html";
-  return { cardHead, empty, head, card, widget, place, tabs, navItems, icon, cardUrl, topicSlugs };
+  return { cardHead, empty, unread, head, card, widget, place, tabs, navItems, icon, cardUrl, topicSlugs };
 })();

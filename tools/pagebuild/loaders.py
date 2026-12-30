@@ -88,7 +88,9 @@ def library_items(features, work):
                       "updated": fm.get("updated", ""), "where": f["title"] if f else "",
                       "href": f"features/{f['slug']}.html#page" if f else f"pages/{p.stem}.html", "md": None if f else body,
                       "file": rel})
-    return items
+    from pagebuild.library import owner_facts_item
+    own = owner_facts_item(M)   # the owner's stated facts were on no page (M7)
+    return items + ([own] if own else [])
 
 
 def review_tag(file, review):

@@ -93,6 +93,15 @@ class Snapshots(Case):
         self.assertTrue((self.m / "03_archive" / "sources" / DOC(1) / "2026-10-01.md").exists())
 
 
+    def test_apply_never_moves_a_snapshot_newer_than_the_cited_one(self):
+        """M5 (2026-12-29): the newest snapshot of 26 documents was moved to the archive because dates were not compared."""
+        self.digest(1, extra=f"source_file: 01_sources/{DOC(1)}/2026-07-04.pdf\n")
+        self.source(1, "2026-07-04.pdf", "2026-10-27.md")
+        cs.archive_snapshots(self.m, apply=True)
+        self.assertTrue((self.m / "01_sources" / DOC(1) / "2026-10-27.md").exists())
+        self.assertFalse((self.m / "03_archive" / "sources" / DOC(1) / "2026-10-27.md").exists())
+
+
 class Proposals(Case):
     def test_the_proposals_name_each_kind_and_say_nothing_is_deleted(self):
         self.digest(1, body="y" * 14000)

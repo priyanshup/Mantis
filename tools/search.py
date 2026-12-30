@@ -41,6 +41,9 @@ def connect(path=None):
     con.execute("CREATE TABLE IF NOT EXISTS docscope (doc TEXT PRIMARY KEY, region TEXT, scope TEXT)")   # what each digest records, read when it is indexed (scope.py decides what it means)
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS chunks USING fts5(text, title, kind UNINDEXED, ref UNINDEXED, doc UNINDEXED, "
                 "path UNINDEXED, tokenize='porter unicode61 remove_diacritics 2')")
+    # Added 2026-12-29 (M13, M7) as separate tables, so the chunks table, its ranking and every saved answer's evidence stay as they were:
+    con.execute("CREATE TABLE IF NOT EXISTS docdates (doc TEXT PRIMARY KEY, docdate TEXT, processed TEXT)")   # a digest's document date and processed date
+    con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS owner USING fts5(text, path UNINDEXED, tokenize='porter unicode61 remove_diacritics 2')")   # user_knowledge.md
     return con
 
 
@@ -65,7 +68,35 @@ def files():
     out = [(p, "source") for p in sorted((M / "02_digests").glob("MANTIS-DOC-*.md"))]
     for folder in ("features", "topics"):
         out += [(p, "card") for p in sorted((K / folder).glob("*.md")) if p.name != "README.md"]
+    if (K / "user_knowledge.md").exists():   # the owner's own stated facts (M7): their own table, never ranked against sources
+        out.append((K / "user_knowledge.md", "owner"))
     return out
+
+
+def doc_dates_of(p):
+    """(document date, processed date) from a digest's front matter, each "" when not recorded."""
+    fm, _ = frontmatter.split(p.read_text(encoding="utf-8"))
+    day = lambda v: str(v or "")[:10] if re.fullmatch(r"\d{4}-\d{2}-\d{2}.*", str(v or "")) else ""
+    return day(fm.get("document_date")), day(fm.get("generated_on"))
+
+
+def doc_dates(con, docs):
+    """{doc: (document date, processed date)} from the index; a document it has no row for is missing."""
+    docs = list(docs)
+    out = {}
+    for i in range(0, len(docs), 400):
+        part = docs[i:i + 400]
+        out.update({d: (a or "", b or "") for d, a, b in con.execute(
+            f"SELECT doc, docdate, processed FROM docdates WHERE doc IN ({','.join('?' * len(part))})", part)})
+    return out
+
+
+def owner_lines(con, query, n=3):
+    """The owner-stated facts (mantis/knowledge/user_knowledge.md) that best match an FTS query, best first."""
+    try:
+        return [r[0] for r in con.execute("SELECT text FROM owner WHERE owner MATCH ? ORDER BY bm25(owner) LIMIT ?", (query, n))]
+    except sqlite3.OperationalError:   # an empty or odd query
+        return []
 
 
 def read(p, kind):
@@ -116,6 +147,7 @@ def update(con=None, quiet=True, full=False):
     con = con or connect()
     if full or (con.execute("SELECT v FROM meta WHERE k='version'").fetchone() or [None])[0] != VERSION:
         con.execute("DELETE FROM chunks"); con.execute("DELETE FROM files"); con.execute("DELETE FROM docscope")
+        con.execute("DELETE FROM docdates"); con.execute("DELETE FROM owner")
         con.execute("INSERT OR REPLACE INTO meta VALUES ('version', ?)", (VERSION,))
     known = dict(con.execute("SELECT path, hash FROM files").fetchall())
     seen, changed = set(), 0
@@ -126,8 +158,19 @@ def update(con=None, quiet=True, full=False):
         stamp = f"{st.st_size}:{st.st_mtime_ns}"
         if known.get(key, "").startswith(stamp + "|"):
             continue   # same size and time as when indexed: not read again
+        if kind == "owner":   # its own table: the source passages and their ranking are not touched
+            body = frontmatter.split(p.read_text(encoding="utf-8"))[1]
+            body = body[body.find("\n## "):] if "\n## " in body else body   # without the title and the intro paragraph
+            h = stamp + "|" + hashlib.sha1(body.encode("utf-8")).hexdigest()[:16]
+            con.execute("DELETE FROM owner WHERE path = ?", (key,))
+            con.executemany("INSERT INTO owner (text, path) VALUES (?, ?)", [(c, key) for c in chunks_of(body)])
+            con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (key, h))
+            changed += 1
+            continue
         ref, title, body = read(p, kind)
         meta = scope_meta(p) if kind == "source" else ("", "")
+        if kind == "source":   # dates live apart from the passage hash, so a date fix alone updates them without re-indexing the text
+            con.execute("INSERT OR REPLACE INTO docdates VALUES (?, ?, ?)", (ref, *doc_dates_of(p)))
         h = stamp + "|" + hashlib.sha1((body + "\0" + meta[0] + "\0" + meta[1]).encode("utf-8")).hexdigest()[:16]
         if known.get(key, "").split("|")[-1] == h.split("|")[-1]:
             con.execute("INSERT OR REPLACE INTO files VALUES (?, ?)", (key, h))   # touched, not changed: just note the new time
@@ -147,9 +190,13 @@ def update(con=None, quiet=True, full=False):
         con.execute("INSERT OR REPLACE INTO files VALUES ('map/entities.json', ?)", (rh,))
         changed += 1
     seen.add("map/entities.json")
+    if con.execute("SELECT count(*) FROM docdates").fetchone()[0] == 0:   # an index made before the dates existed: fill them once, text untouched
+        con.executemany("INSERT OR REPLACE INTO docdates VALUES (?, ?, ?)", [(p.stem, *doc_dates_of(p)) for p, kind in files() if kind == "source"])
     gone = [k for k in known if k not in seen]
     for k in gone:
         con.execute("DELETE FROM docscope WHERE doc = ?", (Path(k).stem,))
+        con.execute("DELETE FROM docdates WHERE doc = ?", (Path(k).stem,))
+        con.execute("DELETE FROM owner WHERE path = ?", (k,))
         con.execute("DELETE FROM chunks WHERE path = ?", (k,)); con.execute("DELETE FROM files WHERE path = ?", (k,))
     con.commit()
     if not quiet:
@@ -325,6 +372,7 @@ def main(argv):
         con = connect()
         n = dict(con.execute("SELECT kind, count(*) FROM chunks GROUP BY kind").fetchall())
         print(f"{DB}: {n.get('source', 0)} source passages, {n.get('card', 0)} card lines, {n.get('relation', 0)} relations, "
+              f"{con.execute('SELECT count(*) FROM owner').fetchone()[0]} owner-stated facts, "
               f"{con.execute('SELECT count(*) FROM files').fetchone()[0]} files; {DB.stat().st_size // 1024} KB")
     elif argv:
         from knowledge import queryterms

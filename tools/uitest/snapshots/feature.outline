@@ -141,6 +141,21 @@ html[data-kind]
                   ul
                     li *
                       strong
+            section.card-hist
+              h2.hist-h
+              details.month *
+                summary
+                  span.pm
+                  span.fr-t
+                  span.fr-s
+                div.month-in
+                  details.fold-row *
+                    summary
+                      span.pm
+                      span.fr-t
+                      span.fr-s
+                    div.doc
+                      p
         aside.rail.side
           section.rail-blk#[data-slug]
             h2
