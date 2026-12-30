@@ -51,8 +51,10 @@
 .qfilter summary { min-height: 40px; display: inline-flex; align-items: center; cursor: pointer; }
 .qfilter .optb { position: absolute; z-index: 6; top: 100%; right: 0; display: grid; gap: 8px; min-width: min(320px, 86vw); padding: 14px; background: var(--surface); border-radius: var(--r-sm); box-shadow: var(--clay-pop); }
 .why { display: inline-block; margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--muted); }
-.why summary { display: inline; cursor: pointer; text-decoration: underline; }
-.why p { margin: 6px 0 0; max-width: 60ch; }
+.why summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0; cursor: pointer; text-decoration: underline; }
+.why summary:focus-visible { outline: 0; box-shadow: var(--focus-ring); border-radius: var(--r-xs); }
+.why-panel { position: absolute; z-index: 12; top: calc(100% + 2px); left: 0; box-sizing: border-box; width: min(360px, calc(100vw - 48px)); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--raised); box-shadow: var(--clay-pop); }
+.why-panel p { margin: 0; color: var(--ink-2); font-size: 14px; line-height: 1.5; }
 
 /* ---- Meetings: a date-grouped list; the selected meeting beside it, or full width after it on a narrow screen ---- */
 .mback { display: none; margin-bottom: 8px; min-height: 40px; }
@@ -62,7 +64,7 @@
   .mt[data-mview="detail"] .mback { display: inline-flex; align-items: center; }
 }
 .mfilter { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
-.why summary::after { content: none; }
+.why summary::after, .why[open] summary::after { content: none; }
 
 /* ---- type: one interface family; mono only for codes. Buttons are sentence case. ---- */
 .btn, .btn2, .pick, .chipf, .mvs { text-transform: none; letter-spacing: 0; font-family: var(--font); }

@@ -116,7 +116,7 @@ details > div { padding:0 0 16px; color:var(--ink-2); max-width:65ch; }
 
 /* questions */
 .qg { border-top:1px solid var(--line); padding-top:6px; margin-top:10px; } .qg:first-child { border-top:0; margin-top:0; }
-.qgh { display:flex; align-items:center; gap:12px; min-height:56px; } .qgh .t { flex:1; min-width:0; font-weight:600; } .qgh small { display:block; color:var(--muted); font-weight:400; font-size:13px; }
+.qgh { position:relative; display:flex; align-items:center; gap:12px; min-height:56px; } .qgh .t { flex:1; min-width:0; font-weight:600; } .qgh small { display:block; color:var(--muted); font-weight:400; font-size:13px; }
 .qgh .btnl { height:36px; padding:0 14px; font-size:14px; transition:background .2s; border-radius:8px; background:transparent; box-shadow:inset 0 0 0 1px var(--line); } .qgh .btnl:hover { background:var(--fill-2); }
 
 /* sources */

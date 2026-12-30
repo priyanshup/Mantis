@@ -113,6 +113,12 @@ class Screens(unittest.TestCase):
         self.assertIn('<div class="acc more-acc open">', html)
         self.assertIn(">Show fewer</button>", html)
 
+    def test_relevance_reason_is_a_separate_panel(self):
+        html = self.render({"html": "ST.qOwn='all'; ST.qView='Relevant'; qList()"},
+                           QALL=self.QS, meetings=self.MS, nextM={"n": "Next sync"})["html"]
+        self.assertIn('<div class="t">Showing 2 of 9<details class="why">', html)
+        self.assertIn('<div class="why-panel"><p>High priority, or on the agenda of Next sync.', html)
+
     def test_a_short_group_has_no_more_button(self):
         html = self.render({"html": "ST.qOwn='all'; ST.qView='All'; qList()"}, QALL=self.QS[:3], meetings=self.MS)["html"]
         self.assertNotIn("data-more", html)

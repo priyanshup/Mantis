@@ -3,6 +3,7 @@ import sys; sys.dont_write_bytecode = True  # keep __pycache__ out of OneDrive
 import copy
 from contextlib import contextmanager
 from atlassian import atl_client
+from atlassian import atl_compare
 from atlassian import atl_store
 from atlassian import atl_updates
 import buildlock
@@ -17,10 +18,11 @@ def new_sources(card):
     return [(m.group(1), m.group(2).strip(), m.group(3).strip()) for m in NEW_ROW.finditer(textcache.read(card["path"]))]
 
 
-def page_card(pid, row, cs):
+def page_card(pid, row, cs, owners=None):
     """The one card a page's changes go to: its digest's tags, else the relevance check's best card."""
-    if row.get("doc"):
-        p = ROOT / "mantis" / "02_digests" / f"{row['doc']}.md"
+    doc = row.get("doc") or (owners or {}).get(str(pid), ("", None))[0]
+    if doc:
+        p = ROOT / "mantis" / "02_digests" / f"{doc}.md"
         tags = set(frontmatter.parse(textcache.read(p)).get("topics", [])) if p.exists() else set()
         best = max(cs, key=lambda s: (len(cs[s]["match"] & tags), cs[s]["followed"]), default=None)   # most shared tags, followed first
         if best and cs[best]["match"] & tags:
@@ -33,11 +35,12 @@ def grouped(s, cs):
     A ticket's card comes from the live mapping, so recording a mapping (POST /api/mapping, or card_jira in atlassian.json) moves it at once."""
     out = {}
     idx, conf = atl_store.load_index("jira"), atl_client.load_config()
+    owners = atl_compare.page_owners(atl_compare.load_digests()) if s["pending"]["confluence"] else {}
     for key, row in sorted(s["pending"]["jira"].items()):
         card = atl_updates.card_of(key, idx, conf)
         out.setdefault(card if card in cs else "none", {"jira": [], "confluence": []})["jira"].append((key, row))
     for pid, row in s["pending"]["confluence"].items():
-        out.setdefault(page_card(pid, row, cs), {"jira": [], "confluence": []})["confluence"].append((pid, row))
+        out.setdefault(page_card(pid, row, cs, owners), {"jira": [], "confluence": []})["confluence"].append((pid, row))
     order = list(cs) + ["none"]
     return dict(sorted(out.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)))
 

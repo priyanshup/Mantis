@@ -1,4 +1,6 @@
 /* v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader */
+document.addEventListener("click", e => { $$(".why[open]").forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; $$(".why[open]").forEach(d => { d.open = false; const sm = d.querySelector("summary"); if (sm) sm.focus(); }); });
 function refreshCounts(){ const P=planData(), left=P.n-ST.done.size;
   $$("#plan .grp").forEach(g=>{ const gr=P.gs[+g.dataset.g]; if(!gr) return; const live=gr.items.filter(x=>!ST.done.has(x.k)), c=g.querySelector(".cnt"); c.textContent=live.length||"Clear"; c.classList.toggle("ok",!live.length);
     const late=live.filter(x=>x.due&&x.due<REAL.today).length, s=g.querySelector(".gh .stk"); if(s){ if(late) s.lastChild.textContent=late+" late"; else s.remove(); }

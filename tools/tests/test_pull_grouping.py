@@ -86,6 +86,15 @@ class PageCards(Case):
         self.digest(f"{doc(9903)}", ["unrelated"])
         self.assertEqual(grouping.page_card("p", {"doc": f"{doc(9903)}", "cards": ["pricing"]}, CARDS), "pricing")
 
+    def test_grouped_pages_use_their_digest_tags_when_the_pending_row_has_no_doc(self):
+        digest = doc(9904)
+        self.digest(digest, ["unmapped-and-unsure"])
+        cards = {**CARDS, "unmapped-and-unsure": {"match": {"unmapped-and-unsure"}, "followed": False, "path": ""}}
+        owners = {digest: {"page_id": "123456", "page_version": 1, "pages": {}}}
+        with mock.patch.object(grouping.atl_compare, "load_digests", return_value=owners):
+            got = grouping.grouped(pending(confluence={"123456": {}}), cards)
+        self.assertEqual([pid for pid, _ in got["unmapped-and-unsure"]["confluence"]], ["123456"])
+
 
 class Passes(Case):
     def card_file(self, name, rows):

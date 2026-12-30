@@ -230,6 +230,21 @@ const flows = {
   },
   async questions() {
     const { w, d, posts } = await load("questions");
+    const why = await waitFor(d, "details.why");
+    check(!!why, "Questions: relevance explanation is available");
+    if (why) {
+      const summary = why.querySelector("summary");
+      click(w, summary);
+      check(why.open, "Questions: rationale opens");
+      click(w, d.querySelector("h1"));
+      check(!why.open, "Questions: outside click closes rationale");
+      why.open = false;
+      click(w, summary);
+      check(why.open, "Questions: rationale reopens for Escape test");
+      summary.focus();
+      summary.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      check(!why.open && d.activeElement === summary, "Questions: Escape closes rationale and returns focus");
+    }
     click(w, await waitFor(d, "[data-qx]")); await sleep(300); const ta = d.querySelector("textarea[id^=qa]"); type(w, ta, "My answer"); click(w, d.querySelector("[data-qsave]")); await sleep(400);
     check(posted(posts, "api/answers", (b) => (b.answers || []).length === 1), "Questions: saving an answer sends it");
   },

@@ -148,7 +148,7 @@ pullkit/backlog.py | 212 | The pending backlog in manageable batches, current wo
 pullkit/brief.py | 154 | The Since-last-pull brief: what it holds, what closed by itself, and how it prints. | atlassian/atl_updates, checks/protect_status, pullkit/appview, pullkit/grouping, pullkit/report, pullkit/state, reconcile_weekly
 pullkit/commands.py | 300 | The pull's steps: fetch, plan, one card's packet, done, skip, headline, needs and finish. | atlassian/atl_client, atlassian/atl_store, atlassian/atl_updates, jobs, pullkit/brief, pullkit/grouping, pullkit/state
 pullkit/filters.py | 99 | What a pull fetches: list, add, change, remove and test a filter (also used by the site). | atlassian/atl_client, atlassian/atl_jira, atlassian/atl_updates, buildlock, pullkit/state
-pullkit/grouping.py | 221 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | atlassian/atl_client, atlassian/atl_store, atlassian/atl_updates, buildlock, knowledge/frontmatter, pullkit/skipundo, pullkit/state, pullkit/unmapped_review
+pullkit/grouping.py | 224 | Which card a ticket or page belongs to, what waits for each card, and the tickets no card owns. | atlassian/atl_client, atlassian/atl_compare, atlassian/atl_store, atlassian/atl_updates, buildlock, knowledge/frontmatter, pullkit/skipundo, pullkit/state
 pullkit/report.py | 139 | The pull report the owner reads: decisions first, then what changed and what happens next, then maintenance apart (read only). | atlassian/atl_client, backup, corefresh, freshness, guard
 pullkit/skipundo.py | 142 | What a skip on Sources cleared, so its Undo can put exactly those rows back (pullkit/grouping.py apply_mapping, undo_mapping). | atlassian/atl_store, atlassian/atl_updates, buildlock
 pullkit/state.py | 108 | Where a pull keeps things, the pull state and the cards it can pass. | atlassian/atl_updates, inbox_outcomes, knowledge/frontmatter, local_config, textcache
@@ -196,7 +196,7 @@ app/behaviour-controls.js | 32 | v8 controls behaviour
 app/behaviour-core.js | 75 | behaviour: motion, toasts, delegated clicks, drawers, search
 app/behaviour-group-reorder.js | 30 | v15 behaviour: groups reorder when priorities change, and can be ranked as a whole
 app/behaviour-plan-settle.js | 43 | v14 behaviour: how the plan settles after you tick, add, move or snooze a task
-app/behaviour-questions-growth.js | 68 | v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader
+app/behaviour-questions-growth.js | 70 | v5 behaviour: ranking, groups leaving, messages, answers, growth, feature reader
 app/behaviour-tasks-palette.js | 113 | v6 behaviour: add and edit tasks, drag between groups, inbox, command palette, zing
 app/board-drag.js | 118 | board-drag.js: the board's own area, and dragging a whole card to another lane (pointer events, no handle). The board is a fixed-height area
 app/boot.js | 57 | boot.js: the app loader. It fetches the live data, runs the scripts in order, and decides when to say something went wrong. Rule: a failure 
@@ -236,7 +236,7 @@ app/widgets-history.js | 53 | widgets-history.js: the knowledge history on Sourc
 app/widgets-meetings-questions.js | 67 | widgets-meetings-questions.js: the widgets on Meetings and Questions, and the two screens. layout.json decides where each one sits.
 app/widgets-sources.js | 40 | widgets-sources.js: the widgets on Sources, and the screen. layout.json decides where each one sits.
 app/widgets-today.js | 195 | widgets-today.js: the widgets on Today and the Tasks screen. Each returns what goes inside its card; layout.json decides where it sits. Toda
-app/work.css | 199 | work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css. Rules here us
+app/work.css | 201 | work.css: the daily-work screens (Today, Tasks, Questions, Meetings...) of the app, after the shared clay layer in chrome.css. Rules here us
 chrome.css | 207 | chrome.css: the shared surface and control layer of the app and every content page (loaded last). Design 05 (2026-12-02): quiet neutral surf
 header.css | 130 | header.css: the shared shell of the app and the content pages (tools/sitebuild/site_chrome.py writes the markup). Design 05, 2026-12-02. Wid
 nav.js | 60 | nav.js: shared by the app and the content pages. 1. The navigation can collapse to an icon rail. The choice is remembered in this browser (l
