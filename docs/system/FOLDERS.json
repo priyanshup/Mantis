@@ -18,7 +18,8 @@
   "docs/project",
   "docs/project/reviews",
   "tools",
-  ".claude"
+  ".claude",
+  ".github"
  ],
  "folders": [
   {"path": "mantis", "short": "your data lives here", "role": "private", "purpose": "Your private Mantis data: everything Mantis knows and does for you. Never committed, except README.md and TEMPLATES/.", "writer": "you, tools, jobs", "vis": "mixed", "delete": "No. This is your knowledge; back it up first.", "new": "Nothing loose: a new file goes in the folder for its kind, below."},
@@ -104,6 +105,7 @@
   {"path": ".claude/worktrees", "short": "Claude Code agent copies", "role": "cache", "purpose": "Temporary copies of the repository that Claude Code makes for agents working in isolation. Their changes are reviewed and brought into the main folder by the lead session; the copies are then removed.", "writer": "Claude", "vis": "private", "delete": "Yes, once no agent is running and any change in a copy is in the main folder."},
   {"path": ".git", "role": "engine", "purpose": "Git history of the engine.", "writer": "git", "vis": "outside", "delete": "No."},
   {"path": ".vscode", "role": "engine", "purpose": "A VS Code task to start the site.", "writer": "committed with the code", "vis": "mixed", "delete": "Yes."},
+  {"path": ".github", "short": "assistant instructions", "role": "engine", "purpose": "Instructions that GitHub Copilot reads at the start of every chat. Only copilot-instructions.md is committed.", "writer": "committed with the code", "vis": "mixed", "delete": "No."},
   {"path": ".pytest_cache", "role": "cache", "purpose": "The test runner's cache.", "writer": "a tool", "vis": "private", "delete": "Yes."},
   {"path": "README.md", "role": "docs", "purpose": "The front door. Its HTML copy is docs/mantis-readme.html.", "writer": "you, Claude", "vis": "committed", "delete": "No."},
   {"path": "CLAUDE.md", "role": "docs", "purpose": "What Claude Code reads first in this project: the rules and the session-start behaviour.", "writer": "you", "vis": "committed", "delete": "No."},

@@ -50,7 +50,17 @@ const types = {
     chk(r.posts.length === 1, "L25: two clicks on Save to inbox send one edit", r.posts.length + " posts");
   },
   async feature() { const w = await open(await pick("features", "promotions.html")), d = w.document; const tabs = d.querySelectorAll(".tabs a, .tabs button"); check("feature: tabs present", tabs.length > 1, tabs.length + " tabs"); click(w, tabs[1]); await sleep(200);
-    check("feature: card tasks block loads", d.querySelector("#card-tasks") !== null, ""); check("feature: Edit button present", !!d.querySelector(".edit-btn")); },
+    check("feature: card tasks block loads", d.querySelector("#card-tasks") !== null, ""); check("feature: Edit button present", !!d.querySelector(".edit-btn"));
+    const menu = d.querySelector(".ph-acts details.pop"), panel = menu && menu.querySelector(".pop-b");
+    if (!panel) { check("feature: more menu exists", false); return; }
+    panel.getBoundingClientRect = () => ({ right: 1100 });
+    Object.defineProperty(d.documentElement, "clientWidth", { configurable: true, value: 1000 });
+    menu.open = true; await sleep(50);
+    check("feature: more menu shifts inside the right edge", panel.style.left === "-108px", panel.style.left);
+    Object.defineProperty(d.documentElement, "clientWidth", { configurable: true, value: 1200 });
+    w.dispatchEvent(new w.Event("resize"));
+    check("feature: more menu realigns when space returns", panel.style.left === "", panel.style.left);
+  },
   async people() { const w = await open("people.html"), d = w.document; click(w, d.querySelector(".person .pr-head")); await sleep(600); check("people: clicking a name opens that person", !!d.querySelector(".dr-name"), (d.querySelector(".dr-name") || {}).textContent || "no panel");
     check("people: the panel shows follow-ups, meetings and profile", ["Open follow-ups", "Meetings", "Profile"].every((t) => d.body.textContent.includes(t)), "sections"); },
 };

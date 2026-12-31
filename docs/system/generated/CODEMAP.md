@@ -245,7 +245,7 @@ pages/css/changes.css | 41 | changes.css: rules used only by: changes. Every rul
 pages/css/common.css | 499 | common.css: rules every content page uses. Every rule starts with /*@n
 pages/css/document-feature-topic.css | 14 | document-feature-topic.css: rules used only by: document, feature, topic. Every rule starts with /*@n
 pages/css/document-feature.css | 32 | document-feature.css: rules used only by: document, feature. Every rule starts with /*@n
-pages/css/feature-topic.css | 65 | feature-topic.css: rules used only by: feature, topic. Every rule starts with /*@n
+pages/css/feature-topic.css | 64 | feature-topic.css: rules used only by: feature, topic. Every rule starts with /*@n
 pages/css/feature.css | 58 | feature.css: rules used only by: feature. Every rule starts with /*@n
 pages/css/library-people-work.css | 13 | library-people-work.css: rules used only by: library, people, work. Every rule starts with /*@n
 pages/css/library.css | 54 | library.css: rules used only by: library. Every rule starts with /*@n
@@ -267,7 +267,7 @@ pages/js/drawer.js | 111 | drawer: the People and Library side panel.
 pages/js/editor.js | 192 | editor: edit pages, epics and stories; rich text in, Markdown out.
 pages/js/jobs.js | 99 | jobs: buttons that run background jobs.
 pages/js/library-chips.js | 49 | library-chips: the Library page's view switch (Documents, Diagrams, Decisions), search and independent filters.
-pages/js/menus.js | 26 | menus: details.pop menus close on an outside click or Esc.
+pages/js/menus.js | 36 | menus: details.pop menus close on an outside click or Esc.
 pages/js/palette.js | 106 | palette: search or ask over any page (Ctrl K).
 pages/js/people-brief.js | 39 | people-brief: the brief and handover links shown under a person, and the viewer that opens one.
 pages/js/people-data.js | 8 | people-data: what the drawer and the palette take from the people modules, in one place.

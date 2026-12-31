@@ -160,8 +160,10 @@ its feature. A page with no feature card shows in the site's Library.
 ## Sources and honesty
 
 - Put the source once per section, as an italic line under the heading, named the way a
-  reader knows it ("Market team connect, 7 Oct"). Never a Mantis ID (a document or gap number)
-  or a repo path: outputs are pasted into Confluence and Jira, where those mean nothing. The
+  reader knows it ("Market team connect, 7 Oct"). Visible text never contains "Mantis",
+  "knowledge base", "KB", Mantis IDs or repo paths. Mantis IDs belong only in front matter
+  (`sources:`) or HTML comments. Outputs are pasted into Confluence and Jira, where those
+  internal references mean nothing. The
   trail to Mantis sources lives in the feature card. Not on every line, and no
   Confirmed/Proposed/Open tag on every bullet: that reads like an audit trail.
 - Never invent facts, owners, dates, metric baselines or acronym meanings. Write [TBC] or

@@ -4,6 +4,16 @@ Mantis.define("menus", ["core"], (m_core) => {
   // ---- Menus (details.pop: Filter, ⋯, Brief me for someone): a click outside or Esc closes them ----
   // the event's path, not contains(): a click inside may re-render the menu (the bulk buttons) and detach its target
   document.addEventListener("click", (e) => { const path = e.composedPath(); $$("details.pop[open]").forEach((d) => { if (!path.includes(d)) d.open = false; }); });
+  const keepInView = (d) => {
+    const panel = $(".pop-b", d);
+    panel.style.left = "";
+    const overflow = panel.getBoundingClientRect().right - document.documentElement.clientWidth + 8;
+    if (overflow > 0) panel.style.left = `${-overflow}px`;
+  };
+  $$(".ph-acts details.pop").forEach((d) => {
+    d.addEventListener("toggle", () => { if (d.open) keepInView(d); });
+  });
+  window.addEventListener("resize", () => { $$(".ph-acts details.pop[open]").forEach(keepInView); });
   // ---- The main menu on narrow screens (the header's navigation is hidden there): every destination, one press away ----
   const burger = $("#b-menu"), menu = $("#menu");
   if (burger && menu) {

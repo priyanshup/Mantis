@@ -10,7 +10,8 @@ epics and stories, meeting preparation. Treat what follows as guidance that bend
 ## Facts, assumptions, recommendations
 
 - Keep the three apart, under their own labels. A fact is a line the sources state: *statement · source · date*, the source named in words the
-  reader knows (a meeting, a page, a ticket), never a Mantis ID or a file path in the finished text.
+  reader knows (a meeting, a page, a ticket); visible text never contains "Mantis", "knowledge base", "KB", Mantis IDs or repo paths, and
+  Mantis IDs belong only in front matter (`sources:`) or HTML comments.
 - An assumption is marked **Assumed**. A recommendation is marked **Recommendation** and says what would change it.
 - Never invent impact, metrics, baselines, owners, decisions, dates or quotes. When the sources do not say, write **Unknown** or **Gap** and say what
   would fill it. A number without a source is not written.

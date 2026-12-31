@@ -93,6 +93,7 @@ Where to put an input: `mantis/00_inbox/`. Where an answer appears: on the site 
 | `.claude/worktrees` | rebuildable | Temporary copies of the repository that Claude Code makes for agents working in isolation. Their changes are reviewed and brought into the main folder by the lead session; the copies are then removed. |  | Claude | private (git-ignored) | Yes, once no agent is running and any change in a copy is in the main folder. |
 | `.git` | code | Git history of the engine. |  | git | not in the repo folder | No. |
 | `.vscode` | code | A VS Code task to start the site. |  | committed with the code | partly committed | Yes. |
+| `.github` | code | Instructions that GitHub Copilot reads at the start of every chat. Only copilot-instructions.md is committed. |  | committed with the code | partly committed | No. |
 | `.pytest_cache` | rebuildable | The test runner's cache. |  | a tool | private (git-ignored) | Yes. |
 | `README.md` | docs | The front door. Its HTML copy is docs/mantis-readme.html. |  | you, Claude | committed | No. |
 | `CLAUDE.md` | docs | What Claude Code reads first in this project: the rules and the session-start behaviour. |  | you | committed | No. |

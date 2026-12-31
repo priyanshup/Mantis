@@ -17,9 +17,8 @@
 /*@599*/ .sw { margin-right: 6px; vertical-align: 1px; }
 /*@603*/ .feat-h .meta .wtag, .f-sig .wtag { vertical-align: middle; }
 /*@604*/ .doc td .wtag { vertical-align: middle; }
-/*@685*/ .pop-b { position: absolute; z-index: 25; top: calc(100% + 8px); left: 0; min-width: 280px; display: grid; gap: 10px; padding: 16px; background: var(--surface);
+/*@685*/ .pop-b { position: absolute; z-index: 25; top: calc(100% + 8px); left: 0; width: min(280px, calc(100vw - 16px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 16px; background: var(--surface);
   border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-pop); }
-/*@686*/ .pop-r .pop-b, .ph-acts .pop-b { left: auto; right: 0; }
 /*@688*/ .ph-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
 /*@699*/ .rail { display: grid; align-content: start; min-width: 0; gap: 16px; }
 /*@700*/ .rail-blk h2 { margin: 0 0 12px; }

@@ -11,4 +11,7 @@ source of truth; nothing you remember from another session counts. At session st
 | Claude's memory | Not needed: facts and rules are in the repo; only owner-approved preferences (`docs/rules/workflow/learn.md`) are kept outside it |
 | Site buttons (`tools/jobs.py`) | Set `MANTIS_AGENT_CMD` to your tool's headless command, or work in chat |
 
+Finished outputs never mention Mantis, its IDs or repo paths (docs/rules/OUTPUTS_GUIDE.md,
+'Sources and honesty'). Product names follow CLAUDE.local.md.
+
 Setup and switching provider: `docs/system/SETUP.md`.

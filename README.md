@@ -124,8 +124,9 @@ Mantis/
 │       └── reviews/    private                 open and done reviews
 │           ├── open/   private                 undecided: look here
 │           └── done/   private                 decided, kept as evidence
-└── .claude/            partly committed        Claude Code settings and skills
-    └── worktrees/      private                 Claude Code agent copies
+├── .claude/            partly committed        Claude Code settings and skills
+│   └── worktrees/      private                 Claude Code agent copies
+└── .github/            partly committed        assistant instructions
 ```
 <!-- folder-tree:end -->
 

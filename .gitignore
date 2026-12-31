@@ -10,6 +10,10 @@
 !/README.md
 !/Open Mantis.cmd
 
+!/.github/
+/.github/*
+!/.github/copilot-instructions.md
+
 !/.claude/
 /.claude/*
 !/.claude/settings.json
